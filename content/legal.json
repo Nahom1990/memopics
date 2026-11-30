@@ -1,0 +1,86 @@
+{
+  "notice": "DRAFT — this page has not been reviewed by a lawyer and is not legal advice. It must not be presented as final until LEGAL_REVIEW_STATUS is approved.",
+  "updated": "2026-11-30",
+  "pages": {
+    "privacy": {
+      "title": "Privacy policy",
+      "summary": "How Luma intends to handle personal data, photos and account information.",
+      "sections": [
+        {
+          "heading": "What this draft covers",
+          "body": "Luma collects the information needed to create an account, design a photo book, process an order and provide support. This draft describes the intended categories of data and the choices available to customers. It is not yet a reviewed privacy policy."
+        },
+        {
+          "heading": "Photos and project content",
+          "body": "Photos uploaded to Luma are used to provide the editing, proofing, printing and delivery service. Access is limited to the account owner, authorised studio staff and service providers who need it to deliver the service. Retention and deletion periods will be confirmed before launch."
+        },
+        {
+          "heading": "Account and order data",
+          "body": "Account details, contact information, order history, delivery addresses and manual payment receipts may be stored to operate the service, meet accounting obligations and resolve disputes."
+        },
+        {
+          "heading": "Your choices",
+          "body": "Customers will be able to request access, correction, export or deletion of their personal data, subject to legal and accounting retention requirements. A reviewed policy will explain how to exercise these rights."
+        }
+      ]
+    },
+    "terms": {
+      "title": "Terms of service",
+      "summary": "The intended rules for using Luma, ordering a book and resolving problems.",
+      "sections": [
+        {
+          "heading": "Using Luma",
+          "body": "Customers must own or have permission to use the photos they upload. They must not upload unlawful, harmful or infringing content. Accounts are personal and must be kept secure."
+        },
+        {
+          "heading": "Orders and manual payments",
+          "body": "Luma intends to collect a 75% deposit before production and the remaining 25% balance before dispatch. A manual payment is confirmed only when an authorised administrator records a receipt with an amount, method, reference and note. This draft does not create a payment obligation until a reviewed agreement is in place."
+        },
+        {
+          "heading": "Proofs and production",
+          "body": "Customers will review a page-by-page proof before printing. Colour may vary between screens and printed paper. Production starts only after the required approval and payments are recorded."
+        },
+        {
+          "heading": "Problems and cancellations",
+          "body": "A reviewed policy will set out cancellation windows, reprint remedies and the process for reporting a damaged or incorrect book. Nothing in this draft limits rights that cannot be limited by law."
+        }
+      ]
+    },
+    "cookies": {
+      "title": "Cookie notice",
+      "summary": "The small set of cookies Luma intends to use and how consent will work.",
+      "sections": [
+        {
+          "heading": "Essential cookies",
+          "body": "Luma needs essential cookies for secure sign-in, guest sessions, fraud prevention and remembering a shopping session. These cookies are intended to be HttpOnly, SameSite and Secure in production."
+        },
+        {
+          "heading": "Optional analytics",
+          "body": "No analytics provider is enabled today. If privacy-friendly analytics are added later, they will be disabled until the visitor gives consent and will be documented here."
+        },
+        {
+          "heading": "Managing cookies",
+          "body": "A reviewed cookie notice will explain how to change preferences and how to clear cookies in each browser."
+        }
+      ]
+    },
+    "imprint": {
+      "title": "Imprint",
+      "summary": "The legal identity and contact details behind Luma.",
+      "sections": [
+        {
+          "heading": "Operator",
+          "body": "The operating entity, registered address and registration number have not yet been supplied. They will be added before launch."
+        },
+        {
+          "heading": "Contact",
+          "body": "A monitored contact email address and any required responsible-person details have not yet been supplied. They will be added before launch and will not be invented."
+        },
+        {
+          "heading": "Responsibility for content",
+          "body": "This draft is a placeholder for local legal review. It must not be relied on as a statement of the final operating entity or regulatory status."
+        }
+      ]
+    }
+  }
+}
