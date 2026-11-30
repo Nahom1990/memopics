@@ -1,0 +1,14 @@
+title = "PhotoBook platform secret scanning"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented local-development placeholders and generated lockfiles"
+paths = [
+  '''\.env\.example$''',
+  '''pnpm-lock\.yaml$''',
+  '''docs/.*\.md$''',
+  '''README\.md$''',
+  '''\.gitleaks\.toml$''',
+]
