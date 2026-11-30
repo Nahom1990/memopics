@@ -48,3 +48,6 @@ pnpm-debug.log*
 data/
 *.sqlite
 *.sqlite3
+
+# TypeScript build info
+*.tsbuildinfo
