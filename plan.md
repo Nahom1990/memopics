@@ -208,7 +208,7 @@ Tasks
 - 8.1 `packages/pricing` quote engine (spec §9.5) + admin-editable rules; table-driven tests incl. edge cases.
 - 8.2 Live price in editor + “free shipping” meter; quote snapshots.
 - 8.3 Cart, addresses, shipping zones/rates, tax settings, promo/gift codes, gift options (recipient note, ship-to).
-- 8.4 `PaymentProvider` abstraction + first adapter (owner’s choice; mock adapter for dev/tests), 75% deposit then 25% balance flow, webhooks with signature verification + idempotency, refunds.
+- 8.4 `PaymentProvider` abstraction + **`ManualPaymentProvider` only** (owner collects payments offline; see ADR 0004), 75% deposit then 25% balance flow, admin-recorded receipts (amount, method, reference, note), idempotency and audit log. Provider webhooks and refunds are backlog items until a provider is chosen.
 - 8.5 Order domain & status machine (spec §12), audit log, transactional emails (confirmation, proof ready, balance due, shipped).
 - 8.6 Order creation freezes an immutable document snapshot + triggers render job.
 - 8.7 Tests: state-machine tests, webhook replay/idempotency tests, e2e checkout with mock provider, failure paths (payment failed, abandoned).

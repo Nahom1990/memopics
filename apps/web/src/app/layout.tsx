@@ -4,24 +4,29 @@ import { siteConfig } from "@/lib/site";
 
 import "./globals.css";
 
+const defaultTitle = `${siteConfig.name} — ${siteConfig.primarySlogan}`;
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
   title: {
-    default: `${siteConfig.name} — Photo books, made slowly`,
+    default: defaultTitle,
     template: `%s · ${siteConfig.name}`,
   },
   description: siteConfig.description,
   applicationName: siteConfig.name,
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
     type: "website",
     siteName: siteConfig.name,
-    title: `${siteConfig.name} — Photo books, made slowly`,
+    title: defaultTitle,
     description: siteConfig.description,
     url: siteConfig.url,
   },
   twitter: {
     card: "summary_large_image",
-    title: `${siteConfig.name} — Photo books, made slowly`,
+    title: defaultTitle,
     description: siteConfig.description,
   },
   robots: {

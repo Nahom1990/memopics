@@ -18,7 +18,7 @@ export const envSchema = baseServerEnvSchema.extend({
         .filter((origin) => origin.length > 0),
     ),
   DATABASE_URL: optionalUrl,
-  REDIS_URL: optionalUrl,
+  VALKEY_URL: optionalUrl,
   S3_ENDPOINT: optionalUrl,
   S3_REGION: z.string().min(1).default("us-east-1"),
   S3_ACCESS_KEY_ID: optionalString,

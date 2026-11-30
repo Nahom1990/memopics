@@ -28,7 +28,7 @@ describe("health endpoints", () => {
       service: "api",
       checks: {
         database: "not_checked",
-        redis: "not_checked",
+        valkey: "not_checked",
         storage: "not_checked",
       },
     });

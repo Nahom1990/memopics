@@ -233,7 +233,7 @@ Types: plain softcover, hard cover (printed photo wrap over board), cloth/linen 
 Effective DPI = photo pixels / printed inches of the frame. ≥ 200 OK (green), 150–199 caution (amber), < 150 warning (red) — thresholds configurable. Show badge on the frame and in pre-flight.
 
 ### 9.5 Quote / pricing engine
-Pure function: `quote(config) → { lineItems, subtotal, shipping, tax, total, deposit75, balance25 }` using a rules table (base by binding × size, per-page, cover type, extras like embossing/lamination, quantity discounts, shipping rules, free-shipping threshold, currency). Versioned price lists; quotes are immutable snapshots stored with the order. Validation errors for impossible combinations (e.g. lay-flat below minimum pages). Unit-tested heavily (table-driven).
+Pure function: `quote(config) → { lineItems, subtotal, shipping, tax, total, deposit75, balance25 }` using a rules table (base by binding × size, per-page, cover type, extras like embossing/lamination, quantity discounts, shipping rules, free-shipping threshold, currency). Versioned price lists; quotes are immutable snapshots stored with the order. Validation errors for impossible combinations (e.g. lay-flat below minimum pages). Unit-tested heavily (table-driven). Payments are collected manually (offline): an admin records the 75% deposit and 25% balance receipts with amount, method, reference and note; no provider webhook or refund adapter exists yet (ADR 0004).
 
 ### 9.6 Theme / template concept
 A **Theme** bundles: layout set, fonts, palette (with 2–3 user-selectable accent colours), background set, sticker set, default adjustment look, cover style. A **Template** = Theme + a *series structure* (e.g. “Baby month-by-month” = 12 sections with preset captions “Month 1…12”; “Travel: Italy” = suggested sections “Rome, Florence, …” and starter text) + default product config + marketing images.
@@ -281,7 +281,7 @@ CDN / Edge ── Next.js (SSR/ISR storefront, auth pages)
    ▼
 API (Node.js + TypeScript, Fastify or NestJS) ── PostgreSQL
    │                 │
-   │                 ├── Redis (cache, rate-limit, BullMQ queues)
+   │                 ├── Valkey (Redis-compatible cache, rate-limit, BullMQ queues)
    │                 └── S3-compatible object storage (originals, derivatives, PDFs)
    ├── Worker (Node): image pipeline, PDF render, emails, cleanup
    └── AI service (Python FastAPI): embeddings, clustering, layout solve
@@ -294,14 +294,14 @@ Observability: OpenTelemetry → logs/metrics/traces, Sentry
 - **Editor canvas**: Konva (react-konva) as the 2D scene graph for transforms/hit-testing/touch; WebGL filter path for adjustments (or Konva filters with GPU fallback). Evaluate in Phase 4 spike; record ADR.
 - **API**: Fastify (or NestJS) with Zod validation, OpenAPI generated from schemas, typed client generation.
 - **DB**: PostgreSQL 16 + Drizzle ORM (or Prisma) with versioned SQL migrations; UUIDv7 ids; `created_at/updated_at`; soft-delete where needed.
-- **Queue**: BullMQ on Redis. **Storage**: S3 API (Cloudflare R2 / AWS S3 in prod, MinIO locally), presigned multipart upload, private buckets, signed short-lived URLs via CDN.
+- **Queue**: BullMQ on Valkey (Redis-compatible). **Storage**: S3 API (Cloudflare R2 / AWS S3 in prod, MinIO locally), presigned multipart upload, private buckets, signed short-lived URLs via CDN. MinIO is local-only and must never be used in production.
 - **Auth**: Auth.js (email magic-link + Google OAuth), secure cookies, session rotation; guest sessions with claim-on-signup. 2FA for admin.
 - **Image ops**: `sharp`/libvips in workers; `heic-convert`/libheif; `exifr` for EXIF.
 - **PDF rendering**: server-side via headless Chromium (Playwright) rendering HTML/CSS generated from the Document JSON at exact mm dimensions, with images at 300 dpi; or SVG→PDF (`pdf-lib`/`pdfkit`) — decide by spike in Phase 7, record ADR. Output: interior PDF (spreads or imposed signatures per binding), cover-wrap PDF, with bleed, crop marks optional, embedded sRGB profile, fonts embedded.
 - **AI service**: Python 3.11, FastAPI, PyTorch (CPU build default), `open_clip`, `hdbscan`/scikit-learn, OpenCV, `mediapipe` or InsightFace/YuNet for faces; models pinned and versioned.
-- **Payments**: abstraction `PaymentProvider` (create intent/session, webhooks, refunds) with adapters; first adapter chosen by the owner (e.g. Stripe, or a regional provider). Webhook signature verification, idempotency keys, never trust the client for amounts.
-- **Email**: provider abstraction (Resend/Postmark/SES) with templated transactional emails (react-email / MJML).
-- **Infra**: Docker for every service; `docker-compose` for local dev (Postgres, Redis, MinIO, Mailpit, AI service); IaC (Terraform or equivalent) for prod; environments: local, preview (per PR), staging, production.
+- **Payments**: abstraction `PaymentProvider` (create intent/session, webhooks, refunds). The only adapter for now is `ManualPaymentProvider`: payments are collected offline and an authorised admin records 75% deposit and 25% balance receipts with amount, method, reference and note (ADR 0004). Webhook signature verification, refunds and a card/mobile-money adapter are backlog items. Never trust the client for amounts; use idempotency keys.
+- **Email**: provider abstraction with a Mailpit/SMTP adapter for local development and **Resend** for production (ADR 0003); templated transactional emails (react-email / MJML). SPF/DKIM/DMARC for `luma.com.et` are documented for operations.
+- **Infra**: Docker for every service; `docker-compose` for local dev (Postgres, Valkey, MinIO, Mailpit, AI service); IaC (Terraform or equivalent) for prod; environments: local, preview (per PR), staging, production. Compute hosting is deferred to Phase 10 (ADR 0005); Cloudflare is assumed for DNS/CDN/R2.
 - **CI/CD**: GitHub Actions: lint, typecheck, unit, integration, e2e (Playwright), build images, security scan (npm audit/Trivy/CodeQL), migrations check, deploy with manual promotion to prod.
 
 ### 11.2 Repository layout
@@ -324,7 +324,7 @@ Observability: OpenTelemetry → logs/metrics/traces, Sentry
 
 ## 12. Data model (PostgreSQL, main tables)
 
-`users`, `sessions`, `guest_sessions`, `roles` · `catalog_groups`, `series`, `templates`, `template_groups` (m:n), `themes`, `layouts` (library), `backgrounds`, `stickers`, `fonts` · `price_lists`, `price_rules`, `shipping_rules`, `promo_codes` · `projects`, `photos`, `photo_derivatives`, `documents`, `document_versions`, `smart_jobs` · `carts`, `orders`, `order_items`, `quotes`, `payments`, `refunds`, `shipments` · `proofs`, `proof_comments`, `approvals` · `render_jobs`, `files` · `audit_log`, `feature_flags`, `consents`, `deletion_requests` · `site_settings` (social links, contact, FAQs, about).
+`users`, `sessions`, `guest_sessions`, `roles` · `catalog_groups`, `series`, `templates`, `template_groups` (m:n), `themes`, `layouts` (library), `backgrounds`, `stickers`, `fonts` · `price_lists`, `price_rules`, `shipping_rules`, `promo_codes` · `projects`, `photos`, `photo_derivatives`, `documents`, `document_versions`, `smart_jobs` · `carts`, `orders`, `order_items`, `quotes`, `payments`, `manual_payment_receipts`, `shipments` · `proofs`, `proof_comments`, `approvals` · `render_jobs`, `files` · `audit_log`, `feature_flags`, `consents`, `deletion_requests` · `site_settings` (social links, contact, FAQs, about).
 
 Indexes on FK and common filters; constraints (CHECKs) for states; enums for statuses.
 

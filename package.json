@@ -26,12 +26,13 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "health": "node scripts/healthcheck.mjs",
-    "infra:up": "docker compose up -d postgres redis minio minio-init mailpit",
+    "infra:up": "docker compose up -d postgres valkey minio minio-init mailpit",
     "infra:down": "docker compose down",
     "infra:reset": "docker compose down -v",
     "seed": "node scripts/seed.mjs",
     "secrets:scan": "docker run --rm -v \"$PWD:/repo\" zricethezav/gitleaks:latest detect --source=/repo --config=/repo/.gitleaks.toml --verbose",
-    "prepare": "node scripts/ensure-env.mjs"
+    "prepare": "node scripts/ensure-env.mjs",
+    "release:check": "node scripts/check-launch-gate.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

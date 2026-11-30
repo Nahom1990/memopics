@@ -32,12 +32,12 @@ const hasUv = commandExists("uv");
 if (hasDocker) {
   run(
     "docker",
-    ["compose", "up", "-d", "postgres", "redis", "minio", "minio-init", "mailpit"],
-    "Starting local infrastructure (Postgres, Redis, MinIO, Mailpit)",
+    ["compose", "up", "-d", "postgres", "valkey", "minio", "minio-init", "mailpit"],
+    "Starting local infrastructure (Postgres, Valkey, MinIO, Mailpit)",
   );
 } else {
   console.warn(
-    "[dev] Docker not found. Infrastructure and the AI service are optional for Phase 0.",
+    "[dev] Docker not found. Start Postgres/Valkey/MinIO/Mailpit separately if you need them.",
   );
 }
 

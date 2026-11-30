@@ -1,12 +1,13 @@
-# PhotoBook platform
+# Luma
 
 A production-minded photo book platform: a warm storefront, a manual editor, Smart
-creation, proofing and print-ready output. This repository is currently at **Phase 0
-— foundations and tooling**. The storefront, catalog, editor and ordering flows are
-intentionally not implemented yet.
+creation, proofing and print-ready output. This repository is currently at **Phase 1
+— data model, auth and catalog backend**. Storefront and editor flows arrive in later
+phases.
 
-> Owner-dependent values (brand, domain, payments, hosting, legal copy, socials) are
-> placeholders. See [Open questions](#owner-decisions-and-placeholders).
+> Brand, slogans, domain, currency and locale are configuration. Contact email,
+> social URLs, compute hosting and legal review remain owner-dependent; see
+> [Open questions](#owner-decisions-and-placeholders).
 
 ## Stack
 
@@ -17,7 +18,9 @@ intentionally not implemented yet.
 | UI           | Radix primitives, CVA, design tokens in `packages/ui`           |
 | API / worker | Fastify 5, Zod 4, pino, RFC 7807 errors, optional Sentry        |
 | AI service   | FastAPI, Python 3.11 (Docker/CI), uv                            |
-| Data / infra | PostgreSQL 16, Redis 7, MinIO, Mailpit via Docker Compose       |
+| Data / infra | PostgreSQL 16, Valkey, MinIO (local), Mailpit via Compose       |
+| Auth         | Auth.js (email magic link + optional Google OAuth)              |
+| Data access  | Drizzle ORM + versioned SQL migrations, UUIDv7 ids              |
 | Quality      | TypeScript 5.9 strict, ESLint 9, Prettier, Vitest 4, Playwright |
 | Storybook    | Storybook 10 + `@storybook/addon-a11y`                          |
 
@@ -33,15 +36,18 @@ apps/
 packages/
   config/       Strict tsconfig presets, ESLint config, typed env, logger
   ui/           Design tokens, Tailwind preset, Radix components, Storybook
+  db/           Drizzle schema, migrations and seed loader
+  auth/         Auth helpers: roles, guest claim, sessions, email providers
+  api-client/   Generated typed OpenAPI client
   document/     Placeholder for the versioned document model (Phase 4)
   layout/       Placeholder for the layout library (Phase 4/6)
-  pricing/      Placeholder for the pure quote engine (Phase 8)
+  pricing/      Money helpers, manual payment domain and quote engine (Phase 8)
 services/
   ai/           FastAPI service + /health
 content/        Seed content and copy (Phase 1+)
 docs/           Progress, ADRs, backlog, licences, runbooks
 infra/          Dockerfiles and MinIO bootstrap
-scripts/        Dev orchestration, health check, env bootstrap, seed placeholder
+scripts/        Dev orchestration, health check, env bootstrap, seed, launch gate
 tests/e2e/      Playwright smoke, accessibility and responsive checks
 ```
 
@@ -51,7 +57,7 @@ tests/e2e/      Playwright smoke, accessibility and responsive checks
 
 - Node.js 22 LTS (`nvm use` reads `.nvmrc`)
 - pnpm 12 (`corepack enable` is enough; `packageManager` pins the version)
-- Docker with Compose v2 for local Postgres, Redis, MinIO and Mailpit
+- Docker with Compose v2 for local Postgres, Valkey, MinIO and Mailpit
 - Optional: `uv` for running the AI service without Docker
 - Optional: Google Chrome for Playwright (`channel: "chrome"`)
 
@@ -62,7 +68,7 @@ git clone <repository-url> memopics
 cd memopics
 corepack enable
 pnpm install          # also creates .env from .env.example
-pnpm dev              # infra + AI + web + API + worker
+pnpm dev              # infra + migrations/seed + AI + web + API + worker
 ```
 
 Then:
@@ -98,7 +104,7 @@ pnpm dev:apps
 | ---------------------- | --------------------------------------------------------- |
 | `pnpm dev`             | Infra (Docker), AI (uv/Docker), web, API and worker       |
 | `pnpm dev:apps`        | Web, API and worker only                                  |
-| `pnpm infra:up`        | Postgres, Redis, MinIO, Mailpit                           |
+| `pnpm infra:up`        | Postgres, Valkey, MinIO, Mailpit                          |
 | `pnpm infra:down`      | Stop local infra                                          |
 | `pnpm infra:reset`     | Stop infra and delete volumes (destructive)               |
 | `pnpm health`          | Probe all four health endpoints                           |
@@ -178,7 +184,7 @@ with `uv`. Compose configuration can still be validated with
 `NODE_ENV=production` explicitly.
 
 **Port already in use.** Web is `3000`, API `4000`, worker `4100`, AI `8000`,
-Postgres `5432`, Redis `6379`, MinIO `9000/9001`, Mailpit `1025/8025`, Storybook
+Postgres `5432`, Valkey `6379`, MinIO `9000/9001`, Mailpit `1025/8025`, Storybook
 `6006`. Stop the conflicting process or change the corresponding variable.
 
 ## Documentation
@@ -188,12 +194,15 @@ Postgres `5432`, Redis `6379`, MinIO `9000/9001`, Mailpit `1025/8025`, Storybook
 - [`docs/progress.md`](docs/progress.md) — status board, Phase 0 evidence, open questions
 - [`docs/adr/0001-record-architecture-decisions.md`](docs/adr/0001-record-architecture-decisions.md)
 - [`docs/adr/0002-monorepo-tooling.md`](docs/adr/0002-monorepo-tooling.md)
+- [`docs/adr/0003-owner-decisions.md`](docs/adr/0003-owner-decisions.md)
+- [`docs/adr/0004-manual-payments.md`](docs/adr/0004-manual-payments.md)
+- [`docs/adr/0005-hosting-deferral.md`](docs/adr/0005-hosting-deferral.md)
 - [`docs/backlog.md`](docs/backlog.md) — deliberately deferred ideas
 - [`docs/licenses.md`](docs/licenses.md) — dependency and asset licence register
 - [`docs/runbooks/observability.md`](docs/runbooks/observability.md) — logs, request ids, errors
 
 ## Licence
 
-The repository is currently `UNLICENSED`. The owner must choose a licence before any
-public distribution. Third-party dependency licences are recorded in
+The repository is proprietary and all rights reserved (`UNLICENSED`, private). See
+[`LICENSE`](LICENSE). Third-party dependency licences are recorded in
 [`docs/licenses.md`](docs/licenses.md).

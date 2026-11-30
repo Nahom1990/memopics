@@ -54,13 +54,16 @@
 
 - ADR 0001 establishes the ADR process: [`docs/adr/0001-record-architecture-decisions.md`](adr/0001-record-architecture-decisions.md).
 - ADR 0002 records the monorepo tooling baseline and deliberate version pinning: [`docs/adr/0002-monorepo-tooling.md`](adr/0002-monorepo-tooling.md).
+- ADR 0003 records the owner decisions after Phase 0 (brand, domain, currency, payments, hosting, storage, email, legal, analytics, licence, Valkey): [`docs/adr/0003-owner-decisions.md`](adr/0003-owner-decisions.md).
+- ADR 0004 records the manual-payment decision and backlog for provider webhooks/refunds: [`docs/adr/0004-manual-payments.md`](adr/0004-manual-payments.md).
+- ADR 0005 defers compute hosting to Phase 10: [`docs/adr/0005-hosting-deferral.md`](adr/0005-hosting-deferral.md).
 - TypeScript 5.9 and ESLint 9 are pinned because `typescript-eslint` 8.x does not support TS 7 and plugin support for ESLint 10 is not complete. Upgrade is a tracked tooling change.
 - Tailwind 3.4 is pinned because the spec requires one reusable preset consumed by web and Storybook; the Tailwind 4 CSS-first migration is deferred.
 - Vitest 4 and `@testing-library/jest-dom` 7 are pinned together; jest-dom 8 requires Vitest 5.
 - Fastify 5 rejects a pino instance in `logger`; services pass logger options and rely on Fastify-managed pino. This was caught by the live health check, not unit tests.
 - `NODE_ENV` is intentionally absent from `.env.example`; loading it into `next build` produced a development build and broke static generation.
 - Playwright uses the installed Chrome channel to avoid the Playwright CDN in constrained networks; CI installs Chrome explicitly.
-- Redis 7 and MinIO licences are recorded as production-review items in the licence register.
+- Redis was replaced with Valkey after the owner decision; MinIO is local-only. See ADR 0003 and `docs/licenses.md`.
 - No scope from Phase 1 was started.
 
 ### How to run / verify
@@ -120,25 +123,32 @@ pnpm infra:down
 - **Deliberate version lag.** TypeScript 5.9, ESLint 9, Tailwind 3.4 and Vitest 4 are intentionally behind the newest majors; see ADR 0002.
 - **No Lighthouse budgets yet.** Performance and Lighthouse CI belong to Phase 2; Phase 0 only verifies render and responsive basics.
 - **CI is unexecuted on GitHub.** There is no remote yet. The workflow mirrors the local gate, including Docker builds and CodeQL.
-- **Production secrets and infrastructure are placeholders.** No real payment, SMTP, object storage or Sentry credentials exist.
-- **README clone URL and CODEOWNERS handle are placeholders.**
+- **Production secrets and infrastructure are placeholders.** No real SMTP/Resend, object-storage or Sentry credentials exist. Payment collection is manual by owner decision.
+- **README clone URL and CODEOWNERS handle are placeholders.** The brand/domain/currency decisions are resolved; contact email, social URLs, hosting choice and legal review remain open.
+
+### Resolved decisions (2026-11-30)
+
+1. **Brand name** — **Luma**; primary slogan “Life, in pages.”, secondary “Moments into memories.”, configurable in env and `site_settings`.
+2. **Domain / canonical URL** — **https://luma.com.et**; `http://localhost:3000` remains the local default.
+3. **Contact email** — not supplied yet; stays empty and hidden.
+4. **Social URLs** — not supplied yet; stay empty and hidden.
+5. **Payments** — manual/offline with a `ManualPaymentProvider` only; admin records 75% deposit and 25% balance receipts (ADR 0004).
+6. **Hosting** — undecided between Ethio Telecom and Cloudflare; compute decision deferred to Phase 10 (ADR 0005), Cloudflare assumed for DNS/CDN/R2.
+7. **Storage / CDN** — S3-compatible only; MinIO local-only, Cloudflare R2 production.
+8. **Email delivery** — Resend in production, Mailpit/SMTP locally, behind `EmailProvider`.
+9. **Legal copy** — owner will review locally; four clearly marked DRAFT pages; `LEGAL_REVIEW_STATUS=placeholder` with a release gate.
+10. **Analytics** — none enabled; consent-aware `AnalyticsProvider` only, Cloudflare Web Analytics as a future adapter.
+11. **Sentry** — DSNs empty; reporting disabled.
+12. **CODEOWNERS** — `@YOUR_GITHUB_USERNAME` placeholder replaces `@photobook-team`.
+13. **Repository licence** — proprietary, all rights reserved (`LICENSE`, `UNLICENSED`), private repository assumed.
+14. **Redis / MinIO** — Valkey replaces Redis; MinIO is local-only and must never be used in production.
 
 ### Open questions for owner
 
-1. **Brand name** — used by `BRAND_NAME` and `NEXT_PUBLIC_BRAND_NAME` (placeholder: “PhotoBook Studio”). What is the final public name?
-2. **Domain and canonical URL** — used by `SITE_DOMAIN` and `NEXT_PUBLIC_SITE_URL` (placeholder: `localhost:3000`). What is the production domain?
-3. **Contact email** — used by `CONTACT_EMAIL` and `SMTP_FROM` (placeholder: `hello@example.invalid`). Which inbox should customers reach?
-4. **Social URLs** — `SOCIAL_TIKTOK`, `SOCIAL_INSTAGRAM`, `SOCIAL_FACEBOOK`, `SOCIAL_WHATSAPP`, `SOCIAL_TELEGRAM`, `SOCIAL_YOUTUBE`, `SOCIAL_PINTEREST` are empty and hidden. Which accounts are live?
-5. **Payment provider** — `PAYMENT_PROVIDER` and `PAYMENT_PROVIDER_SECRET` are placeholders. Which provider (and market/currency) should Phase 8 target?
-6. **Hosting provider** — `HOSTING_PROVIDER` is `placeholder`. Where will web, API, worker, Postgres, Redis and object storage run?
-7. **Production storage/CDN** — `S3_*` points at local MinIO. Which S3-compatible provider, buckets and CDN should production use?
-8. **Email delivery provider** — `SMTP_*` points at Mailpit. Which transactional provider should production use?
-9. **Legal copy and review** — `LEGAL_REVIEW_STATUS=placeholder`. Who supplies and approves privacy, terms, cookies and imprint text?
-10. **Analytics provider** — no analytics dependency exists. Which privacy-respecting provider (if any) should Phase 2/10 use?
-11. **Sentry DSNs** — `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` are empty, so reporting is disabled. Which project(s) should receive events?
-12. **GitHub team for CODEOWNERS** — `@photobook-team` is a placeholder. Which team/user owns reviews?
-13. **Repository licence** — `UNLICENSED` is a placeholder. Which licence should the project use?
-14. **Redis/MinIO production licensing** — both have terms that need legal review for a hosted offering. Confirm the production plan.
+1. **Contact email** — still not supplied; `CONTACT_EMAIL` remains empty and hidden.
+2. **Social URLs** — still not supplied; all `SOCIAL_*` values remain empty and hidden.
+3. **Hosting choice** — Ethio Telecom vs Cloudflare compute is deferred to Phase 10; no hosting-specific code will be written.
+4. **Legal review** — owner must supply reviewed privacy, terms, cookies and imprint copy and set `LEGAL_REVIEW_STATUS=approved` before release.
 
 ---
 

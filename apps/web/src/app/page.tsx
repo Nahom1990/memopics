@@ -30,6 +30,13 @@ const journey = [
   },
 ];
 
+const legalLinks = [
+  { label: "Privacy", href: "/legal/privacy" },
+  { label: "Terms", href: "/legal/terms" },
+  { label: "Cookies", href: "/legal/cookies" },
+  { label: "Imprint", href: "/legal/imprint" },
+];
+
 export default function HomePage() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-gutter">
@@ -48,10 +55,10 @@ export default function HomePage() {
       <section className="grid gap-12 py-section lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
         <div className="space-y-6">
           <p className="text-sm font-medium uppercase tracking-[0.22em] text-brand-700">
-            Photo books, made slowly
+            {siteConfig.secondarySlogan}
           </p>
           <h1 className="max-w-3xl font-serif text-4xl font-semibold leading-[1.05] tracking-tight text-ink-950 sm:text-5xl lg:text-6xl">
-            Your memories, bound with care.
+            {siteConfig.primarySlogan}
           </h1>
           <p className="max-w-prose text-lg text-ink-700">
             A quiet, considered place to turn the photos you already have into a book you will keep.
@@ -83,17 +90,18 @@ export default function HomePage() {
             className="h-36 bg-gradient-to-br from-brand-200 via-brand-100 to-surface-muted"
           />
           <CardHeader>
-            <CardTitle>Foundations are in place</CardTitle>
+            <CardTitle>A new home for your memories</CardTitle>
             <CardDescription>
-              Phase 0 sets up the monorepo, design system, health checks and quality gates.
+              Luma is being built as a calm, editorial photo book studio. The catalog and account
+              foundations are the next step.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <ul className="space-y-2 text-sm text-ink-700">
-              <li>Typed monorepo with strict TypeScript and CI</li>
-              <li>Accessible Radix component foundation</li>
-              <li>Web, API, worker and AI health endpoints</li>
-              <li>Local Postgres, Redis, MinIO and Mailpit</li>
+              <li>Curated series for travel, romance, family and gifts</li>
+              <li>Manual design or a smart first draft</li>
+              <li>Proofing before anything goes to print</li>
+              <li>Manual deposit and balance receipts, handled with care</li>
             </ul>
           </CardContent>
         </Card>
@@ -130,9 +138,18 @@ export default function HomePage() {
 
       <footer className="mt-auto flex flex-col gap-4 border-t border-line py-8 text-sm text-ink-700 sm:flex-row sm:items-center sm:justify-between">
         <p>
-          © {new Date().getFullYear()} {siteConfig.name}. Placeholder brand for owner review.
+          © {new Date().getFullYear()} {siteConfig.name}. All rights reserved.
         </p>
         <div className="flex flex-wrap items-center gap-4">
+          {legalLinks.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              className="underline decoration-line underline-offset-4 hover:text-brand-700"
+            >
+              {link.label}
+            </a>
+          ))}
           {siteConfig.socials.map((social) => (
             <a
               key={social.label}
@@ -144,12 +161,14 @@ export default function HomePage() {
               {social.label}
             </a>
           ))}
-          <a
-            href={`mailto:${siteConfig.contactEmail}`}
-            className="underline decoration-line underline-offset-4 hover:text-brand-700"
-          >
-            Contact
-          </a>
+          {siteConfig.contactEmail ? (
+            <a
+              href={`mailto:${siteConfig.contactEmail}`}
+              className="underline decoration-line underline-offset-4 hover:text-brand-700"
+            >
+              Contact
+            </a>
+          ) : null}
         </div>
       </footer>
     </div>

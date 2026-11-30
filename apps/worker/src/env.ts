@@ -5,7 +5,7 @@ export const workerEnvSchema = baseServerEnvSchema.extend({
   HOST: z.string().min(1).default("0.0.0.0"),
   WORKER_PORT: z.coerce.number().int().min(1).max(65_535).default(4100),
   DATABASE_URL: optionalUrl,
-  REDIS_URL: optionalUrl,
+  VALKEY_URL: optionalUrl,
   S3_ENDPOINT: optionalUrl,
   S3_REGION: z.string().min(1).default("us-east-1"),
   S3_ACCESS_KEY_ID: optionalString,

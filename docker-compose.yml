@@ -1,31 +1,31 @@
-name: photobook
+name: luma
 
 services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: photobook
-      POSTGRES_PASSWORD: photobook_dev
-      POSTGRES_DB: photobook
+      POSTGRES_USER: luma
+      POSTGRES_PASSWORD: luma_dev
+      POSTGRES_DB: luma
     ports:
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U photobook -d photobook"]
+      test: ["CMD-SHELL", "pg_isready -U luma -d luma"]
       interval: 5s
       timeout: 5s
       retries: 10
 
-  redis:
-    image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes"]
+  valkey:
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--appendonly", "yes"]
     ports:
       - "6379:6379"
     volumes:
-      - redis-data:/data
+      - valkey-data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "valkey-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -34,8 +34,8 @@ services:
     image: minio/minio:latest
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
-      MINIO_ROOT_USER: photobook_dev
-      MINIO_ROOT_PASSWORD: photobook_dev_secret
+      MINIO_ROOT_USER: luma_dev
+      MINIO_ROOT_PASSWORD: luma_dev_secret
     ports:
       - "9000:9000"
       - "9001:9001"
@@ -49,11 +49,11 @@ services:
     entrypoint: ["/bin/sh", "/scripts/create-buckets.sh"]
     environment:
       MINIO_ENDPOINT: http://minio:9000
-      MINIO_ROOT_USER: photobook_dev
-      MINIO_ROOT_PASSWORD: photobook_dev_secret
-      S3_BUCKET_ORIGINALS: photobook-originals
-      S3_BUCKET_DERIVATIVES: photobook-derivatives
-      S3_BUCKET_RENDERS: photobook-renders
+      MINIO_ROOT_USER: luma_dev
+      MINIO_ROOT_PASSWORD: luma_dev_secret
+      S3_BUCKET_ORIGINALS: luma-originals
+      S3_BUCKET_DERIVATIVES: luma-derivatives
+      S3_BUCKET_RENDERS: luma-renders
     volumes:
       - ./infra/minio/create-buckets.sh:/scripts/create-buckets.sh:ro
 
@@ -97,11 +97,11 @@ services:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: 4000
-      DATABASE_URL: postgresql://photobook:photobook_dev@postgres:5432/photobook
-      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://luma:luma_dev@postgres:5432/luma
+      VALKEY_URL: redis://valkey:6379
       S3_ENDPOINT: http://minio:9000
-      S3_ACCESS_KEY_ID: photobook_dev
-      S3_SECRET_ACCESS_KEY: photobook_dev_secret
+      S3_ACCESS_KEY_ID: luma_dev
+      S3_SECRET_ACCESS_KEY: luma_dev_secret
       CORS_ORIGINS: http://localhost:3000
       LOG_LEVEL: info
     ports:
@@ -109,7 +109,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
+      valkey:
         condition: service_healthy
     healthcheck:
       test:
@@ -132,18 +132,18 @@ services:
     environment:
       NODE_ENV: production
       WORKER_PORT: 4100
-      DATABASE_URL: postgresql://photobook:photobook_dev@postgres:5432/photobook
-      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://luma:luma_dev@postgres:5432/luma
+      VALKEY_URL: redis://valkey:6379
       S3_ENDPOINT: http://minio:9000
-      S3_ACCESS_KEY_ID: photobook_dev
-      S3_SECRET_ACCESS_KEY: photobook_dev_secret
+      S3_ACCESS_KEY_ID: luma_dev
+      S3_SECRET_ACCESS_KEY: luma_dev_secret
       LOG_LEVEL: info
     ports:
       - "4100:4100"
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
+      valkey:
         condition: service_healthy
 
   web:
@@ -152,7 +152,9 @@ services:
       context: .
       dockerfile: infra/docker/web.Dockerfile
       args:
-        NEXT_PUBLIC_BRAND_NAME: PhotoBook Studio
+        NEXT_PUBLIC_BRAND_NAME: Luma
+        NEXT_PUBLIC_BRAND_SLOGAN_PRIMARY: Life, in pages.
+        NEXT_PUBLIC_BRAND_SLOGAN_SECONDARY: Moments into memories.
         NEXT_PUBLIC_SITE_URL: http://localhost:3000
         NEXT_PUBLIC_API_URL: http://localhost:4000
     environment:
@@ -167,5 +169,5 @@ services:
 
 volumes:
   postgres-data:
-  redis-data:
+  valkey-data:
   minio-data:

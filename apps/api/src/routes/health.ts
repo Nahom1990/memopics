@@ -10,7 +10,7 @@ export interface HealthPayload {
   uptimeSeconds: number;
   checks: {
     database: "ok" | "not_configured" | "not_checked";
-    redis: "ok" | "not_configured" | "not_checked";
+    valkey: "ok" | "not_configured" | "not_checked";
     storage: "ok" | "not_configured" | "not_checked";
   };
 }
@@ -29,7 +29,7 @@ export function createHealthPayload(
     // than claiming healthy dependencies that have never been probed.
     checks: {
       database: "not_checked",
-      redis: "not_checked",
+      valkey: "not_checked",
       storage: "not_checked",
     },
   };

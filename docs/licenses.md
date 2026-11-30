@@ -1,58 +1,77 @@
 # Licence register
 
-> This is an engineering record, not legal advice. The owner must choose the
-> repository licence and review all licences before public distribution.
+> This is an engineering record, not legal advice. The owner reviews all
+> licences before public distribution.
 
 ## Repository licence
 
-**Status: PLACEHOLDER.** `package.json` currently declares `UNLICENSED`. The owner
-must choose a licence (for example proprietary, MIT or Apache-2.0) and update this
-file, `package.json` and any NOTICE requirements.
+**Proprietary, all rights reserved.** `package.json` declares `UNLICENSED` and the
+root `LICENSE` contains the proprietary notice. The repository is assumed to be
+private. No public distribution or sublicensing is permitted without written
+permission. See ADR 0003.
 
 ## Asset policy
 
 - No third-party branding, logos, marketing imagery or icon sets are copied into this
   repository.
 - The favicon and all UI icons are original SVG paths authored for this project.
-- Fonts use system stacks for Phase 0. Self-hosted fonts added later must have a
+- Fonts use system stacks for now. Self-hosted fonts added later must have a
   recorded licence and a `font-display` strategy.
-- Placeholder catalog imagery is not included. Phase 1 must use original or licensed
-  assets and record the source, licence and attribution here.
+- Phase 1 catalog placeholder imagery is original abstract SVG art generated in this
+  repository (`apps/web/public/templates`). It contains no third-party photography.
 - Do not add an asset without a licence entry.
 
 ## Key dependencies
 
-| Dependency                          | Licence            | Notes                                      |
-| ----------------------------------- | ------------------ | ------------------------------------------ |
-| Next.js, React, React DOM           | MIT                | Web runtime                                |
-| Tailwind CSS, PostCSS, Autoprefixer | MIT                | Styling pipeline                           |
-| Radix UI primitives                 | MIT                | Accessible component behaviour             |
-| class-variance-authority, clsx      | MIT                | Component variants / class merging         |
-| tailwind-merge                      | MIT                | Class conflict resolution                  |
-| Fastify and official plugins        | MIT                | API and worker HTTP layer                  |
-| Zod                                 | MIT                | Runtime validation                         |
-| pino, pino-pretty                   | MIT                | Structured logging                         |
-| Sentry SDKs                         | MIT                | Optional error reporting                   |
-| Vitest, Vite, Testing Library       | MIT                | Tests and tooling                          |
-| Playwright                          | Apache-2.0         | E2E tests                                  |
-| axe-core, @axe-core/playwright      | MPL-2.0            | Accessibility checks                       |
-| Storybook                           | MIT                | Component workshop                         |
-| Turborepo                           | MPL-2.0            | Task orchestration                         |
-| pnpm                                | MIT                | Package manager                            |
-| TypeScript, ESLint, Prettier        | Apache-2.0 / MIT   | Language and quality tooling               |
-| FastAPI, Uvicorn, Pydantic          | MIT                | AI service                                 |
-| Python                              | PSF-2.0            | Runtime                                    |
-| PostgreSQL                          | PostgreSQL licence | Local/production database                  |
-| Redis 7                             | RSALv2 / SSPLv1    | Local dev image; review for production use |
-| MinIO                               | AGPL-3.0           | Local S3-compatible storage                |
-| Mailpit                             | MIT                | Local SMTP/UI                              |
-| Docker images used in Compose       | Various            | Pin and review before production           |
+| Dependency                          | Licence            | Notes                                        |
+| ----------------------------------- | ------------------ | -------------------------------------------- |
+| Next.js, React, React DOM           | MIT                | Web runtime                                  |
+| Auth.js / NextAuth                  | ISC                | Email magic link + optional Google OAuth     |
+| Drizzle ORM / Drizzle Kit           | Apache-2.0         | Typed SQL schema and migrations              |
+| PostgreSQL                          | PostgreSQL licence | Local/production database                    |
+| `pg` (node-postgres)                | MIT                | PostgreSQL driver                            |
+| Tailwind CSS, PostCSS, Autoprefixer | MIT                | Styling pipeline                             |
+| Radix UI primitives                 | MIT                | Accessible component behaviour               |
+| class-variance-authority, clsx      | MIT                | Component variants / class merging           |
+| tailwind-merge                      | MIT                | Class conflict resolution                    |
+| Fastify and official plugins        | MIT                | API and worker HTTP layer                    |
+| Zod                                 | MIT                | Runtime validation                           |
+| pino, pino-pretty                   | MIT                | Structured logging                           |
+| openapi-fetch / openapi-typescript  | MIT                | Typed API client generation                  |
+| Nodemailer                          | MIT-0              | SMTP/Mailpit email adapter                   |
+| Resend SDK                          | MIT                | Production email adapter (optional)          |
+| Sentry SDKs                         | MIT                | Optional error reporting                     |
+| Vitest, Vite, Testing Library       | MIT                | Tests and tooling                            |
+| Playwright                          | Apache-2.0         | E2E tests                                    |
+| axe-core, @axe-core/playwright      | MPL-2.0            | Accessibility checks                         |
+| Storybook                           | MIT                | Component workshop                           |
+| Turborepo                           | MPL-2.0            | Task orchestration                           |
+| pnpm                                | MIT                | Package manager                              |
+| TypeScript, ESLint, Prettier        | Apache-2.0 / MIT   | Language and quality tooling                 |
+| FastAPI, Uvicorn, Pydantic          | MIT                | AI service                                   |
+| Python                              | PSF-2.0            | Runtime                                      |
+| Valkey                              | BSD-3-Clause       | Local cache/queue (Redis-compatible)         |
+| MinIO                               | AGPL-3.0           | **Local development only**, never production |
+| Mailpit                             | MIT                | Local SMTP/UI                                |
+| Docker images used in Compose       | Various            | Pin and review before production             |
+
+## Production infrastructure notes
+
+- **Valkey** replaces Redis 7 in Compose, docs and config. It speaks the Redis
+  protocol, so `redis://` URLs and BullMQ remain compatible. Valkey's BSD-3-Clause
+  licence is recorded as the production choice.
+- **MinIO is local development only.** It must never be used in production. Production
+  object storage is S3-compatible, with Cloudflare R2 assumed per ADR 0003; buckets
+  are private and accessed with short-lived signed URLs.
+- **Resend** is the production transactional email provider (free tier). Local
+  development uses Mailpit over SMTP. The adapter boundary is `EmailProvider`.
+- **Compute hosting** is deferred to Phase 10 (ADR 0005); Cloudflare is assumed for
+  DNS/CDN.
+- **Manual payments** mean no payment-provider SDK or secret is present. See ADR 0004.
 
 ## Dev-only notes
 
 - `gitleaks` runs via a Docker image; it is not vendored.
 - The Playwright browser is not vendored; CI installs Chrome.
-- Redis 7 licensing changed from BSD; do not assume it can be redistributed. Confirm
-  the production hosting arrangement before launch.
-- MinIO's AGPL terms may affect a distributed offering; confirm with the owner/legal
-  before production.
+- The proprietary `LICENSE` does not override the licences of third-party
+  dependencies.

@@ -7,10 +7,14 @@ RUN corepack enable && corepack prepare pnpm@12.11.2 --activate
 WORKDIR /repo
 
 FROM base AS build
-ARG NEXT_PUBLIC_BRAND_NAME="PhotoBook Studio"
+ARG NEXT_PUBLIC_BRAND_NAME="Luma"
+ARG NEXT_PUBLIC_BRAND_SLOGAN_PRIMARY="Life, in pages."
+ARG NEXT_PUBLIC_BRAND_SLOGAN_SECONDARY="Moments into memories."
 ARG NEXT_PUBLIC_SITE_URL="http://localhost:3000"
 ARG NEXT_PUBLIC_API_URL="http://localhost:4000"
 ENV NEXT_PUBLIC_BRAND_NAME=$NEXT_PUBLIC_BRAND_NAME \
+    NEXT_PUBLIC_BRAND_SLOGAN_PRIMARY=$NEXT_PUBLIC_BRAND_SLOGAN_PRIMARY \
+    NEXT_PUBLIC_BRAND_SLOGAN_SECONDARY=$NEXT_PUBLIC_BRAND_SLOGAN_SECONDARY \
     NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
     NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc tsconfig.base.json .env.example ./
@@ -21,6 +25,7 @@ COPY apps/web/package.json apps/web/package.json
 RUN pnpm install --frozen-lockfile --filter @photobook/web...
 COPY packages/config packages/config
 COPY packages/ui packages/ui
+COPY content content
 COPY apps/web apps/web
 RUN pnpm --filter @photobook/web build
 
