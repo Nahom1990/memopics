@@ -1,0 +1,17 @@
+{
+  "name": "@photobook/pricing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure quote engine (Phase 8).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

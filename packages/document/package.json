@@ -1,0 +1,17 @@
+{
+  "name": "@photobook/document",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Versioned document schema, commands and migrations (Phase 4).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
