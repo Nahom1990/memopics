@@ -51,3 +51,8 @@ data/
 
 # TypeScript build info
 *.tsbuildinfo
+
+# Python coverage
+.coverage
+.coverage.*
+htmlcov/
