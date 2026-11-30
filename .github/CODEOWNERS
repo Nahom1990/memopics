@@ -1,0 +1,11 @@
+# CODEOWNERS
+#
+# PLACEHOLDER: replace @photobook-team with the real GitHub team/user before the
+# first PR. This is tracked under "Open questions for owner" in docs/progress.md.
+
+* @photobook-team
+
+/.github/ @photobook-team
+/docs/ @photobook-team
+/infra/ @photobook-team
+/services/ai/ @photobook-team
