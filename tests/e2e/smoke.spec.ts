@@ -1,11 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test.describe("Phase 0 public shell", () => {
+test.describe("Public shell", () => {
   test("renders the landing page", async ({ page }) => {
     await page.goto("/");
 
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Your memories");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Life, in pages.");
+    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
     await expect(page.getByRole("link", { name: "System status" })).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "From camera roll to a book on the shelf." }),
