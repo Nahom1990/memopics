@@ -30,8 +30,8 @@ Architecture and tooling decisions are recorded in [`docs/adr/`](docs/adr/).
 
 ```text
 apps/
-  web/          Next.js storefront shell + /api/health
-  api/          Fastify HTTP API skeleton + /health and /ready
+  web/          Next.js shell, Auth.js routes, guest cookie and /api/health
+  api/          Fastify catalog/content/session API, OpenAPI, /health and /ready
   worker/       Background worker skeleton + /health
 packages/
   config/       Strict tsconfig presets, ESLint config, typed env, logger
@@ -44,10 +44,10 @@ packages/
   pricing/      Money helpers, manual payment domain and quote engine (Phase 8)
 services/
   ai/           FastAPI service + /health
-content/        Seed content and copy (Phase 1+)
+content/        Versioned seed catalog, site copy, FAQ and legal drafts
 docs/           Progress, ADRs, backlog, licences, runbooks
 infra/          Dockerfiles and MinIO bootstrap
-scripts/        Dev orchestration, health check, env bootstrap, seed, launch gate
+scripts/        Dev orchestration, health check, env bootstrap, seed, art, launch gate
 tests/e2e/      Playwright smoke, accessibility and responsive checks
 ```
 
@@ -77,6 +77,9 @@ Then:
 | ------------- | ---------------------------------------- |
 | Web           | http://localhost:3000                    |
 | Web health    | http://localhost:3000/api/health         |
+| Sign in       | http://localhost:3000/signin             |
+| API docs      | http://localhost:4000/docs               |
+| OpenAPI       | http://localhost:4000/openapi.json       |
 | API health    | http://localhost:4000/health             |
 | Worker health | http://localhost:4100/health             |
 | AI health     | http://localhost:8000/health             |
@@ -88,7 +91,7 @@ Verify everything:
 
 ```bash
 pnpm health           # checks web, API, worker and AI
-pnpm test:e2e         # 12 Playwright checks (desktop + mobile)
+pnpm test:e2e         # Playwright checks (desktop + mobile)
 ```
 
 If Docker is not running, `pnpm dev` still starts the Node apps and, when `uv` is
@@ -102,16 +105,22 @@ pnpm dev:apps
 
 | Command                | What it does                                              |
 | ---------------------- | --------------------------------------------------------- |
-| `pnpm dev`             | Infra (Docker), AI (uv/Docker), web, API and worker       |
+| `pnpm dev`             | Infra, migrations, seed, AI, web, API and worker          |
 | `pnpm dev:apps`        | Web, API and worker only                                  |
 | `pnpm infra:up`        | Postgres, Valkey, MinIO, Mailpit                          |
 | `pnpm infra:down`      | Stop local infra                                          |
 | `pnpm infra:reset`     | Stop infra and delete volumes (destructive)               |
+| `pnpm db:migrate`      | Apply pending SQL migrations                              |
+| `pnpm db:rollback`     | Roll back one migration                                   |
+| `pnpm db:seed`         | Idempotently load catalog and site content                |
+| `pnpm api:openapi`     | Regenerate OpenAPI document and typed client              |
+| `pnpm api:check`       | Fail if generated API artifacts are stale                 |
+| `pnpm test:postgres`   | Real PostgreSQL 16 via testcontainers (Docker required)   |
 | `pnpm health`          | Probe all four health endpoints                           |
 | `pnpm lint`            | ESLint across the monorepo                                |
 | `pnpm typecheck`       | TypeScript + Python mypy                                  |
 | `pnpm test`            | Vitest + pytest                                           |
-| `pnpm test:coverage`   | Coverage with thresholds                                  |
+| `pnpm test:coverage`   | Coverage with thresholds (domain code ≥ 80%)              |
 | `pnpm build`           | Next production build, tsup bundles, Python compile check |
 | `pnpm build:storybook` | Static Storybook with a11y addon                          |
 | `pnpm test:e2e`        | Playwright smoke, axe and responsive checks               |
@@ -120,31 +129,49 @@ pnpm dev:apps
 | `pnpm secrets:scan`    | gitleaks against the working tree (Docker required)       |
 | `make check`           | Format, lint, typecheck, test and build                   |
 
+## Phase 1 backend
+
+The catalog is seeded from `content/catalog.json`: five parent groups, eight gift
+recipient subgroups, five data-driven travel countries, 13 series plus Custom, and
+31 published templates (at least two per series) with original SVG placeholder art.
+Prices are stored as integer ETB minor units (santim) and formatted with `Intl`.
+
+Key endpoints:
+
+- `GET /v1/catalog/groups` — nested groups and subgroups with template counts.
+- `GET /v1/catalog/series` — series with published template counts.
+- `GET /v1/catalog/templates?group=travel&series=...&q=...` — keyset pagination.
+- `GET /v1/catalog/templates/:slug` — detail, groups and placeholder metadata.
+- `GET /v1/content`, `/v1/content/faq`, `/v1/content/about`, `/v1/content/settings`.
+- `GET /v1/auth/session`, `POST /v1/auth/guest`, `POST /v1/auth/guest/claim`.
+- `GET /v1/admin/whoami` and `/v1/auth/admin-check` — RBAC + admin 2FA policy.
+- `/health`, `/ready`, `/openapi.json`, `/docs` (non-production).
+
+Auth.js runs in the web app. Email magic links use Mailpit locally and Resend in
+production via `EmailProvider`; Google OAuth is enabled only when both Google
+credentials are set. Guest sessions are opaque, HttpOnly cookies stored as SHA-256
+hashes, and are claimed once after sign-in.
+
 ## Environment and owner placeholders
 
 `.env.example` is the documented local template. `pnpm install` copies it to `.env`
 if missing; `.env` is gitignored. Every app validates its environment with Zod and
 fails fast with variable names and messages only (never values).
 
-Placeholders that require owner decisions:
+Resolved: Luma brand/slogans, `luma.com.et`, ETB/en-ET, manual payments,
+S3-compatible storage (MinIO local/R2 production), Resend email, no analytics,
+proprietary licence, Valkey and `@YOUR_GITHUB_USERNAME` in CODEOWNERS.
 
-- brand name and domain;
-- payment provider and credentials;
-- hosting provider;
-- legal copy, privacy policy and terms review;
-- contact email and social URLs;
-- email delivery provider (Mailpit is local-only);
-- analytics provider;
-- production object storage and CDN;
-- Sentry DSNs;
-- GitHub team handle for `CODEOWNERS`;
-- repository licence.
+Still owner-dependent (see
+[`docs/progress.md`](docs/progress.md#open-questions-for-owner)):
 
-These are listed in [`docs/progress.md`](docs/progress.md#open-questions-for-owner).
+- contact email and social URLs — intentionally empty and hidden;
+- compute hosting (deferred to Phase 10; Cloudflare assumed for DNS/CDN/R2);
+- legal review of privacy, terms, cookies and imprint drafts.
 
 ## Quality gates
 
-The Phase 0 gate is:
+The Phase 1 gate is:
 
 ```bash
 pnpm format:check
@@ -152,6 +179,8 @@ pnpm lint
 pnpm typecheck
 pnpm test
 pnpm test:coverage
+pnpm test:postgres   # Docker-enabled host/CI
+pnpm api:check
 pnpm build
 pnpm build:storybook
 pnpm test:e2e
@@ -165,10 +194,15 @@ Additional guarantees:
 - RFC 7807 problem details, request ids and pino redaction in the API;
 - security headers in the web app and helmet/CORS allow-list in the API;
 - no secrets committed; gitleaks runs in CI and locally via Docker;
-- CI: lint, typecheck, unit, build, Docker builds, CodeQL, dependency audit, gitleaks
-  and Playwright on desktop + mobile viewports.
+- CI: format, lint, typecheck, generated OpenAPI check, unit/integration,
+  testcontainers PostgreSQL, build, Storybook, Docker builds, CodeQL, dependency
+  audit, gitleaks and Playwright.
 
 ## Troubleshooting
+
+**Magic-link email does not arrive locally.** Open Mailpit at http://localhost:8025.
+If Mailpit is not running, Auth.js still starts but cannot deliver email; use
+`pnpm infra:up` on a Docker host.
 
 **`pnpm dev` says the Docker socket is unavailable.** Start Docker Desktop or the
 daemon (`sudo systemctl start docker`), or use `pnpm dev:apps` and run the AI service
@@ -191,12 +225,13 @@ Postgres `5432`, Valkey `6379`, MinIO `9000/9001`, Mailpit `1025/8025`, Storyboo
 
 - [`spec.md`](spec.md) — product and technical specification (source of truth for WHAT)
 - [`plan.md`](plan.md) — phase order and acceptance criteria (source of truth for ORDER)
-- [`docs/progress.md`](docs/progress.md) — status board, Phase 0 evidence, open questions
+- [`docs/progress.md`](docs/progress.md) — status board, Phase 0/1 evidence, open questions
 - [`docs/adr/0001-record-architecture-decisions.md`](docs/adr/0001-record-architecture-decisions.md)
 - [`docs/adr/0002-monorepo-tooling.md`](docs/adr/0002-monorepo-tooling.md)
 - [`docs/adr/0003-owner-decisions.md`](docs/adr/0003-owner-decisions.md)
 - [`docs/adr/0004-manual-payments.md`](docs/adr/0004-manual-payments.md)
 - [`docs/adr/0005-hosting-deferral.md`](docs/adr/0005-hosting-deferral.md)
+- [`docs/adr/0006-phase-1-data-auth-api.md`](docs/adr/0006-phase-1-data-auth-api.md)
 - [`docs/backlog.md`](docs/backlog.md) — deliberately deferred ideas
 - [`docs/licenses.md`](docs/licenses.md) — dependency and asset licence register
 - [`docs/runbooks/observability.md`](docs/runbooks/observability.md) — logs, request ids, errors

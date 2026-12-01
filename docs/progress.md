@@ -8,7 +8,7 @@
 | Phase | Title                              | Status  | Completed  |
 | ----- | ---------------------------------- | ------- | ---------- |
 | 0     | Foundations & tooling              | ✅ done | 2026-11-30 |
-| 1     | Data model, auth & catalog backend | ⬜      | —          |
+| 1     | Data model, auth & catalog backend | ✅ done | 2026-12-01 |
 | 2     | Public storefront                  | ⬜      | —          |
 | 3     | Project creation & upload pipeline | ⬜      | —          |
 | 4     | Editor core                        | ⬜      | —          |
@@ -64,7 +64,7 @@
 - `NODE_ENV` is intentionally absent from `.env.example`; loading it into `next build` produced a development build and broke static generation.
 - Playwright uses the installed Chrome channel to avoid the Playwright CDN in constrained networks; CI installs Chrome explicitly.
 - Redis was replaced with Valkey after the owner decision; MinIO is local-only. See ADR 0003 and `docs/licenses.md`.
-- No scope from Phase 1 was started.
+- Phase 0 was closed before the owner decisions and Phase 1 work began.
 
 ### How to run / verify
 
@@ -125,6 +125,79 @@ pnpm infra:down
 - **CI is unexecuted on GitHub.** There is no remote yet. The workflow mirrors the local gate, including Docker builds and CodeQL.
 - **Production secrets and infrastructure are placeholders.** No real SMTP/Resend, object-storage or Sentry credentials exist. Payment collection is manual by owner decision.
 - **README clone URL and CODEOWNERS handle are placeholders.** The brand/domain/currency decisions are resolved; contact email, social URLs, hosting choice and legal review remain open.
+
+## Phase 1 — Data model, auth & catalog backend
+
+**Goal:** database, migrations, auth, catalog APIs and seed content.
+
+### Checklist
+
+- [x] Task 1.1 — PostgreSQL schema, UUIDv7 function, paired up/down SQL migrations, indexes, constraints, migration runner and rollback test.
+- [x] Task 1.2 — Auth.js email magic link (Mailpit local, Resend production), optional Google OAuth, guest sessions, claim-on-signup, RBAC and admin 2FA scaffold.
+- [x] Task 1.3 — Fastify + Zod boundaries, OpenAPI/Swagger, RFC 7807 errors, CORS, helmet, request ids, rate limits and idempotency table groundwork.
+- [x] Task 1.4 — Catalog groups/series/templates/filter/detail and content FAQ/about/settings endpoints.
+- [x] Task 1.5 — Idempotent seed with 5 groups, 8 gift recipients, 5 travel countries, 13 series + Custom, 31 templates, FAQ/About and 45 original SVGs.
+- [x] Task 1.6 — Generated OpenAPI document and `@photobook/api-client` typed `openapi-fetch` client with a stale-artifact check.
+- [x] Task 1.7 — Domain/unit tests, API integration tests, Auth.js magic-link flow test, full authorization matrix and testcontainers PostgreSQL CI job.
+
+### Summary
+
+- Added shared `@photobook/db`, `@photobook/auth`, `@photobook/api-client` and ETB/manual-payment domain helpers.
+- Migrations create identity, Auth.js, guest, catalog, site settings, project/file stubs, idempotency and audit tables.
+- Seed is key-based and idempotent; every series has at least two templates; travel countries and gift recipients are data-driven.
+- Fastify serves catalog, content, session, guest and protected admin routes with Zod-validated requests/responses and 120/min rate limits.
+- Auth.js uses a database session strategy, custom email adapter, optional Google provider and guest claim on sign-in.
+- Admin routes require role `admin` and 2FA enabled; TOTP enrolment/verification is explicitly deferred to Phase 9.
+
+### Decisions & deviations
+
+- ADR 0006 records UUIDv7, role enum, migration strategy, guest token hash, API contract and PGlite/testcontainers testing: [`docs/adr/0006-phase-1-data-auth-api.md`](adr/0006-phase-1-data-auth-api.md).
+- Roles are a PostgreSQL enum plus request-time `guest`, not a roles table. Admin 2FA is enforced by policy but the setup UI is Phase 9.
+- The normal suite uses embedded PGlite; `pnpm test:postgres` and CI use PostgreSQL 16 via testcontainers.
+- OpenAPI is generated from the running Fastify app. `apps/api/openapi.json` and `packages/api-client/src/schema.d.ts` are committed and checked in CI.
+- Contact/social settings are stripped when empty rather than returned as blank links.
+- Manual payment receipts/orders tables are Phase 8; Phase 1 adds the money/manual-payment domain and idempotency table only.
+
+### How to run / verify
+
+```bash
+pnpm install
+pnpm infra:up             # Postgres, Valkey, MinIO, Mailpit (Docker required)
+pnpm db:migrate
+pnpm db:seed
+pnpm dev                  # web:3000, API:4000, worker:4100, docs at /docs
+curl 'http://localhost:4000/v1/catalog/templates?group=travel'
+curl 'http://localhost:4000/v1/catalog/templates?group=gifts-for-baby'
+pnpm test:postgres        # real PostgreSQL via testcontainers (Docker required)
+pnpm api:check
+```
+
+Auth locally: open `http://localhost:3000/signin`, submit an email and read the
+magic link in Mailpit (`http://localhost:8025`). Guest cookies are created by
+`POST /api/guest` or `POST /v1/auth/guest`.
+
+### Test & quality results
+
+- unit/integration: **122 passed** (API 30, UI 23, auth 18, pricing 15, config 14, db 6, web 8, worker 4, AI 4); two Docker-only PostgreSQL tests are skipped locally.
+- Auth flow: Auth.js core + Drizzle adapter + PGlite exercised CSRF, email sign-in, magic-link callback, user/session creation and API session resolution.
+- coverage: API **96.8% lines**, auth **90.9%**, db **86.7%**, web **93.3%**, all above the 80% domain threshold; UI 99.0% and config 91.2%.
+- types/lint/format: `pnpm typecheck`, `pnpm lint` and `pnpm format:check` passed.
+- build: Next production build, API/worker tsup bundles and Python compile check passed.
+- e2e: **12 passed** (landing/sign-in, health, axe and 360/768/1280 overflow on desktop + mobile).
+- runtime smoke: built web/API health endpoints returned 200; `/signin` returned 200; `/ready` returned 503 without PostgreSQL, as designed.
+- Compose: `docker compose config -q` passed after adding the web auth/database runtime environment; image builds still require a Docker-enabled host.
+- generated contract: `pnpm api:check` passed with the committed OpenAPI document and typed client.
+- migrations: apply, down, re-apply and seed idempotence tested on PGlite; real PostgreSQL path is covered by the testcontainers job.
+- CI: workflow now includes format, lint, types, OpenAPI check, tests, coverage, testcontainers PostgreSQL and build; first GitHub run remains pending a remote.
+
+### Known issues / follow-ups
+
+- **Docker runtime not verified in this environment.** The daemon socket is unavailable, so Compose, Mailpit delivery, Valkey and the local real-PostgreSQL path were not started here. CI/testcontainers is the verification path.
+- **Full browser magic-link run not executed locally.** The Auth.js core flow is tested, but a Playwright run against Mailpit needs the Docker stack.
+- **Admin 2FA is a scaffold.** Secrets are generated but not encrypted or verified; Phase 9 must add TOTP enrolment, recovery codes and enforcement tests.
+- **Idempotency middleware is groundwork.** The table exists for Phase 8 order/payment mutations; no unsafe order route exists yet.
+- **Contact email, social URLs, hosting and legal review remain open.** They are listed below.
+- **Dependabot audit findings remain dev-only** (Storybook transitive `glob`/`minimatch`).
 
 ### Resolved decisions (2026-11-30)
 
