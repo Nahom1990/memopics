@@ -1,0 +1,44 @@
+{
+  "name": "@photobook/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Drizzle schema, migrations, database client and seed loader.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts",
+    "./migrate": "./src/migrate.ts",
+    "./seed": "./src/seed.ts",
+    "./test-utils": "./src/test-utils.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "db:migrate": "dotenv -e ../../.env -- tsx src/migrate-cli.ts up",
+    "db:rollback": "dotenv -e ../../.env -- tsx src/migrate-cli.ts down 1",
+    "db:seed": "dotenv -e ../../.env -- tsx src/seed-cli.ts",
+    "db:generate": "dotenv -e ../../.env -- drizzle-kit generate",
+    "test:postgres": "vitest run src/postgres.integration.test.ts"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
+    "uuid": "^14.0.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@testcontainers/postgresql": "^12.2.2",
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
+    "@vitest/coverage-v8": "^4.1.12",
+    "dotenv-cli": "^11.1.0",
+    "drizzle-kit": "^0.31.11",
+    "testcontainers": "^12.2.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

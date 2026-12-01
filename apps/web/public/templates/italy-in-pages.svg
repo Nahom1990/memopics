@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Italy in Pages — original placeholder cover art">
+  <defs>
+    <linearGradient id="wash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7efd9"/>
+      <stop offset="1" stop-color="#c7963d" stop-opacity="0.16"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="0.4"/></filter>
+  </defs>
+  <rect width="800" height="1000" fill="url(#wash)"/>
+  <g transform="rotate(7 400 500)" filter="url(#soft)">
+    <circle cx="329" cy="487" r="235" fill="#c7963d" fill-opacity="0.82"/>
+    <circle cx="635.5" cy="607" r="129" fill="#4a3717" fill-opacity="0.13"/>
+    <rect x="182" y="600" width="360" height="2" fill="#4a3717" fill-opacity="0.32"/>
+  </g>
+  <path d="M 70 131 C 250 101, 530 181, 730 121" fill="none" stroke="#c7963d" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 204 C 250 174, 530 254, 730 194" fill="none" stroke="#c7963d" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 252 C 250 222, 530 302, 730 242" fill="none" stroke="#c7963d" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 328 C 250 298, 530 378, 730 318" fill="none" stroke="#c7963d" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 389 C 250 359, 530 439, 730 379" fill="none" stroke="#c7963d" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="70" y="92" font-family="system-ui, sans-serif" font-size="18" letter-spacing="5" fill="#4a3717" fill-opacity="0.72">LUMA</text>
+  <g font-family="Georgia, 'Times New Roman', serif" fill="#4a3717">
+    <text x="70" y="820" font-size="44" font-weight="600">Italy in Pages</text>
+  </g>
+  <text x="70" y="946" font-family="system-ui, sans-serif" font-size="14" letter-spacing="2" fill="#4a3717" fill-opacity="0.55">ORIGINAL PLACEHOLDER ART · 05</text>
+</svg>

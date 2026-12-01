@@ -1,0 +1,257 @@
+import { readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+
+import type { Database } from "./client";
+import { catalogGroups, series, siteSettings, templates, templateGroups } from "./schema";
+
+const groupSchema = z.object({
+  key: z.string().min(1),
+  slug: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().optional(),
+  kind: z.enum(["group", "subgroup"]),
+  parentKey: z.string().min(1).optional(),
+  sortOrder: z.number().int(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
+
+const seriesSchema = z.object({
+  key: z.string().min(1),
+  slug: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().optional(),
+  sortOrder: z.number().int(),
+  heroImageUrl: z.string().min(1).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
+
+const templateSchema = z.object({
+  key: z.string().min(1),
+  slug: z.string().min(1),
+  seriesKey: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().optional(),
+  coverImageUrl: z.string().min(1),
+  priceFromMinor: z.number().int().nonnegative(),
+  currency: z.string().length(3),
+  status: z.enum(["draft", "published", "archived"]).default("published"),
+  isCustom: z.boolean().default(false),
+  groups: z.array(z.string().min(1)).default([]),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
+
+const catalogSchema = z.object({
+  groups: z.array(groupSchema),
+  series: z.array(seriesSchema),
+  templates: z.array(templateSchema),
+});
+
+const siteContentSchema = z.object({
+  settings: z.record(z.string(), z.unknown()),
+  faq: z.array(
+    z.object({
+      question: z.string().min(1),
+      answer: z.string().min(1),
+    }),
+  ),
+  about: z.record(z.string(), z.unknown()),
+});
+
+export interface SeedResult {
+  groups: number;
+  series: number;
+  templates: number;
+  settings: number;
+}
+
+const contentDirectory = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "content");
+
+async function readJson(path: string): Promise<unknown> {
+  return JSON.parse(await readFile(path, "utf8")) as unknown;
+}
+
+export async function seedDatabase(
+  db: Database,
+  directory: string = contentDirectory,
+): Promise<SeedResult> {
+  const catalog = catalogSchema.parse(await readJson(join(directory, "catalog.json")));
+  const siteContent = siteContentSchema.parse(await readJson(join(directory, "site-content.json")));
+
+  await db.transaction(async (tx) => {
+    const groupIds = new Map<string, string>();
+    const orderedGroups = [...catalog.groups].sort((left, right) => {
+      if (left.kind !== right.kind) {
+        return left.kind === "group" ? -1 : 1;
+      }
+      return left.sortOrder - right.sortOrder;
+    });
+
+    for (const group of orderedGroups) {
+      const parentId = group.parentKey ? groupIds.get(group.parentKey) : undefined;
+      if (group.parentKey && !parentId) {
+        throw new Error(`Seed group ${group.key} references missing parent ${group.parentKey}.`);
+      }
+
+      const [row] = await tx
+        .insert(catalogGroups)
+        .values({
+          key: group.key,
+          slug: group.slug,
+          name: group.name,
+          description: group.description,
+          kind: group.kind,
+          parentId: parentId ?? null,
+          sortOrder: group.sortOrder,
+          metadata: group.metadata ?? {},
+        })
+        .onConflictDoUpdate({
+          target: catalogGroups.key,
+          set: {
+            slug: group.slug,
+            name: group.name,
+            description: group.description,
+            kind: group.kind,
+            parentId: parentId ?? null,
+            sortOrder: group.sortOrder,
+            isActive: true,
+            metadata: group.metadata ?? {},
+            updatedAt: new Date(),
+          },
+        })
+        .returning({ id: catalogGroups.id });
+
+      if (!row) {
+        throw new Error(`Failed to seed catalog group ${group.key}.`);
+      }
+      groupIds.set(group.key, row.id);
+    }
+
+    const seriesIds = new Map<string, string>();
+    for (const entry of catalog.series) {
+      const [row] = await tx
+        .insert(series)
+        .values({
+          key: entry.key,
+          slug: entry.slug,
+          name: entry.name,
+          description: entry.description,
+          sortOrder: entry.sortOrder,
+          heroImageUrl: entry.heroImageUrl,
+          metadata: entry.metadata ?? {},
+        })
+        .onConflictDoUpdate({
+          target: series.key,
+          set: {
+            slug: entry.slug,
+            name: entry.name,
+            description: entry.description,
+            sortOrder: entry.sortOrder,
+            isActive: true,
+            heroImageUrl: entry.heroImageUrl,
+            metadata: entry.metadata ?? {},
+            updatedAt: new Date(),
+          },
+        })
+        .returning({ id: series.id });
+
+      if (!row) {
+        throw new Error(`Failed to seed series ${entry.key}.`);
+      }
+      seriesIds.set(entry.key, row.id);
+    }
+
+    for (const [index, entry] of catalog.templates.entries()) {
+      const seriesId = seriesIds.get(entry.seriesKey);
+      if (!seriesId) {
+        throw new Error(`Template ${entry.key} references missing series ${entry.seriesKey}.`);
+      }
+
+      const [row] = await tx
+        .insert(templates)
+        .values({
+          key: entry.key,
+          slug: entry.slug,
+          seriesId,
+          name: entry.name,
+          description: entry.description,
+          coverImageUrl: entry.coverImageUrl,
+          priceFromMinor: entry.priceFromMinor,
+          currency: entry.currency,
+          status: entry.status,
+          isCustom: entry.isCustom,
+          sortOrder: index,
+          metadata: entry.metadata ?? {},
+        })
+        .onConflictDoUpdate({
+          target: templates.key,
+          set: {
+            slug: entry.slug,
+            seriesId,
+            name: entry.name,
+            description: entry.description,
+            coverImageUrl: entry.coverImageUrl,
+            priceFromMinor: entry.priceFromMinor,
+            currency: entry.currency,
+            status: entry.status,
+            isCustom: entry.isCustom,
+            sortOrder: index,
+            metadata: entry.metadata ?? {},
+            updatedAt: new Date(),
+          },
+        })
+        .returning({ id: templates.id });
+
+      if (!row) {
+        throw new Error(`Failed to seed template ${entry.key}.`);
+      }
+
+      const groupRows = entry.groups.map((groupKey, groupIndex) => {
+        const groupId = groupIds.get(groupKey);
+        if (!groupId) {
+          throw new Error(`Template ${entry.key} references missing group ${groupKey}.`);
+        }
+        return { templateId: row.id, groupId, isPrimary: groupIndex === 0 };
+      });
+
+      await tx.delete(templateGroups).where(eq(templateGroups.templateId, row.id));
+      if (groupRows.length > 0) {
+        await tx.insert(templateGroups).values(groupRows);
+      }
+    }
+
+    const settings: Array<[string, unknown, string]> = [
+      ["brand", siteContent.settings.brand, "Brand name and configurable slogans."],
+      ["currency", siteContent.settings.currency, "Currency and locale for Intl formatting."],
+      ["contact", siteContent.settings.contact, "Owner-supplied contact details; may be empty."],
+      [
+        "socials",
+        siteContent.settings.socials,
+        "Owner-supplied social links; empty values hidden.",
+      ],
+      ["legal", siteContent.settings.legal, "Legal review status and page list."],
+      ["faq", siteContent.faq, "Frequently asked questions."],
+      ["about", siteContent.about, "About page content."],
+    ];
+
+    for (const [key, value, description] of settings) {
+      await tx
+        .insert(siteSettings)
+        .values({ key, value, description })
+        .onConflictDoUpdate({
+          target: siteSettings.key,
+          set: { value, description, updatedAt: new Date() },
+        });
+    }
+  });
+
+  return {
+    groups: catalog.groups.length,
+    series: catalog.series.length,
+    templates: catalog.templates.length,
+    settings: Object.keys(siteContent.settings).length + 2,
+  };
+}

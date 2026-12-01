@@ -1,0 +1,907 @@
+{
+  "groups": [
+    {
+      "key": "group.travel",
+      "slug": "travel",
+      "name": "Travel",
+      "kind": "group",
+      "sortOrder": 10,
+      "description": "Journeys, near and far."
+    },
+    {
+      "key": "group.travel.italy",
+      "slug": "travel-italy",
+      "name": "Italy",
+      "kind": "subgroup",
+      "parentKey": "group.travel",
+      "sortOrder": 11,
+      "description": "Italy by country."
+    },
+    {
+      "key": "group.travel.france",
+      "slug": "travel-france",
+      "name": "France",
+      "kind": "subgroup",
+      "parentKey": "group.travel",
+      "sortOrder": 12,
+      "description": "France by country."
+    },
+    {
+      "key": "group.travel.spain",
+      "slug": "travel-spain",
+      "name": "Spain",
+      "kind": "subgroup",
+      "parentKey": "group.travel",
+      "sortOrder": 13,
+      "description": "Spain by country."
+    },
+    {
+      "key": "group.travel.japan",
+      "slug": "travel-japan",
+      "name": "Japan",
+      "kind": "subgroup",
+      "parentKey": "group.travel",
+      "sortOrder": 14,
+      "description": "Japan by country."
+    },
+    {
+      "key": "group.travel.portugal",
+      "slug": "travel-portugal",
+      "name": "Portugal",
+      "kind": "subgroup",
+      "parentKey": "group.travel",
+      "sortOrder": 15,
+      "description": "Portugal by country."
+    },
+    {
+      "key": "group.romance",
+      "slug": "romance",
+      "name": "Romance",
+      "kind": "group",
+      "sortOrder": 20,
+      "description": "Love, dates and the people who matter."
+    },
+    {
+      "key": "group.gifts",
+      "slug": "gifts",
+      "name": "Gifts",
+      "kind": "group",
+      "sortOrder": 30,
+      "description": "A book made for someone."
+    },
+    {
+      "key": "group.gifts.for-me",
+      "slug": "gifts-for-me",
+      "name": "For me",
+      "kind": "subgroup",
+      "parentKey": "group.gifts",
+      "sortOrder": 31,
+      "description": "A gift to yourself."
+    },
+    {
+      "key": "group.gifts.for-him",
+      "slug": "gifts-for-him",
+      "name": "For him",
+      "kind": "subgroup",
+      "parentKey": "group.gifts",
+      "sortOrder": 32,
+      "description": "A gift for him."
+    },
+    {
+      "key": "group.gifts.for-her",
+      "slug": "gifts-for-her",
+      "name": "For her",
+      "kind": "subgroup",
+      "parentKey": "group.gifts",
+      "sortOrder": 33,
+      "description": "A gift for her."
+    },
+    {
+      "key": "group.gifts.for-mom-dad",
+      "slug": "gifts-for-mom-dad",
+      "name": "For mom/dad",
+      "kind": "subgroup",
+      "parentKey": "group.gifts",
+      "sortOrder": 34,
+      "description": "A gift for mom or dad."
+    },
+    {
+      "key": "group.gifts.for-bestie",
+      "slug": "gifts-for-bestie",
+      "name": "For bestie",
+      "kind": "subgroup",
+      "parentKey": "group.gifts",
+      "sortOrder": 35,
+      "description": "A gift for a best friend."
+    },
+    {
+      "key": "group.gifts.for-sis",
+      "slug": "gifts-for-sis",
+      "name": "For sis",
+      "kind": "subgroup",
+      "parentKey": "group.gifts",
+      "sortOrder": 36,
+      "description": "A gift for a sister."
+    },
+    {
+      "key": "group.gifts.for-bro",
+      "slug": "gifts-for-bro",
+      "name": "For bro",
+      "kind": "subgroup",
+      "parentKey": "group.gifts",
+      "sortOrder": 37,
+      "description": "A gift for a brother."
+    },
+    {
+      "key": "group.gifts.for-baby",
+      "slug": "gifts-for-baby",
+      "name": "For baby",
+      "kind": "subgroup",
+      "parentKey": "group.gifts",
+      "sortOrder": 38,
+      "description": "A first book for a baby."
+    },
+    {
+      "key": "group.family",
+      "slug": "family",
+      "name": "Family",
+      "kind": "group",
+      "sortOrder": 40,
+      "description": "The people and places that make a home."
+    },
+    {
+      "key": "group.life-moments",
+      "slug": "life-moments",
+      "name": "Life & Moments",
+      "kind": "group",
+      "sortOrder": 50,
+      "description": "Everyday life, seasons and small things."
+    }
+  ],
+  "series": [
+    {
+      "key": "series.a_year_in_my_life",
+      "slug": "a-year-in-my-life",
+      "name": "A Year in My Life",
+      "description": "A month-by-month record of an ordinary, extraordinary year.",
+      "sortOrder": 10,
+      "heroImageUrl": "/templates/a-year-in-my-life-hero.svg",
+      "metadata": {
+        "translationKey": "series.a_year_in_my_life",
+        "placeholderCopy": true
+      }
+    },
+    {
+      "key": "series.baby",
+      "slug": "baby",
+      "name": "Baby",
+      "description": "A first-year book for a new person and the people around them.",
+      "sortOrder": 20,
+      "heroImageUrl": "/templates/baby-hero.svg",
+      "metadata": {
+        "translationKey": "series.baby",
+        "placeholderCopy": true
+      }
+    },
+    {
+      "key": "series.travel_by_country",
+      "slug": "travel-by-country",
+      "name": "Travel by Country",
+      "description": "Country-led travel books with suggested routes and place names.",
+      "sortOrder": 30,
+      "heroImageUrl": "/templates/travel-by-country-hero.svg",
+      "metadata": {
+        "translationKey": "series.travel_by_country",
+        "placeholderCopy": true
+      }
+    },
+    {
+      "key": "series.romance",
+      "slug": "romance",
+      "name": "Romance",
+      "description": "Dates, outings and the small rituals of a relationship.",
+      "sortOrder": 40,
+      "heroImageUrl": "/templates/romance-hero.svg",
+      "metadata": {
+        "translationKey": "series.romance",
+        "placeholderCopy": true
+      }
+    },
+    {
+      "key": "series.gifts",
+      "slug": "gifts",
+      "name": "Gift Series",
+      "description": "A flexible gift book for the people you love.",
+      "sortOrder": 50,
+      "heroImageUrl": "/templates/gifts-hero.svg",
+      "metadata": {
+        "translationKey": "series.gifts",
+        "placeholderCopy": true
+      }
+    },
+    {
+      "key": "series.honeymoon",
+      "slug": "honeymoon",
+      "name": "Honeymoon",
+      "description": "A shared journey, from the coast to the city.",
+      "sortOrder": 60,
+      "heroImageUrl": "/templates/honeymoon-hero.svg",
+      "metadata": {
+        "translationKey": "series.honeymoon",
+        "placeholderCopy": true
+      }
+    },
+    {
+      "key": "series.national_parks",
+      "slug": "national-parks",
+      "name": "National Parks",
+      "description": "Wide landscapes, trails and the quiet between them.",
+      "sortOrder": 70,
+      "heroImageUrl": "/templates/national-parks-hero.svg",
+      "metadata": {
+        "translationKey": "series.national_parks",
+        "placeholderCopy": true
+      }
+    },
+    {
+      "key": "series.world_heritage",
+      "slug": "world-heritage",
+      "name": "World Heritage",
+      "description": "Old towns, monuments and the stories carved into them.",
+      "sortOrder": 80,
+      "heroImageUrl": "/templates/world-heritage-hero.svg",
+      "metadata": {
+        "translationKey": "series.world_heritage",
+        "placeholderCopy": true
+      }
+    },
+    {
+      "key": "series.city_breaks",
+      "slug": "city-breaks",
+      "name": "City Breaks",
+      "description": "Weekends and slow days in a new city.",
+      "sortOrder": 90,
+      "heroImageUrl": "/templates/city-breaks-hero.svg",
+      "metadata": {
+        "translationKey": "series.city_breaks",
+        "placeholderCopy": true
+      }
+    },
+    {
+      "key": "series.seasons",
+      "slug": "seasons",
+      "name": "Seasons",
+      "description": "Summer light, winter quiet and everything between.",
+      "sortOrder": 100,
+      "heroImageUrl": "/templates/seasons-hero.svg",
+      "metadata": {
+        "translationKey": "series.seasons",
+        "placeholderCopy": true
+      }
+    },
+    {
+      "key": "series.moments",
+      "slug": "moments",
+      "name": "Moments",
+      "description": "The everyday photographs that do not fit anywhere else.",
+      "sortOrder": 110,
+      "heroImageUrl": "/templates/moments-hero.svg",
+      "metadata": {
+        "translationKey": "series.moments",
+        "placeholderCopy": true
+      }
+    },
+    {
+      "key": "series.family",
+      "slug": "family",
+      "name": "Family",
+      "description": "At home, on adventures, and all the ordinary days.",
+      "sortOrder": 120,
+      "heroImageUrl": "/templates/family-hero.svg",
+      "metadata": {
+        "translationKey": "series.family",
+        "placeholderCopy": true
+      }
+    },
+    {
+      "key": "series.wedding",
+      "slug": "wedding",
+      "name": "Wedding",
+      "description": "A classic album or a celebration with room to breathe.",
+      "sortOrder": 130,
+      "heroImageUrl": "/templates/wedding-hero.svg",
+      "metadata": {
+        "translationKey": "series.wedding",
+        "placeholderCopy": true
+      }
+    },
+    {
+      "key": "series.custom",
+      "slug": "custom",
+      "name": "Custom",
+      "description": "Start from a blank book and build it page by page.",
+      "sortOrder": 140,
+      "heroImageUrl": "/templates/custom-hero.svg",
+      "metadata": {
+        "translationKey": "series.custom",
+        "placeholderCopy": true
+      }
+    }
+  ],
+  "templates": [
+    {
+      "key": "template.a_year.everyday",
+      "slug": "a-year-in-my-life-everyday",
+      "seriesKey": "series.a_year_in_my_life",
+      "name": "A Year in My Life — Everyday",
+      "description": "Twelve gentle sections for the ordinary days.",
+      "coverImageUrl": "/templates/a-year-in-my-life-everyday.svg",
+      "priceFromMinor": 189900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.life-moments"],
+      "metadata": {
+        "translationKey": "template.a_year.everyday",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.a_year.milestones",
+      "slug": "a-year-in-my-life-milestones",
+      "seriesKey": "series.a_year_in_my_life",
+      "name": "A Year in My Life — Milestones",
+      "description": "A year shaped around the moments you want to remember.",
+      "coverImageUrl": "/templates/a-year-in-my-life-milestones.svg",
+      "priceFromMinor": 199900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.life-moments"],
+      "metadata": {
+        "translationKey": "template.a_year.milestones",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.baby.first_year",
+      "slug": "baby-first-year",
+      "seriesKey": "series.baby",
+      "name": "Baby — First Year",
+      "description": "A first-year book with room for the everyday and the big firsts.",
+      "coverImageUrl": "/templates/baby-first-year.svg",
+      "priceFromMinor": 219900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.family", "group.gifts", "group.gifts.for-baby"],
+      "metadata": {
+        "translationKey": "template.baby.first_year",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.baby.month_by_month",
+      "slug": "baby-month-by-month",
+      "seriesKey": "series.baby",
+      "name": "Baby — Month by Month",
+      "description": "Twelve monthly pages with space for notes and favourite photos.",
+      "coverImageUrl": "/templates/baby-month-by-month.svg",
+      "priceFromMinor": 209900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.family", "group.gifts", "group.gifts.for-baby"],
+      "metadata": {
+        "translationKey": "template.baby.month_by_month",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.travel.italy",
+      "slug": "italy-in-pages",
+      "seriesKey": "series.travel_by_country",
+      "name": "Italy in Pages",
+      "description": "Rome, Florence, the coast and the table in between.",
+      "coverImageUrl": "/templates/italy-in-pages.svg",
+      "priceFromMinor": 249900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.travel", "group.travel.italy"],
+      "metadata": {
+        "translationKey": "template.travel.italy",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true,
+        "country": "IT",
+        "countryName": "Italy"
+      }
+    },
+    {
+      "key": "template.travel.france",
+      "slug": "france-in-pages",
+      "seriesKey": "series.travel_by_country",
+      "name": "France in Pages",
+      "description": "Paris, the south and long lunches by the water.",
+      "coverImageUrl": "/templates/france-in-pages.svg",
+      "priceFromMinor": 249900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.travel", "group.travel.france"],
+      "metadata": {
+        "translationKey": "template.travel.france",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true,
+        "country": "FR",
+        "countryName": "France"
+      }
+    },
+    {
+      "key": "template.travel.spain",
+      "slug": "spain-in-pages",
+      "seriesKey": "series.travel_by_country",
+      "name": "Spain in Pages",
+      "description": "City squares, coastlines and late dinners.",
+      "coverImageUrl": "/templates/spain-in-pages.svg",
+      "priceFromMinor": 239900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.travel", "group.travel.spain"],
+      "metadata": {
+        "translationKey": "template.travel.spain",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true,
+        "country": "ES",
+        "countryName": "Spain"
+      }
+    },
+    {
+      "key": "template.travel.japan",
+      "slug": "japan-in-pages",
+      "seriesKey": "series.travel_by_country",
+      "name": "Japan in Pages",
+      "description": "Trains, gardens and the quiet details of a journey.",
+      "coverImageUrl": "/templates/japan-in-pages.svg",
+      "priceFromMinor": 259900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.travel", "group.travel.japan"],
+      "metadata": {
+        "translationKey": "template.travel.japan",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true,
+        "country": "JP",
+        "countryName": "Japan"
+      }
+    },
+    {
+      "key": "template.travel.portugal",
+      "slug": "portugal-in-pages",
+      "seriesKey": "series.travel_by_country",
+      "name": "Portugal in Pages",
+      "description": "Tiles, trams and the Atlantic edge.",
+      "coverImageUrl": "/templates/portugal-in-pages.svg",
+      "priceFromMinor": 239900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.travel", "group.travel.portugal"],
+      "metadata": {
+        "translationKey": "template.travel.portugal",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true,
+        "country": "PT",
+        "countryName": "Portugal"
+      }
+    },
+    {
+      "key": "template.romance.dates",
+      "slug": "romance-dates",
+      "seriesKey": "series.romance",
+      "name": "Romance — Dates",
+      "description": "A book of the dates, rituals and small surprises.",
+      "coverImageUrl": "/templates/romance-dates.svg",
+      "priceFromMinor": 199900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.romance"],
+      "metadata": {
+        "translationKey": "template.romance.dates",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.romance.outings",
+      "slug": "romance-outings",
+      "seriesKey": "series.romance",
+      "name": "Romance — Outings",
+      "description": "Weekends away and the places that became yours.",
+      "coverImageUrl": "/templates/romance-outings.svg",
+      "priceFromMinor": 209900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.romance"],
+      "metadata": {
+        "translationKey": "template.romance.outings",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.gifts.for_them",
+      "slug": "gift-for-them",
+      "seriesKey": "series.gifts",
+      "name": "Gift — For Them",
+      "description": "A warm, open-ended gift book for someone you love.",
+      "coverImageUrl": "/templates/gift-for-them.svg",
+      "priceFromMinor": 189900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.gifts", "group.gifts.for-her", "group.gifts.for-mom-dad"],
+      "metadata": {
+        "translationKey": "template.gifts.for_them",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.gifts.for_a_friend",
+      "slug": "gift-for-a-friend",
+      "seriesKey": "series.gifts",
+      "name": "Gift — For a Friend",
+      "description": "A friendship book with playful captions and space to write.",
+      "coverImageUrl": "/templates/gift-for-a-friend.svg",
+      "priceFromMinor": 189900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": [
+        "group.gifts",
+        "group.gifts.for-him",
+        "group.gifts.for-bestie",
+        "group.gifts.for-sis",
+        "group.gifts.for-bro"
+      ],
+      "metadata": {
+        "translationKey": "template.gifts.for_a_friend",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.honeymoon.coast",
+      "slug": "honeymoon-coast",
+      "seriesKey": "series.honeymoon",
+      "name": "Honeymoon — Coast",
+      "description": "Sun, water and the first days of a marriage.",
+      "coverImageUrl": "/templates/honeymoon-coast.svg",
+      "priceFromMinor": 229900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.romance", "group.travel"],
+      "metadata": {
+        "translationKey": "template.honeymoon.coast",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.honeymoon.city",
+      "slug": "honeymoon-city",
+      "seriesKey": "series.honeymoon",
+      "name": "Honeymoon — City",
+      "description": "A city honeymoon in long walks and late evenings.",
+      "coverImageUrl": "/templates/honeymoon-city.svg",
+      "priceFromMinor": 229900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.romance", "group.travel"],
+      "metadata": {
+        "translationKey": "template.honeymoon.city",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.national_parks.wild",
+      "slug": "national-parks-wild",
+      "seriesKey": "series.national_parks",
+      "name": "National Parks — Wild",
+      "description": "Big skies, trails and the places that make you small.",
+      "coverImageUrl": "/templates/national-parks-wild.svg",
+      "priceFromMinor": 239900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.travel", "group.family"],
+      "metadata": {
+        "translationKey": "template.national_parks.wild",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.national_parks.trails",
+      "slug": "national-parks-trails",
+      "seriesKey": "series.national_parks",
+      "name": "National Parks — Trails",
+      "description": "A trail-led record of miles walked and views earned.",
+      "coverImageUrl": "/templates/national-parks-trails.svg",
+      "priceFromMinor": 239900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.travel", "group.family"],
+      "metadata": {
+        "translationKey": "template.national_parks.trails",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.world_heritage.wonders",
+      "slug": "world-heritage-wonders",
+      "seriesKey": "series.world_heritage",
+      "name": "World Heritage — Wonders",
+      "description": "Monuments and landscapes with room for context.",
+      "coverImageUrl": "/templates/world-heritage-wonders.svg",
+      "priceFromMinor": 249900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.travel"],
+      "metadata": {
+        "translationKey": "template.world_heritage.wonders",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.world_heritage.old_towns",
+      "slug": "world-heritage-old-towns",
+      "seriesKey": "series.world_heritage",
+      "name": "World Heritage — Old Towns",
+      "description": "Stone streets, doorways and the texture of old places.",
+      "coverImageUrl": "/templates/world-heritage-old-towns.svg",
+      "priceFromMinor": 249900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.travel"],
+      "metadata": {
+        "translationKey": "template.world_heritage.old_towns",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.city_breaks.weekend",
+      "slug": "city-breaks-weekend",
+      "seriesKey": "series.city_breaks",
+      "name": "City Breaks — Weekend",
+      "description": "A compact book for two or three days away.",
+      "coverImageUrl": "/templates/city-breaks-weekend.svg",
+      "priceFromMinor": 179900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.travel", "group.life-moments"],
+      "metadata": {
+        "translationKey": "template.city_breaks.weekend",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.city_breaks.slow_city",
+      "slug": "city-breaks-slow-city",
+      "seriesKey": "series.city_breaks",
+      "name": "City Breaks — Slow City",
+      "description": "A slower city book for cafés, corners and unhurried days.",
+      "coverImageUrl": "/templates/city-breaks-slow-city.svg",
+      "priceFromMinor": 189900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.travel", "group.life-moments"],
+      "metadata": {
+        "translationKey": "template.city_breaks.slow_city",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.seasons.summer",
+      "slug": "seasons-summer",
+      "seriesKey": "series.seasons",
+      "name": "Seasons — Summer",
+      "description": "Long light, holidays and the feeling of summer.",
+      "coverImageUrl": "/templates/seasons-summer.svg",
+      "priceFromMinor": 189900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.life-moments"],
+      "metadata": {
+        "translationKey": "template.seasons.summer",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.seasons.winter",
+      "slug": "seasons-winter",
+      "seriesKey": "series.seasons",
+      "name": "Seasons — Winter",
+      "description": "Quiet mornings, celebrations and winter colour.",
+      "coverImageUrl": "/templates/seasons-winter.svg",
+      "priceFromMinor": 189900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.life-moments"],
+      "metadata": {
+        "translationKey": "template.seasons.winter",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.moments.little_things",
+      "slug": "moments-little-things",
+      "seriesKey": "series.moments",
+      "name": "Moments — Little Things",
+      "description": "The small photographs that would otherwise stay on a phone.",
+      "coverImageUrl": "/templates/moments-little-things.svg",
+      "priceFromMinor": 179900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.life-moments"],
+      "metadata": {
+        "translationKey": "template.moments.little_things",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.moments.together",
+      "slug": "moments-together",
+      "seriesKey": "series.moments",
+      "name": "Moments — Together",
+      "description": "A book about the people who make up your days.",
+      "coverImageUrl": "/templates/moments-together.svg",
+      "priceFromMinor": 189900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.life-moments"],
+      "metadata": {
+        "translationKey": "template.moments.together",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.family.at_home",
+      "slug": "family-at-home",
+      "seriesKey": "series.family",
+      "name": "Family — At Home",
+      "description": "Ordinary rooms, familiar faces and the life between them.",
+      "coverImageUrl": "/templates/family-at-home.svg",
+      "priceFromMinor": 199900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.family"],
+      "metadata": {
+        "translationKey": "template.family.at_home",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.family.adventures",
+      "slug": "family-adventures",
+      "seriesKey": "series.family",
+      "name": "Family — Adventures",
+      "description": "Days out, holidays and the stories you retell.",
+      "coverImageUrl": "/templates/family-adventures.svg",
+      "priceFromMinor": 209900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.family"],
+      "metadata": {
+        "translationKey": "template.family.adventures",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.wedding.classic",
+      "slug": "wedding-classic",
+      "seriesKey": "series.wedding",
+      "name": "Wedding — Classic",
+      "description": "A calm, classic wedding album with generous photographs.",
+      "coverImageUrl": "/templates/wedding-classic.svg",
+      "priceFromMinor": 279900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.romance", "group.family"],
+      "metadata": {
+        "translationKey": "template.wedding.classic",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.wedding.celebration",
+      "slug": "wedding-celebration",
+      "seriesKey": "series.wedding",
+      "name": "Wedding — Celebration",
+      "description": "A lively album with room for the whole celebration.",
+      "coverImageUrl": "/templates/wedding-celebration.svg",
+      "priceFromMinor": 289900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.romance", "group.family"],
+      "metadata": {
+        "translationKey": "template.wedding.celebration",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.custom.classic",
+      "slug": "custom-blank-classic",
+      "seriesKey": "series.custom",
+      "name": "Custom — Blank Classic",
+      "description": "Start with an empty classic book and build every page.",
+      "coverImageUrl": "/templates/custom-blank-classic.svg",
+      "priceFromMinor": 159900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": true,
+      "groups": [],
+      "metadata": {
+        "translationKey": "template.custom.classic",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    },
+    {
+      "key": "template.custom.square",
+      "slug": "custom-blank-square",
+      "seriesKey": "series.custom",
+      "name": "Custom — Blank Square",
+      "description": "A square blank book for a more editorial layout.",
+      "coverImageUrl": "/templates/custom-blank-square.svg",
+      "priceFromMinor": 159900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": true,
+      "groups": [],
+      "metadata": {
+        "translationKey": "template.custom.square",
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Seasons — Summer — original placeholder cover art">
+  <defs>
+    <linearGradient id="wash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e6edf5"/>
+      <stop offset="1" stop-color="#4f6f95" stop-opacity="0.16"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="0.4"/></filter>
+  </defs>
+  <rect width="800" height="1000" fill="url(#wash)"/>
+  <g transform="rotate(63 400 500)" filter="url(#soft)">
+    <circle cx="458" cy="438" r="221" fill="#4f6f95" fill-opacity="0.82"/>
+    <circle cx="571" cy="558" r="122" fill="#1f2e45" fill-opacity="0.13"/>
+    <rect x="192" y="572" width="360" height="2" fill="#1f2e45" fill-opacity="0.32"/>
+  </g>
+  <path d="M 70 131 C 250 101, 530 181, 730 121" fill="none" stroke="#4f6f95" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 190 C 250 160, 530 240, 730 180" fill="none" stroke="#4f6f95" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 256 C 250 226, 530 306, 730 246" fill="none" stroke="#4f6f95" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 309 C 250 279, 530 359, 730 299" fill="none" stroke="#4f6f95" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 373 C 250 343, 530 423, 730 363" fill="none" stroke="#4f6f95" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="70" y="92" font-family="system-ui, sans-serif" font-size="18" letter-spacing="5" fill="#1f2e45" fill-opacity="0.72">LUMA</text>
+  <g font-family="Georgia, 'Times New Roman', serif" fill="#1f2e45">
+    <text x="70" y="820" font-size="44" font-weight="600">Seasons — Summer</text>
+  </g>
+  <text x="70" y="946" font-family="system-ui, sans-serif" font-size="14" letter-spacing="2" fill="#1f2e45" fill-opacity="0.55">ORIGINAL PLACEHOLDER ART · 22</text>
+</svg>

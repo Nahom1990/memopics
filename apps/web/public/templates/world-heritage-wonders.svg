@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="World Heritage — Wonders — original placeholder cover art">
+  <defs>
+    <linearGradient id="wash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f3e6ef"/>
+      <stop offset="1" stop-color="#a35c7a" stop-opacity="0.16"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="0.4"/></filter>
+  </defs>
+  <rect width="800" height="1000" fill="url(#wash)"/>
+  <g transform="rotate(63 400 500)" filter="url(#soft)">
+    <circle cx="294" cy="517" r="253" fill="#a35c7a" fill-opacity="0.82"/>
+    <circle cx="653" cy="637" r="139" fill="#3d2333" fill-opacity="0.13"/>
+    <rect x="141" y="573" width="360" height="2" fill="#3d2333" fill-opacity="0.32"/>
+  </g>
+  <path d="M 70 127 C 250 97, 530 177, 730 117" fill="none" stroke="#a35c7a" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 203 C 250 173, 530 253, 730 193" fill="none" stroke="#a35c7a" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 257 C 250 227, 530 307, 730 247" fill="none" stroke="#a35c7a" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 321 C 250 291, 530 371, 730 311" fill="none" stroke="#a35c7a" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 368 C 250 338, 530 418, 730 358" fill="none" stroke="#a35c7a" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="70" y="92" font-family="system-ui, sans-serif" font-size="18" letter-spacing="5" fill="#3d2333" fill-opacity="0.72">LUMA</text>
+  <g font-family="Georgia, 'Times New Roman', serif" fill="#3d2333">
+    <text x="70" y="820" font-size="44" font-weight="600">World Heritage</text>
+    <text x="70" y="878" font-size="44" font-weight="600">— Wonders</text>
+  </g>
+  <text x="70" y="946" font-family="system-ui, sans-serif" font-size="14" letter-spacing="2" fill="#3d2333" fill-opacity="0.55">ORIGINAL PLACEHOLDER ART · 18</text>
+</svg>

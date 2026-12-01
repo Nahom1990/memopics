@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Moments — original placeholder cover art">
+  <defs>
+    <linearGradient id="wash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e8f0ea"/>
+      <stop offset="1" stop-color="#5b8c6e" stop-opacity="0.16"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="0.4"/></filter>
+  </defs>
+  <rect width="800" height="1000" fill="url(#wash)"/>
+  <g transform="rotate(36 400 500)" filter="url(#soft)">
+    <circle cx="377" cy="479" r="209" fill="#5b8c6e" fill-opacity="0.82"/>
+    <circle cx="611.5" cy="599" r="115" fill="#1d3b2a" fill-opacity="0.13"/>
+    <rect x="124" y="619" width="360" height="2" fill="#1d3b2a" fill-opacity="0.32"/>
+  </g>
+  <path d="M 70 128 C 250 98, 530 178, 730 118" fill="none" stroke="#5b8c6e" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 202 C 250 172, 530 252, 730 192" fill="none" stroke="#5b8c6e" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 247 C 250 217, 530 297, 730 237" fill="none" stroke="#5b8c6e" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 314 C 250 284, 530 364, 730 304" fill="none" stroke="#5b8c6e" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 377 C 250 347, 530 427, 730 367" fill="none" stroke="#5b8c6e" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="70" y="92" font-family="system-ui, sans-serif" font-size="18" letter-spacing="5" fill="#1d3b2a" fill-opacity="0.72">LUMA</text>
+  <g font-family="Georgia, 'Times New Roman', serif" fill="#1d3b2a">
+    <text x="70" y="820" font-size="44" font-weight="600">Moments</text>
+  </g>
+  <text x="70" y="946" font-family="system-ui, sans-serif" font-size="14" letter-spacing="2" fill="#1d3b2a" fill-opacity="0.55">ORIGINAL PLACEHOLDER ART · 42</text>
+</svg>

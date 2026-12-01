@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="World Heritage — Old Towns — original placeholder cover art">
+  <defs>
+    <linearGradient id="wash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7efd9"/>
+      <stop offset="1" stop-color="#c7963d" stop-opacity="0.16"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="0.4"/></filter>
+  </defs>
+  <rect width="800" height="1000" fill="url(#wash)"/>
+  <g transform="rotate(41 400 500)" filter="url(#soft)">
+    <circle cx="401" cy="499" r="267" fill="#c7963d" fill-opacity="0.82"/>
+    <circle cx="599.5" cy="619" r="147" fill="#4a3717" fill-opacity="0.13"/>
+    <rect x="160" y="595" width="360" height="2" fill="#4a3717" fill-opacity="0.32"/>
+  </g>
+  <path d="M 70 124 C 250 94, 530 174, 730 114" fill="none" stroke="#c7963d" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 182 C 250 152, 530 232, 730 172" fill="none" stroke="#c7963d" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 247 C 250 217, 530 297, 730 237" fill="none" stroke="#c7963d" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 314 C 250 284, 530 364, 730 304" fill="none" stroke="#c7963d" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 371 C 250 341, 530 421, 730 361" fill="none" stroke="#c7963d" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="70" y="92" font-family="system-ui, sans-serif" font-size="18" letter-spacing="5" fill="#4a3717" fill-opacity="0.72">LUMA</text>
+  <g font-family="Georgia, 'Times New Roman', serif" fill="#4a3717">
+    <text x="70" y="820" font-size="44" font-weight="600">World Heritage —</text>
+    <text x="70" y="878" font-size="44" font-weight="600">Old Towns</text>
+  </g>
+  <text x="70" y="946" font-family="system-ui, sans-serif" font-size="14" letter-spacing="2" fill="#4a3717" fill-opacity="0.55">ORIGINAL PLACEHOLDER ART · 19</text>
+</svg>

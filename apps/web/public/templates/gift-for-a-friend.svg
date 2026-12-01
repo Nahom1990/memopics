@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Gift — For a Friend — original placeholder cover art">
+  <defs>
+    <linearGradient id="wash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f3e6ef"/>
+      <stop offset="1" stop-color="#a35c7a" stop-opacity="0.16"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="0.4"/></filter>
+  </defs>
+  <rect width="800" height="1000" fill="url(#wash)"/>
+  <g transform="rotate(56 400 500)" filter="url(#soft)">
+    <circle cx="391" cy="463" r="160" fill="#a35c7a" fill-opacity="0.82"/>
+    <circle cx="604.5" cy="583" r="88" fill="#3d2333" fill-opacity="0.13"/>
+    <rect x="131" y="563" width="360" height="2" fill="#3d2333" fill-opacity="0.32"/>
+  </g>
+  <path d="M 70 120 C 250 90, 530 170, 730 110" fill="none" stroke="#a35c7a" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 185 C 250 155, 530 235, 730 175" fill="none" stroke="#a35c7a" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 247 C 250 217, 530 297, 730 237" fill="none" stroke="#a35c7a" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 321 C 250 291, 530 371, 730 311" fill="none" stroke="#a35c7a" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 389 C 250 359, 530 439, 730 379" fill="none" stroke="#a35c7a" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="70" y="92" font-family="system-ui, sans-serif" font-size="18" letter-spacing="5" fill="#3d2333" fill-opacity="0.72">LUMA</text>
+  <g font-family="Georgia, 'Times New Roman', serif" fill="#3d2333">
+    <text x="70" y="820" font-size="44" font-weight="600">Gift — For</text>
+    <text x="70" y="878" font-size="44" font-weight="600">a Friend</text>
+  </g>
+  <text x="70" y="946" font-family="system-ui, sans-serif" font-size="14" letter-spacing="2" fill="#3d2333" fill-opacity="0.55">ORIGINAL PLACEHOLDER ART · 13</text>
+</svg>

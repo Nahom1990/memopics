@@ -1,0 +1,86 @@
+{
+  "settings": {
+    "brand": {
+      "name": "Luma",
+      "primarySlogan": "Life, in pages.",
+      "secondarySlogan": "Moments into memories.",
+      "translationKey": "brand"
+    },
+    "currency": {
+      "code": "ETB",
+      "locale": "en-ET",
+      "minorUnit": 2,
+      "symbol": "Br",
+      "translationKey": "currency"
+    },
+    "contact": {
+      "email": "",
+      "phone": "",
+      "translationKey": "contact"
+    },
+    "socials": {
+      "tiktok": "",
+      "instagram": "",
+      "facebook": "",
+      "whatsapp": "",
+      "telegram": "",
+      "youtube": "",
+      "pinterest": "",
+      "translationKey": "socials"
+    },
+    "legal": {
+      "reviewStatus": "placeholder",
+      "pages": ["privacy", "terms", "cookies", "imprint"],
+      "translationKey": "legal"
+    }
+  },
+  "faq": [
+    {
+      "question": "What is Luma?",
+      "answer": "Luma is a photo book studio for turning the photographs you already have into a printed book you will keep. You can start from a curated series or a blank book."
+    },
+    {
+      "question": "How many photos do I need?",
+      "answer": "A book needs at least 20 photos. You can upload in batches and add more while you design."
+    },
+    {
+      "question": "Can I design the book myself?",
+      "answer": "Yes. Manual creation gives you full control over layouts, photos, text and backgrounds. Smart creation can prepare a first draft for you to edit."
+    },
+    {
+      "question": "How do I pay?",
+      "answer": "Payment is collected manually by the studio. A 75% deposit is recorded before production and the remaining 25% balance before dispatch."
+    },
+    {
+      "question": "Will the printed colour match my screen?",
+      "answer": "Screens and paper reproduce colour differently. A proof lets you check the book before printing, and the studio will explain any known differences."
+    },
+    {
+      "question": "Where can I get help?",
+      "answer": "Contact details will be published once the studio confirms its support inbox. They are intentionally not invented in this draft."
+    }
+  ],
+  "about": {
+    "title": "A quieter way to make a photo book",
+    "intro": "Luma is a small, editorial photo book studio. We believe the photographs already on your phone deserve a slower, more permanent home.",
+    "paragraphs": [
+      "The platform is designed around a simple journey: choose a starting point, upload your photos in batches, shape the pages, approve a proof and receive a printed book.",
+      "You can work manually or ask for a smart first draft. Either way, every layout can be changed and nothing is printed until you approve it.",
+      "Payments are handled personally by the studio. A 75% deposit and a 25% balance are recorded by an administrator, with a reference and note for every receipt."
+    ],
+    "values": [
+      {
+        "title": "Made to keep",
+        "body": "Books are designed for the shelf, not the feed."
+      },
+      {
+        "title": "Your photographs",
+        "body": "Your photos are used to make your book, not to train models or decorate a marketing page."
+      },
+      {
+        "title": "A human proof",
+        "body": "A page-by-page proof and a real conversation before anything goes to print."
+      }
+    ]
+  }
+}

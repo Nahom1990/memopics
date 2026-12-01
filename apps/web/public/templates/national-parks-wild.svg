@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="National Parks — Wild — original placeholder cover art">
+  <defs>
+    <linearGradient id="wash" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e6edf5"/>
+      <stop offset="1" stop-color="#4f6f95" stop-opacity="0.16"/>
+    </linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="0.4"/></filter>
+  </defs>
+  <rect width="800" height="1000" fill="url(#wash)"/>
+  <g transform="rotate(38 400 500)" filter="url(#soft)">
+    <circle cx="424" cy="520" r="250" fill="#4f6f95" fill-opacity="0.82"/>
+    <circle cx="588" cy="640" r="138" fill="#1f2e45" fill-opacity="0.13"/>
+    <rect x="166" y="562" width="360" height="2" fill="#1f2e45" fill-opacity="0.32"/>
+  </g>
+  <path d="M 70 126 C 250 96, 530 176, 730 116" fill="none" stroke="#4f6f95" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 188 C 250 158, 530 238, 730 178" fill="none" stroke="#4f6f95" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 246 C 250 216, 530 296, 730 236" fill="none" stroke="#4f6f95" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 327 C 250 297, 530 377, 730 317" fill="none" stroke="#4f6f95" stroke-opacity="0.22" stroke-width="2"/>
+    <path d="M 70 368 C 250 338, 530 418, 730 358" fill="none" stroke="#4f6f95" stroke-opacity="0.22" stroke-width="2"/>
+  <text x="70" y="92" font-family="system-ui, sans-serif" font-size="18" letter-spacing="5" fill="#1f2e45" fill-opacity="0.72">LUMA</text>
+  <g font-family="Georgia, 'Times New Roman', serif" fill="#1f2e45">
+    <text x="70" y="820" font-size="44" font-weight="600">National Parks</text>
+    <text x="70" y="878" font-size="44" font-weight="600">— Wild</text>
+  </g>
+  <text x="70" y="946" font-family="system-ui, sans-serif" font-size="14" letter-spacing="2" fill="#1f2e45" fill-opacity="0.55">ORIGINAL PLACEHOLDER ART · 16</text>
+</svg>
