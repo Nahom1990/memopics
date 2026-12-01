@@ -10,18 +10,28 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "test:postgres": "vitest run src/postgres.integration.test.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.2.0",
+    "@fastify/rate-limit": "^10.3.0",
+    "@fastify/swagger": "^9.9.5",
+    "@fastify/swagger-ui": "^5.2.6",
+    "@photobook/auth": "workspace:*",
     "@photobook/config": "workspace:*",
+    "@photobook/db": "workspace:*",
+    "@photobook/pricing": "workspace:*",
     "@sentry/node": "^11.20.0",
+    "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
+    "fastify-type-provider-zod": "^6.1.0",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.2",
     "@types/node": "^22.20.7",
     "@vitest/coverage-v8": "^4.1.12",
     "dotenv-cli": "^11.1.0",

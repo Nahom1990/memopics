@@ -1,14 +1,29 @@
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
+import rateLimit from "@fastify/rate-limit";
+import swagger from "@fastify/swagger";
+import swaggerUi from "@fastify/swagger-ui";
+import type { Database } from "@photobook/db";
 import { REDACT_PATHS, resolveRequestId } from "@photobook/config/logger";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
+import {
+  jsonSchemaTransform,
+  serializerCompiler,
+  validatorCompiler,
+} from "fastify-type-provider-zod";
 
+import { resolveDatabase } from "./db";
 import { env } from "./env";
 import { registerErrorHandler } from "./errors";
+import { adminRoutes } from "./routes/admin";
+import { authRoutes } from "./routes/auth";
+import { catalogRoutes } from "./routes/catalog";
+import { contentRoutes } from "./routes/content";
 import { healthRoutes } from "./routes/health";
 
 export interface BuildAppOptions {
   logger?: FastifyServerOptions["logger"];
+  db?: Database | null;
 }
 
 export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyInstance> {
@@ -40,6 +55,15 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     bodyLimit: 1_048_576,
   });
 
+  const database = resolveDatabase(options.db);
+  app.decorate("db", database.db);
+  app.addHook("onClose", async () => {
+    await database.close();
+  });
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
   await app.register(helmet, {
     global: true,
     contentSecurityPolicy: false,
@@ -60,6 +84,44 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     exposedHeaders: ["etag", "x-request-id"],
   });
 
+  await app.register(rateLimit, {
+    global: true,
+    max: 120,
+    timeWindow: "1 minute",
+    keyGenerator: (request) => request.ip,
+  });
+
+  await app.register(swagger, {
+    openapi: {
+      openapi: "3.1.0",
+      info: {
+        title: "Luma API",
+        version: env.APP_VERSION,
+        description: "Catalog, content and session endpoints for the Luma photo book platform.",
+      },
+      servers: [{ url: "/", description: "Current origin" }],
+      components: {
+        securitySchemes: {
+          sessionCookie: {
+            type: "apiKey",
+            in: "cookie",
+            name: "authjs.session-token",
+          },
+          guestCookie: {
+            type: "apiKey",
+            in: "cookie",
+            name: "luma_guest",
+          },
+        },
+      },
+    },
+    transform: jsonSchemaTransform,
+  });
+
+  if (env.NODE_ENV !== "production") {
+    await app.register(swaggerUi, { routePrefix: "/docs" });
+  }
+
   app.addHook("onRequest", async (request, reply) => {
     reply.header("x-request-id", request.id);
   });
@@ -67,6 +129,12 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   registerErrorHandler(app);
 
   await app.register(healthRoutes);
+  await app.register(catalogRoutes, { prefix: "/v1/catalog" });
+  await app.register(contentRoutes, { prefix: "/v1" });
+  await app.register(authRoutes, { prefix: "/v1/auth" });
+  await app.register(adminRoutes, { prefix: "/v1/admin" });
+
+  app.get("/openapi.json", async () => app.swagger());
 
   return app;
 }

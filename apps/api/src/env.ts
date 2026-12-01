@@ -19,6 +19,8 @@ export const envSchema = baseServerEnvSchema.extend({
     ),
   DATABASE_URL: optionalUrl,
   VALKEY_URL: optionalUrl,
+  DEFAULT_LOCALE: z.string().min(2).default("en-ET"),
+  GUEST_SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   S3_ENDPOINT: optionalUrl,
   S3_REGION: z.string().min(1).default("us-east-1"),
   S3_ACCESS_KEY_ID: optionalString,
