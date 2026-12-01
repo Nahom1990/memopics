@@ -10,9 +10,15 @@ FROM base AS build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc tsconfig.base.json ./
 COPY scripts/ensure-env.mjs scripts/ensure-env.mjs
 COPY packages/config/package.json packages/config/package.json
+COPY packages/db/package.json packages/db/package.json
+COPY packages/auth/package.json packages/auth/package.json
+COPY packages/pricing/package.json packages/pricing/package.json
 COPY apps/api/package.json apps/api/package.json
 RUN pnpm install --frozen-lockfile --filter @photobook/api...
 COPY packages/config packages/config
+COPY packages/db packages/db
+COPY packages/auth packages/auth
+COPY packages/pricing packages/pricing
 COPY apps/api apps/api
 RUN pnpm --filter @photobook/api build
 
