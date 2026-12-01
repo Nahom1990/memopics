@@ -1,0 +1,32 @@
+{
+  "name": "@photobook/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared auth roles, guest sessions, session resolution and email adapters.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./email": "./src/email.ts",
+    "./roles": "./src/roles.ts",
+    "./session": "./src/session.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@photobook/db": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "nodemailer": "^7.0.7",
+    "resend": "^6.41.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/nodemailer": "^7.0.11",
+    "@vitest/coverage-v8": "^4.1.12",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}
