@@ -25,7 +25,14 @@ const nextConfig: NextConfig = {
   // Playwright and health checks use 127.0.0.1; Next only allows localhost by
   // default for dev-only assets such as HMR.
   allowedDevOrigins: ["127.0.0.1"],
-  transpilePackages: ["@photobook/ui", "@photobook/config"],
+  transpilePackages: [
+    "@photobook/ui",
+    "@photobook/config",
+    "@photobook/auth",
+    "@photobook/db",
+    "@photobook/pricing",
+  ],
+  serverExternalPackages: ["pg"],
   async headers() {
     return [
       {

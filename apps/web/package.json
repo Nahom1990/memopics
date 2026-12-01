@@ -13,10 +13,15 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@auth/drizzle-adapter": "1.11.3",
+    "@photobook/auth": "workspace:*",
     "@photobook/config": "workspace:*",
+    "@photobook/db": "workspace:*",
     "@photobook/ui": "workspace:*",
     "@sentry/nextjs": "^11.20.0",
+    "drizzle-orm": "^0.45.4",
     "next": "^16.4.6",
+    "next-auth": "5.0.0-beta.32",
     "pino": "^10.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -24,6 +29,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@auth/core": "0.41.3",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.3",

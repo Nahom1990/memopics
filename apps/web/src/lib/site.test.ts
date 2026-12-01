@@ -3,11 +3,17 @@ import { describe, expect, it } from "vitest";
 import { siteConfig } from "./site";
 
 describe("siteConfig", () => {
-  it("uses safe placeholder defaults when no owner values are set", () => {
-    expect(siteConfig.name.length).toBeGreaterThan(0);
+  it("uses the configured Luma defaults", () => {
+    expect(siteConfig.name).toBe("Luma");
+    expect(siteConfig.primarySlogan).toBe("Life, in pages.");
     expect(siteConfig.url).toMatch(/^https?:\/\//);
     expect(siteConfig.apiUrl).toMatch(/^https?:\/\//);
-    expect(siteConfig.contactEmail).toContain("@");
+    expect(siteConfig.currency).toBe("ETB");
+    expect(siteConfig.locale).toBe("en-ET");
+  });
+
+  it("does not invent contact details", () => {
+    expect(siteConfig.contactEmail).toBeUndefined();
   });
 
   it("hides empty social links", () => {

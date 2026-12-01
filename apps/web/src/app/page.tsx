@@ -44,12 +44,20 @@ export default function HomePage() {
         <a href="/" className="font-serif text-xl font-semibold tracking-tight text-ink-950">
           {siteConfig.name}
         </a>
-        <a
-          href="/api/health"
-          className="rounded-md px-2 py-1 text-sm text-ink-700 underline decoration-line underline-offset-4 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
-        >
-          System status
-        </a>
+        <div className="flex items-center gap-4">
+          <a
+            href="/signin"
+            className="rounded-md px-2 py-1 text-sm text-ink-700 underline decoration-line underline-offset-4 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+          >
+            Sign in
+          </a>
+          <a
+            href="/api/health"
+            className="rounded-md px-2 py-1 text-sm text-ink-700 underline decoration-line underline-offset-4 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+          >
+            System status
+          </a>
+        </div>
       </header>
 
       <section className="grid gap-12 py-section lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
