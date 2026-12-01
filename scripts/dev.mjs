@@ -30,14 +30,19 @@ const hasDocker = commandExists("docker", ["compose", "version"]);
 const hasUv = commandExists("uv");
 
 if (hasDocker) {
-  run(
+  const infraReady = run(
     "docker",
     ["compose", "up", "-d", "postgres", "valkey", "minio", "minio-init", "mailpit"],
     "Starting local infrastructure (Postgres, Valkey, MinIO, Mailpit)",
   );
+  if (infraReady) {
+    if (run("pnpm", ["db:migrate"], "Applying database migrations")) {
+      run("pnpm", ["db:seed"], "Seeding catalog and site content");
+    }
+  }
 } else {
   console.warn(
-    "[dev] Docker not found. Start Postgres/Valkey/MinIO/Mailpit separately if you need them.",
+    "[dev] Docker not found. Start Postgres/Valkey/MinIO/Mailpit separately, then run pnpm db:migrate && pnpm db:seed.",
   );
 }
 

@@ -29,10 +29,16 @@
     "infra:up": "docker compose up -d postgres valkey minio minio-init mailpit",
     "infra:down": "docker compose down",
     "infra:reset": "docker compose down -v",
-    "seed": "node scripts/seed.mjs",
+    "seed": "pnpm --filter @photobook/db db:seed",
     "secrets:scan": "docker run --rm -v \"$PWD:/repo\" zricethezav/gitleaks:latest detect --source=/repo --config=/repo/.gitleaks.toml --verbose",
     "prepare": "node scripts/ensure-env.mjs",
-    "release:check": "node scripts/check-launch-gate.mjs"
+    "release:check": "node scripts/check-launch-gate.mjs",
+    "db:migrate": "pnpm --filter @photobook/db db:migrate",
+    "db:rollback": "pnpm --filter @photobook/db db:rollback",
+    "db:seed": "pnpm --filter @photobook/db db:seed",
+    "api:openapi": "pnpm --filter @photobook/api-client generate",
+    "api:check": "pnpm api:openapi && git diff --exit-code -- apps/api/openapi.json packages/api-client/src/schema.d.ts",
+    "test:postgres": "RUN_POSTGRES_INTEGRATION=true pnpm --filter @photobook/db test:postgres && RUN_POSTGRES_INTEGRATION=true pnpm --filter @photobook/api test:postgres"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

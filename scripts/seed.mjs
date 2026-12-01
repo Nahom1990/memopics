@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-console.log("[seed] Placeholder only. Catalog, content and demo data are added in Phase 1.");
-console.log(
-  "[seed] Seed sources will live in /content and be loaded idempotently into PostgreSQL.",
-);
+import { spawnSync } from "node:child_process";
+
+const result = spawnSync("pnpm", ["--filter", "@photobook/db", "db:seed"], {
+  stdio: "inherit",
+});
+process.exit(result.status ?? 1);
