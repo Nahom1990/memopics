@@ -9,5 +9,8 @@ export default defineConfig({
   clean: true,
   splitting: false,
   dts: false,
+  banner: {
+    js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);',
+  },
   noExternal: [/^@photobook\//],
 });
