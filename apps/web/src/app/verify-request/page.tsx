@@ -1,31 +1,33 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@photobook/ui";
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 
 export const metadata = {
   title: "Check your email",
   robots: { index: false, follow: false },
 };
 
-export default function VerifyRequestPage() {
+export default async function VerifyRequestPage() {
+  const t = await getTranslations("auth");
+
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-gutter py-12">
+    <div className="mx-auto flex max-w-md flex-col justify-center px-gutter py-16">
       <Card>
         <CardHeader>
-          <CardTitle>Check your email</CardTitle>
-          <CardDescription>
-            A sign-in link is on its way. It expires shortly, so use it soon.
-          </CardDescription>
+          <CardTitle>{t("verifyTitle")}</CardTitle>
+          <CardDescription>{t("verifyBody")}</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-sm leading-relaxed text-ink-700">
-            If you do not see the message, check your spam folder. Local development uses Mailpit at{" "}
-            <span className="font-medium">http://localhost:8025</span>.
-          </p>
-          <a
-            className="mt-6 inline-block text-sm underline decoration-line underline-offset-4"
+          <p className="text-sm leading-relaxed text-ink-700">{t("verifySpam")}</p>
+          {process.env.NODE_ENV !== "production" ? (
+            <p className="mt-3 text-xs leading-relaxed text-ink-500">{t("verifyMailpit")}</p>
+          ) : null}
+          <Link
+            className="mt-6 inline-flex min-h-11 items-center text-sm underline decoration-line underline-offset-4"
             href="/signin"
           >
-            Use a different email
-          </a>
+            {t("differentEmail")}
+          </Link>
         </CardContent>
       </Card>
     </div>

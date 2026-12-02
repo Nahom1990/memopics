@@ -1,6 +1,5 @@
 "use client";
 
-import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 
@@ -20,6 +19,7 @@ const buttonVariants = cva(
         sm: "h-9 px-3",
         md: "h-11 px-4",
         lg: "h-12 px-6 text-base",
+        icon: "h-11 w-11 px-0",
       },
     },
     defaultVariants: {
@@ -30,18 +30,14 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
-  asChild?: boolean;
-}
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {}
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { className, variant, size, asChild = false, ...props },
+  { className, variant, size, ...props },
   ref,
 ) {
-  const Component = asChild ? Slot : "button";
-
   return (
-    <Component ref={ref} className={cn(buttonVariants({ variant, size }), className)} {...props} />
+    <button ref={ref} className={cn(buttonVariants({ variant, size }), className)} {...props} />
   );
 });
 

@@ -37,32 +37,53 @@
   "faq": [
     {
       "question": "What is Luma?",
-      "answer": "Luma is a photo book studio for turning the photographs you already have into a printed book you will keep. You can start from a curated series or a blank book."
+      "answer": "Luma is a small editorial photo book studio. We turn the photographs already on your phone or camera into a printed book you can hold, keep and pass on."
     },
     {
       "question": "How many photos do I need?",
-      "answer": "A book needs at least 20 photos. You can upload in batches and add more while you design."
+      "answer": "A book needs at least 20 photos. You can upload them in batches and add more while you design, so you do not need to choose everything in one sitting."
     },
     {
-      "question": "Can I design the book myself?",
-      "answer": "Yes. Manual creation gives you full control over layouts, photos, text and backgrounds. Smart creation can prepare a first draft for you to edit."
+      "question": "What kinds of photos work best?",
+      "answer": "JPG, PNG and HEIC files are supported. For the sharpest print, use the original file rather than a screenshot or a compressed copy from a chat app. Every frame shows a resolution warning before you order."
     },
     {
-      "question": "How do I pay?",
-      "answer": "Payment is collected manually by the studio. A 75% deposit is recorded before production and the remaining 25% balance before dispatch."
+      "question": "What printing and paper do you use?",
+      "answer": "Books are printed in full colour on heavyweight matte paper and bound by a small studio partner. The exact paper and press are confirmed in your proof and quote before production."
     },
     {
-      "question": "Will the printed colour match my screen?",
-      "answer": "Screens and paper reproduce colour differently. A proof lets you check the book before printing, and the studio will explain any known differences."
+      "question": "Which binding types are available?",
+      "answer": "Lay-flat, hardcover perfect-bound and Wire-O are planned. Lay-flat opens across a spread without losing the centre of a photograph; hardcover is the classic shelf book; Wire-O is the everyday, practical option."
     },
     {
-      "question": "Where can I get help?",
-      "answer": "Contact details will be published once the studio confirms its support inbox. They are intentionally not invented in this draft."
+      "question": "Will I see a proof before printing?",
+      "answer": "Yes. You will review a page-by-page proof and can leave comments before you approve it. Nothing goes to print until the proof is approved and the required payment is recorded."
+    },
+    {
+      "question": "How do the 75% deposit and 25% balance work?",
+      "answer": "The studio collects payment manually. A 75% deposit is recorded before production, and the remaining 25% balance is recorded before dispatch. Every receipt includes an amount, method, reference and note."
+    },
+    {
+      "question": "How long does delivery take?",
+      "answer": "Production and delivery timing depends on the binding, page count and destination. A confirmed estimate will be included with your quote; the studio will contact you if anything changes."
+    },
+    {
+      "question": "What happens to my photos?",
+      "answer": "Your photos are used to make your book, not to train models or decorate a marketing page. Access is limited to the people and service providers who need it to produce and deliver your order. You can ask for deletion after the retention period or where the law allows."
+    },
+    {
+      "question": "Can I change the book after I order?",
+      "answer": "Changes are possible until the proof is approved. After approval the pages are locked for printing, so please check names, dates, crops and colour carefully before you approve."
     }
   ],
   "about": {
     "title": "A quieter way to make a photo book",
     "intro": "Luma is a small, editorial photo book studio. We believe the photographs already on your phone deserve a slower, more permanent home.",
+    "story": [
+      "The idea began with a full camera roll and an empty shelf. There were birthdays, ordinary breakfasts, trips that almost slipped away — and no object that held them together.",
+      "Luma is being built as a calm alternative to the endless feed: a place to choose a few hundred photographs, arrange them with care and turn them into something you can hand to someone."
+    ],
+    "vision": "We want photo books to feel personal rather than mass-produced: warm materials, thoughtful layouts, a real proof and a human conversation before anything is printed.",
     "paragraphs": [
       "The platform is designed around a simple journey: choose a starting point, upload your photos in batches, shape the pages, approve a proof and receive a printed book.",
       "You can work manually or ask for a smart first draft. Either way, every layout can be changed and nothing is printed until you approve it.",
@@ -81,6 +102,25 @@
         "title": "A human proof",
         "body": "A page-by-page proof and a real conversation before anything goes to print."
       }
-    ]
+    ],
+    "teamNotice": "Placeholder team content for the Phase 2 storefront. Replace names, biographies and portraits before launch; no real team details have been invented.",
+    "team": [
+      {
+        "name": "Studio lead",
+        "role": "Placeholder — founder & book direction",
+        "bio": "A placeholder for the person who guides the studio, the edit and the final proof."
+      },
+      {
+        "name": "Design & production",
+        "role": "Placeholder — print & binding",
+        "bio": "A placeholder for the person who checks paper, colour, binding and the print-ready file."
+      },
+      {
+        "name": "Customer care",
+        "role": "Placeholder — orders & delivery",
+        "bio": "A placeholder for the person who answers questions from the first idea to the delivered book."
+      }
+    ],
+    "translationKey": "about"
   }
 }

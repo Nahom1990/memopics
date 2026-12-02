@@ -31,13 +31,13 @@ describe("content API", () => {
     expect(body.settings.contact).toBeUndefined();
     expect(body.settings.socials).toBeUndefined();
     expect(body.settings.legal).toMatchObject({ reviewStatus: "placeholder" });
-    expect(body.faq).toHaveLength(6);
+    expect(body.faq).toHaveLength(10);
     expect(body.about.title).toContain("photo book");
   });
 
   it("exposes FAQ, about and settings separately", async () => {
     const { app } = await testApp();
-    expect((await app.inject({ url: "/v1/content/faq" })).json().faq).toHaveLength(6);
+    expect((await app.inject({ url: "/v1/content/faq" })).json().faq).toHaveLength(10);
     expect((await app.inject({ url: "/v1/content/about" })).json().about.values).toHaveLength(3);
     expect((await app.inject({ url: "/v1/content/settings" })).json().settings.brand.name).toBe(
       "Luma",

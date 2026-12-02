@@ -4,7 +4,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 
-import { cn } from "../lib/cn";
+import { cnMerge } from "../lib/cn-merge";
 import { CloseIcon } from "./icons";
 
 const Sheet = DialogPrimitive.Root;
@@ -19,7 +19,7 @@ const SheetOverlay = React.forwardRef<
   return (
     <DialogPrimitive.Overlay
       ref={ref}
-      className={cn("fixed inset-0 z-50 bg-ink-950/50 backdrop-blur-[2px]", className)}
+      className={cnMerge("fixed inset-0 z-50 bg-ink-950/50 backdrop-blur-[2px]", className)}
       {...props}
     />
   );
@@ -46,18 +46,23 @@ const sheetVariants = cva(
 export interface SheetContentProps
   extends
     React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>,
-    VariantProps<typeof sheetVariants> {}
+    VariantProps<typeof sheetVariants> {
+  closeLabel?: string;
+}
 
 const SheetContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
   SheetContentProps
->(function SheetContent({ className, children, side = "right", ...props }, ref) {
+>(function SheetContent(
+  { className, children, closeLabel = "Close panel", side = "right", ...props },
+  ref,
+) {
   return (
     <SheetPortal>
       <SheetOverlay />
       <DialogPrimitive.Content
         ref={ref}
-        className={cn(sheetVariants({ side }), className)}
+        className={cnMerge(sheetVariants({ side }), className)}
         {...props}
       >
         {children}
@@ -66,7 +71,7 @@ const SheetContent = React.forwardRef<
           className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-surface-muted hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
         >
           <CloseIcon className="h-4 w-4" />
-          <span className="sr-only">Close panel</span>
+          <span className="sr-only">{closeLabel}</span>
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </SheetPortal>
@@ -74,11 +79,11 @@ const SheetContent = React.forwardRef<
 });
 
 function SheetHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col gap-1.5 pr-8", className)} {...props} />;
+  return <div className={cnMerge("flex flex-col gap-1.5 pr-8", className)} {...props} />;
 }
 
 function SheetFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("mt-auto flex flex-col gap-2", className)} {...props} />;
+  return <div className={cnMerge("mt-auto flex flex-col gap-2", className)} {...props} />;
 }
 
 const SheetTitle = React.forwardRef<
@@ -88,7 +93,7 @@ const SheetTitle = React.forwardRef<
   return (
     <DialogPrimitive.Title
       ref={ref}
-      className={cn("font-serif text-xl font-semibold leading-tight text-ink-950", className)}
+      className={cnMerge("font-serif text-xl font-semibold leading-tight text-ink-950", className)}
       {...props}
     />
   );
@@ -101,7 +106,7 @@ const SheetDescription = React.forwardRef<
   return (
     <DialogPrimitive.Description
       ref={ref}
-      className={cn("text-sm text-ink-700", className)}
+      className={cnMerge("text-sm text-ink-700", className)}
       {...props}
     />
   );
