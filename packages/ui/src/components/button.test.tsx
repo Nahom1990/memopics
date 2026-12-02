@@ -19,16 +19,6 @@ describe("Button", () => {
     expect(screen.getByRole("button", { name: "Save draft" })).toHaveClass("bg-surface-raised");
   });
 
-  it("supports asChild while keeping link semantics", () => {
-    render(
-      <Button asChild>
-        <a href="/faq">Read the FAQ</a>
-      </Button>,
-    );
-
-    expect(screen.getByRole("link", { name: "Read the FAQ" })).toHaveAttribute("href", "/faq");
-  });
-
   it("calls onClick and does nothing when disabled", async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();

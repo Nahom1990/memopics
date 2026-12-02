@@ -9,7 +9,18 @@
   }
 
   body {
-    @apply bg-surface font-sans text-ink-950 antialiased;
+    @apply bg-surface-warm font-sans text-ink-950 antialiased;
+    font-synthesis-weight: none;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   ::selection {

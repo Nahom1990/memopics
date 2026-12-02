@@ -28,6 +28,7 @@ export {
   DialogPortal,
   DialogTitle,
   DialogTrigger,
+  type DialogContentProps,
 } from "./components/dialog";
 export { Input } from "./components/input";
 export { Label } from "./components/label";
@@ -52,3 +53,10 @@ export {
   type ToastProviderProps,
   type ToastVariant,
 } from "./components/toast";
+export {
+  ArrowRightIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  CloseIcon,
+  MenuIcon,
+} from "./components/icons";

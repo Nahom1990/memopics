@@ -19,7 +19,6 @@ const meta = {
       control: "select",
       options: ["sm", "md", "lg"],
     },
-    asChild: { table: { disable: true } },
   },
 } satisfies Meta<typeof Button>;
 
