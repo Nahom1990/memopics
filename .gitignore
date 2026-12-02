@@ -56,3 +56,4 @@ data/
 .coverage
 .coverage.*
 htmlcov/
+.lighthouseci/
