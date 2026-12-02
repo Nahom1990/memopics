@@ -22,7 +22,28 @@ jobs:
   quality:
     name: Format, lint, types, tests, build
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: luma
+          POSTGRES_PASSWORD: luma_dev
+          POSTGRES_DB: luma
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U luma -d luma"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://luma:luma_dev@localhost:5432/luma
+      AUTH_SECRET: ci-quality-secret-at-least-32-characters-long
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:4000
+      API_INTERNAL_URL: http://127.0.0.1:4000
+      CORS_ORIGINS: http://127.0.0.1:3000
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -69,8 +90,22 @@ jobs:
       - name: Coverage thresholds
         run: pnpm test:coverage
 
-      - name: Build
-        run: pnpm build
+      - name: Migrate and seed database
+        run: |
+          pnpm db:migrate
+          pnpm db:seed
+
+      - name: Build with API available for storefront prerender
+        run: |
+          pnpm --filter @photobook/api build
+          pnpm exec dotenv -e .env -- pnpm --filter @photobook/api start &
+          API_PID=$!
+          trap 'kill $API_PID || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4000/health >/dev/null; then break; fi
+            sleep 1
+          done
+          pnpm build
 
       - name: Build Storybook
         run: pnpm build:storybook
@@ -135,7 +170,28 @@ jobs:
   e2e:
     name: Playwright, axe and responsive
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: luma
+          POSTGRES_PASSWORD: luma_dev
+          POSTGRES_DB: luma
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U luma -d luma"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://luma:luma_dev@localhost:5432/luma
+      AUTH_SECRET: ci-storefront-secret-at-least-32-characters-long
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:4000
+      API_INTERNAL_URL: http://127.0.0.1:4000
+      CORS_ORIGINS: http://127.0.0.1:3000
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -154,6 +210,11 @@ jobs:
       - name: Install JavaScript dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Migrate and seed database
+        run: |
+          pnpm db:migrate
+          pnpm db:seed
+
       - name: Install Chrome for Playwright
         run: pnpm exec playwright install --with-deps chrome
 
@@ -169,6 +230,76 @@ jobs:
             playwright-report
             test-results
           retention-days: 7
+
+  lighthouse:
+    name: Lighthouse budgets
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: luma
+          POSTGRES_PASSWORD: luma_dev
+          POSTGRES_DB: luma
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U luma -d luma"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://luma:luma_dev@localhost:5432/luma
+      AUTH_SECRET: ci-lighthouse-secret-at-least-32-characters-long
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      API_INTERNAL_URL: http://localhost:4000
+      CORS_ORIGINS: http://localhost:3000
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chrome
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Migrate and seed database
+        run: |
+          pnpm db:migrate
+          pnpm db:seed
+
+      - name: Build API
+        run: pnpm --filter @photobook/api build
+
+      - name: Build web with API available
+        run: |
+          pnpm exec dotenv -e .env -- pnpm --filter @photobook/api start &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4000/health >/dev/null; then break; fi
+            sleep 1
+          done
+          API_INTERNAL_URL=http://127.0.0.1:4000 pnpm --filter @photobook/web build
+          kill %1 || true
+
+      - name: Run Lighthouse CI
+        run: pnpm lighthouse
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
 
   docker:
     name: Docker images
