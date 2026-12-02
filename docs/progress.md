@@ -334,6 +334,7 @@ Screenshots are in `docs/screenshots/phase-2/` at 360, 768 and 1280 px for Home,
 ## Changelog
 
 - **2026-12-02** — Phase 2 complete: API-driven storefront, URL-synced filters, legal drafts, SEO, OFL fonts, Lighthouse budgets and CI e2e/Lighthouse jobs.
+- **2026-12-02** — Phase 2 commits `ca04ba0..2032216` tagged `phase-2-complete`.
 - **2026-11-30** — Verified a clean copy installs and boots all four services; formatted Python with Ruff.
 - **2026-11-29** — Phase 0 complete: monorepo, UI system, service skeletons, infra, typed env, logging/errors, CI, docs and quality gates.
 - **2026-11-29** — Fixed Fastify 5 logger boot failure; added runtime health verification.
