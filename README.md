@@ -1,13 +1,13 @@
 # Luma
 
 A production-minded photo book platform: a warm storefront, a manual editor, Smart
-creation, proofing and print-ready output. This repository is currently at **Phase 1
-— data model, auth and catalog backend**. Storefront and editor flows arrive in later
-phases.
+creation, proofing and print-ready output. This repository is currently at **Phase 2
+— public storefront** (complete). Project creation, editor and print flows arrive in
+later phases.
 
 > Brand, slogans, domain, currency and locale are configuration. Contact email,
 > social URLs, compute hosting and legal review remain owner-dependent; see
-> [Open questions](#owner-decisions-and-placeholders).
+> [Open questions](#environment-and-owner-placeholders).
 
 ## Stack
 
@@ -30,7 +30,7 @@ Architecture and tooling decisions are recorded in [`docs/adr/`](docs/adr/).
 
 ```text
 apps/
-  web/          Next.js shell, Auth.js routes, guest cookie and /api/health
+  web/          Next.js storefront, Auth.js routes, guest cookie and /api/health
   api/          Fastify catalog/content/session API, OpenAPI, /health and /ready
   worker/       Background worker skeleton + /health
 packages/
@@ -123,7 +123,9 @@ pnpm dev:apps
 | `pnpm test:coverage`   | Coverage with thresholds (domain code ≥ 80%)              |
 | `pnpm build`           | Next production build, tsup bundles, Python compile check |
 | `pnpm build:storybook` | Static Storybook with a11y addon                          |
-| `pnpm test:e2e`        | Playwright smoke, axe and responsive checks               |
+| `pnpm test:e2e`        | Playwright e2e, axe, responsive and visual checks         |
+| `pnpm lighthouse`      | Production Lighthouse CI budgets                          |
+| `pnpm images:optimize` | Regenerate WebP catalog derivatives with `sharp`          |
 | `pnpm format`          | Prettier write                                            |
 | `pnpm format:check`    | Prettier check (CI gate)                                  |
 | `pnpm secrets:scan`    | gitleaks against the working tree (Docker required)       |
@@ -152,6 +154,47 @@ production via `EmailProvider`; Google OAuth is enabled only when both Google
 credentials are set. Guest sessions are opaque, HttpOnly cookies stored as SHA-256
 hashes, and are claimed once after sign-in.
 
+## Phase 2 storefront
+
+The public site is API-driven and uses no hard-coded catalog data. Prices are
+integer santim formatted as ETB (`en-ET`); the UI never displays USD.
+
+Routes:
+
+- `/` — hero, how-it-works, collections, filter bar and template grid.
+- `/?group=travel&sub=travel-by-country` — URL-synced, shareable filters. The
+  initial HTML is server-rendered; client changes are instant and keep the URL in
+  sync.
+- `/templates/[slug]` — gallery, description, sizes, bindings, paper/pages and
+  price-from. Detail pages are ISR with `generateStaticParams`.
+- `/faq` and `/about` — API-sourced copy, native accessible accordion and JSON-LD.
+- `/legal/*` — visible drafts marked “Draft, not yet legally reviewed”.
+- `/start?template=…` — Phase 3 stub reached from every “Start my design” CTA.
+
+Storefront details:
+
+- Copy is i18n-ready through next-intl with a fixed English locale and no
+  locale-prefixed routes.
+- Fraunces, Manrope, Noto Sans Ethiopic and Noto Serif Ethiopic are self-hosted OFL
+  variable fonts with `font-display: swap`.
+- Catalog art is original and served as responsive WebP through `/_next/image`.
+- Empty contact email and social URLs stay hidden; the footer works with none or all
+  socials configured.
+- CSP, production-only HSTS, frame/referrer/permissions headers and no inline
+  secrets.
+- Screenshots at 360, 768 and 1280 px live in
+  [`docs/screenshots/phase-2/`](docs/screenshots/phase-2/).
+
+### Phase 2 quality evidence
+
+- unit/integration: **129 passed**, 2 Docker-only PostgreSQL tests skipped locally.
+- Playwright: **45 passed, 1 skipped** across desktop and mobile Chrome.
+- axe: **0 serious/critical** violations on Home, detail, FAQ, About and legal.
+- Lighthouse: Home Performance **0.92**, Accessibility **1.0**, SEO **1.0**,
+  LCP **1.6 s**, CLS **0**, initial JS **162,987 B**; all budgets pass.
+- `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm
+test:coverage`, `pnpm api:check` and `pnpm build` pass.
+
 ## Environment and owner placeholders
 
 `.env.example` is the documented local template. `pnpm install` copies it to `.env`
@@ -171,7 +214,7 @@ Still owner-dependent (see
 
 ## Quality gates
 
-The Phase 1 gate is:
+The Phase 2 gate is:
 
 ```bash
 pnpm format:check
@@ -184,6 +227,7 @@ pnpm api:check
 pnpm build
 pnpm build:storybook
 pnpm test:e2e
+pnpm lighthouse
 pnpm health
 ```
 
@@ -195,8 +239,9 @@ Additional guarantees:
 - security headers in the web app and helmet/CORS allow-list in the API;
 - no secrets committed; gitleaks runs in CI and locally via Docker;
 - CI: format, lint, typecheck, generated OpenAPI check, unit/integration,
-  testcontainers PostgreSQL, build, Storybook, Docker builds, CodeQL, dependency
-  audit, gitleaks and Playwright.
+  coverage, build with API-backed prerender, Storybook, Playwright/axe, Lighthouse
+  budgets, testcontainers PostgreSQL, Docker builds, CodeQL, dependency audit and
+  gitleaks.
 
 ## Troubleshooting
 
@@ -225,13 +270,14 @@ Postgres `5432`, Valkey `6379`, MinIO `9000/9001`, Mailpit `1025/8025`, Storyboo
 
 - [`spec.md`](spec.md) — product and technical specification (source of truth for WHAT)
 - [`plan.md`](plan.md) — phase order and acceptance criteria (source of truth for ORDER)
-- [`docs/progress.md`](docs/progress.md) — status board, Phase 0/1 evidence, open questions
+- [`docs/progress.md`](docs/progress.md) — status board, Phase 0–2 evidence, open questions
 - [`docs/adr/0001-record-architecture-decisions.md`](docs/adr/0001-record-architecture-decisions.md)
 - [`docs/adr/0002-monorepo-tooling.md`](docs/adr/0002-monorepo-tooling.md)
 - [`docs/adr/0003-owner-decisions.md`](docs/adr/0003-owner-decisions.md)
 - [`docs/adr/0004-manual-payments.md`](docs/adr/0004-manual-payments.md)
 - [`docs/adr/0005-hosting-deferral.md`](docs/adr/0005-hosting-deferral.md)
 - [`docs/adr/0006-phase-1-data-auth-api.md`](docs/adr/0006-phase-1-data-auth-api.md)
+- [`docs/adr/0007-phase-2-storefront.md`](docs/adr/0007-phase-2-storefront.md)
 - [`docs/backlog.md`](docs/backlog.md) — deliberately deferred ideas
 - [`docs/licenses.md`](docs/licenses.md) — dependency and asset licence register
 - [`docs/runbooks/observability.md`](docs/runbooks/observability.md) — logs, request ids, errors

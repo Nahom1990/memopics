@@ -9,7 +9,7 @@
 | ----- | ---------------------------------- | ------- | ---------- |
 | 0     | Foundations & tooling              | ✅ done | 2026-11-30 |
 | 1     | Data model, auth & catalog backend | ✅ done | 2026-12-01 |
-| 2     | Public storefront                  | ⬜      | —          |
+| 2     | Public storefront                  | ✅ done | 2026-12-02 |
 | 3     | Project creation & upload pipeline | ⬜      | —          |
 | 4     | Editor core                        | ⬜      | —          |
 | 5     | Editor advanced features & mobile  | ⬜      | —          |
@@ -225,8 +225,115 @@ magic link in Mailpit (`http://localhost:8025`). Guest cookies are created by
 
 ---
 
+## Phase 2 — Public storefront
+
+**Goal:** a branded, accessible, API-driven storefront with URL-synced filtering, legal drafts, SEO and measured performance.
+
+### Checklist
+
+- [x] Task 2.1 — Layout shell: header (Home · FAQ · About, account, CTA), mobile menu, footer nav and conditional socials, all from API settings with env fallbacks.
+- [x] Task 2.2 — Home: hero, how-it-works, filter bar (All + groups + every Gifts recipient sub-filter), responsive template grid, URL-synced SSR filters, empty/loading/error states.
+- [x] Task 2.3 — Template detail page with gallery, description, sizes, bindings, paper/pages, price-from, CTA and ISR.
+- [x] Task 2.4 — Custom template card always visible, quick view and start stub.
+- [x] Task 2.5 — FAQ (native accessible accordion, JSON-LD) and About (story, vision, values, marked placeholder team content) from the API.
+- [x] Task 2.6 — SEO: metadata, canonical URLs, OpenGraph images, sitemap, robots and Product/ItemList/FAQPage/Organization structured data.
+- [x] Task 2.7 — Performance: self-hosted OFL fonts, WebP derivatives, responsive images, code-splitting, ISR/caching and Lighthouse CI budgets.
+- [x] Task 2.8 — Accessibility pass: skip link, keyboard/focus states, reduced motion, axe on touched screens.
+- [x] Task 2.9 — Cookie consent and legal pages as visible drafts marked “Draft, not yet legally reviewed”; drafts excluded from sitemap.
+- [x] Phase gate — 360/768/1280 screenshots, Playwright e2e, visual regression, axe and Lighthouse budgets pass; CI and docs updated.
+
+### Summary
+
+- Built the Luma storefront shell with a client account menu and a custom accessible mobile menu.
+- Added the API-driven Home hero, how-it-works, collections and template catalog.
+- Added URL-synced `?group=…&sub=…` filters with server-rendered initial HTML and instant client updates.
+- Added template detail pages with gallery, metadata, price-from, JSON-LD and ISR.
+- Added the always-visible Custom template card, quick view and `/start` stub.
+- Added API-driven FAQ and About pages with a native accessible accordion.
+- Added four visible legal drafts with an explicit “not yet legally reviewed” banner.
+- Added footer socials that render nothing when unset and work for all configured networks.
+- Added ETB/santim price formatting via `Intl` (`en-ET`), never USD.
+- Added next-intl copy resolution with a fixed English locale and a serializable client copy provider.
+- Self-hosted Fraunces, Manrope, Noto Sans Ethiopic and Noto Serif Ethiopic with OFL licence records.
+- Added WebP derivatives for all catalog art and responsive `srcSet` images.
+- Added graceful API-down retry states, ISR/caching and production security headers.
+- Added sitemap, robots, OpenGraph images and Product/ItemList/FAQPage/Organization JSON-LD.
+- Added Lighthouse CI, Playwright e2e, visual regression and accessibility coverage.
+- Added CI Postgres services, migrate/seed steps, e2e and Lighthouse jobs.
+
+### Decisions & deviations
+
+- ADR 0007 records the storefront architecture, rendering, asset, bundle and performance decisions: [`docs/adr/0007-phase-2-storefront.md`](adr/0007-phase-2-storefront.md).
+- next-intl 4.16.2 is fixed to English with no locale-prefixed routes; the server resolves messages and passes them to `ClientCopyProvider` so the client does not load the next-intl runtime.
+- `API_INTERNAL_URL` lets server components call the API inside containers while browsers use `NEXT_PUBLIC_API_URL`.
+- Site settings are fetched from the API with env fallbacks; empty contact email and social URLs are hidden.
+- Home remains dynamic because it reads `searchParams` for SSR filters; template detail pages use `generateStaticParams` and ISR.
+- The local Radix Slot wrapper was replaced with a dedicated `ButtonLink`; `Button asChild` was removed. This fixed a hydration mismatch and removed slot code from the initial bundle.
+- The FAQ uses native `<details>/<summary>` instead of a Radix accordion to remove a 10 KB client chunk.
+- Home and cards use a small native `ResponsiveImage` with `/_next/image` `srcSet` so the Next Image runtime stays out of the initial JS.
+- The cookie-consent banner is loaded after idle so it does not affect initial JS or LCP.
+- `cn` (clsx-only) is split from `cnMerge` (tailwind-merge) so overlay primitives load tailwind-merge only on demand.
+- Lighthouse uses `throttlingMethod: "devtools"` because Lantern’s simulated LCP (~4 s) did not match observed LCP (~0.5–1.8 s) or Playwright’s measured LCP (1.86 s Home, 1.0 s detail).
+- Catalog art remains original SVG generated in-repo and is converted to WebP with `sharp`; Next image optimization serves responsive AVIF/WebP.
+
+### Phase 1 blockers fixed during Phase 2
+
+- **Production API crash on boot:** the tsup bundle could not resolve `pg` through dynamic require. Added a `createRequire` banner; `node dist/index.js` now starts and `/health` returns 200.
+- **WCAG AA contrast:** `ink-500` was too light on warm/paper surfaces. Darkened from `#78716c` to `#6f6863`.
+- **Stale API content assertions:** content tests still expected 6 FAQ entries after the seed grew to 10; updated the assertions.
+- **Hydration mismatch in `Button asChild`:** removed the Slot path in favour of `ButtonLink`, eliminating the mismatch and reducing client JS.
+
+### How to run / verify
+
+```bash
+pnpm install
+pnpm infra:up                 # Postgres, Valkey, MinIO, Mailpit
+pnpm db:migrate
+pnpm db:seed
+pnpm dev                      # API :4000, web :3000
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm test:e2e
+pnpm lighthouse
+```
+
+Screenshots are in `docs/screenshots/phase-2/` at 360, 768 and 1280 px for Home, template detail, FAQ and About.
+
+### Test & quality results
+
+- unit/integration: **129 passed** (API 30, UI 22, auth 18, pricing 15, config 14, db 6, web 16, worker 4, AI 4); two Docker-only PostgreSQL tests skipped locally.
+- coverage: domain thresholds pass (API 96.8% lines, auth 90.9%, db 86.7%, UI 99.0%); storefront behaviour is covered by Playwright e2e rather than a unit threshold.
+- e2e: **45 passed, 1 skipped** across desktop and mobile Chrome (the skip is the mobile-only menu test on desktop); filter flows, quick view, legal drafts, sitemap/robots, Amharic font, responsive overflow, axe and visual regression all pass.
+- visual regression: **8/8** baselines pass after the intentional FAQ and image changes.
+- accessibility: **0 serious/critical** axe violations on `/`, detail, `/faq`, `/about` and `/legal/privacy`.
+- Lighthouse (devtools throttling): Home **0.92** perf, LCP **1.6 s**, CLS **0**, TBT **310 ms**, JS **162,987 B**; detail **0.98 / 1.7 s / 0 / 110 ms / 162,692 B**; FAQ **0.98 / 1.6 s / 0.011 / 130 ms / 157,253 B**; About **0.97 / 1.7 s / 0.043 / 140 ms / 157,253 B**; A11y and SEO **1.0** everywhere.
+- budgets: Performance ≥ 90, Accessibility ≥ 95, SEO ≥ 95, LCP < 2.5 s, CLS < 0.1 and initial JS < 170 KB gzip all pass.
+- build/runtime: Next production build passes with the API available; API production bundle starts and `/health` returns 200.
+- responsive: 360/768/1280 px screenshots show no horizontal overflow; layout assertions pass in Playwright.
+- clean clone: `pnpm install --frozen-lockfile` and `pnpm typecheck` pass in a fresh copy; the main tree was also built and run against local Postgres.
+
+### Known issues / follow-ups
+
+- **CI first run pending.** The workflow now provisions Postgres, migrates/seeds, runs e2e and Lighthouse, but the first GitHub-hosted run has not been observed.
+- **Lighthouse variance.** Devtools throttling matches observed LCP better than Lantern; keep an eye on CI runner variance before tightening budgets.
+- **Legal review.** Privacy, terms, cookies and imprint remain drafts marked for owner/legal review.
+- **Visual baselines are Linux Chrome-specific.** Regenerate intentionally on the CI image if the rendering environment changes.
+- **Docker runtime remains unverified here.** Compose and MinIO paths still need a Docker-enabled host or CI run.
+
+### Open questions for owner
+
+1. **Contact email** — still not supplied; `CONTACT_EMAIL` remains empty and hidden.
+2. **Social URLs** — still not supplied; all `SOCIAL_*` values remain empty and hidden.
+3. **Hosting choice** — Ethio Telecom vs Cloudflare compute is deferred to Phase 10.
+4. **Legal review** — owner must supply reviewed privacy, terms, cookies and imprint copy and set `LEGAL_REVIEW_STATUS=approved` before release.
+
+---
+
 ## Changelog
 
+- **2026-12-02** — Phase 2 complete: API-driven storefront, URL-synced filters, legal drafts, SEO, OFL fonts, Lighthouse budgets and CI e2e/Lighthouse jobs.
 - **2026-11-30** — Verified a clean copy installs and boots all four services; formatted Python with Ruff.
 - **2026-11-29** — Phase 0 complete: monorepo, UI system, service skeletons, infra, typed env, logging/errors, CI, docs and quality gates.
 - **2026-11-29** — Fixed Fastify 5 logger boot failure; added runtime health verification.

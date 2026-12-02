@@ -15,10 +15,13 @@ permission. See ADR 0003.
 - No third-party branding, logos, marketing imagery or icon sets are copied into this
   repository.
 - The favicon and all UI icons are original SVG paths authored for this project.
-- Fonts use system stacks for now. Self-hosted fonts added later must have a
-  recorded licence and a `font-display` strategy.
+- Fonts are self-hosted variable TTFs under `apps/web/src/fonts/` and use
+  `font-display: swap` through `next/font/local`. Licence texts are recorded in
+  `docs/font-licenses/`.
 - Phase 1 catalog placeholder imagery is original abstract SVG art generated in this
   repository (`apps/web/public/templates`). It contains no third-party photography.
+- The storefront serves WebP derivatives of that original art. Derivatives are
+  generated in-repo with `sharp`; no third-party imagery is introduced.
 - Do not add an asset without a licence entry.
 
 ## Key dependencies
@@ -31,6 +34,9 @@ permission. See ADR 0003.
 | PostgreSQL                          | PostgreSQL licence | Local/production database                    |
 | `pg` (node-postgres)                | MIT                | PostgreSQL driver                            |
 | Tailwind CSS, PostCSS, Autoprefixer | MIT                | Styling pipeline                             |
+| next-intl                           | MIT                | Storefront copy and locale plumbing          |
+| sharp                               | Apache-2.0         | WebP derivative generation                   |
+| Lighthouse CI (`@lhci/cli`)         | Apache-2.0         | Performance budgets                          |
 | Radix UI primitives                 | MIT                | Accessible component behaviour               |
 | class-variance-authority, clsx      | MIT                | Component variants / class merging           |
 | tailwind-merge                      | MIT                | Class conflict resolution                    |
@@ -54,6 +60,22 @@ permission. See ADR 0003.
 | MinIO                               | AGPL-3.0           | **Local development only**, never production |
 | Mailpit                             | MIT                | Local SMTP/UI                                |
 | Docker images used in Compose       | Various            | Pin and review before production             |
+
+## Font licences
+
+All four font families are self-hosted variable TTFs under the SIL Open Font
+License 1.1. The complete licence texts are committed alongside this register.
+
+| Font file                        | Family              | Licence | Licence text                                   |
+| -------------------------------- | ------------------- | ------- | ---------------------------------------------- |
+| `Fraunces-Variable.ttf`          | Fraunces            | OFL-1.1 | `docs/font-licenses/OFL-fraunces.txt`          |
+| `Manrope-Variable.ttf`           | Manrope             | OFL-1.1 | `docs/font-licenses/OFL-manrope.txt`           |
+| `NotoSansEthiopic-Variable.ttf`  | Noto Sans Ethiopic  | OFL-1.1 | `docs/font-licenses/OFL-notosansethiopic.txt`  |
+| `NotoSerifEthiopic-Variable.ttf` | Noto Serif Ethiopic | OFL-1.1 | `docs/font-licenses/OFL-notoserifethiopic.txt` |
+
+The Ethiopic families provide the Amharic/Ge’ez fallback path. The generated
+`next/font/local` fallback family is used only for metric adjustment and is not a
+separate licensed asset.
 
 ## Production infrastructure notes
 
