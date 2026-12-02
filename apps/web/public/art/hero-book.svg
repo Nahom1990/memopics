@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1100" role="img" aria-label="An open photo book with abstract warm photographs">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fffaf3"/>
+      <stop offset="1" stop-color="#eadbc9"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9e3dc"/>
+      <stop offset="1" stop-color="#9caf9e"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f3cf9e"/>
+      <stop offset="1" stop-color="#c9653f"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8ba8a6"/>
+      <stop offset="1" stop-color="#2f5d50"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="26" stdDeviation="28" flood-color="#36140b" flood-opacity="0.22"/>
+    </filter>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="3" stitchTiles="stitch" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0" result="mono"/>
+      <feComponentTransfer in="mono" result="faint"><feFuncA type="table" tableValues="0 0.055"/></feComponentTransfer>
+      <feBlend in="SourceGraphic" in2="faint" mode="multiply"/>
+    </filter>
+  </defs>
+  <rect width="900" height="1100" fill="#f4ede3"/>
+  <circle cx="710" cy="190" r="168" fill="#e8d5c1" opacity="0.72"/>
+  <circle cx="170" cy="880" r="220" fill="#dde5dc" opacity="0.6"/>
+  <g transform="rotate(-7 450 565)" filter="url(#shadow)">
+    <rect x="112" y="238" width="676" height="650" rx="14" fill="#d7c2ab"/>
+    <rect x="132" y="222" width="318" height="640" rx="10" fill="url(#paper)"/>
+    <rect x="450" y="222" width="318" height="640" rx="10" fill="url(#paper)"/>
+    <path d="M450 222v640" stroke="#d8c7b6" stroke-width="3"/>
+    <g transform="rotate(2 290 420)">
+      <rect x="178" y="294" width="222" height="278" rx="4" fill="url(#sky)"/>
+      <circle cx="352" cy="350" r="42" fill="#f3d9b8" opacity="0.9"/>
+      <path d="M178 500c48-40 84-38 128-4 38 29 60 28 94 4v72H178z" fill="#557864" opacity="0.7"/>
+      <rect x="178" y="604" width="142" height="10" rx="5" fill="#b7a591"/>
+      <rect x="178" y="628" width="202" height="7" rx="3.5" fill="#d0c0ae"/>
+      <rect x="178" y="646" width="174" height="7" rx="3.5" fill="#d0c0ae"/>
+    </g>
+    <g transform="rotate(-3 610 620)">
+      <rect x="500" y="452" width="220" height="260" rx="4" fill="url(#sea)"/>
+      <circle cx="540" cy="500" r="26" fill="#f2c990"/>
+      <path d="M500 620c45-28 76-20 112 6 30 21 58 22 108-10v96H500z" fill="#20463d" opacity="0.66"/>
+      <rect x="500" y="748" width="162" height="10" rx="5" fill="#b7a591"/>
+      <rect x="500" y="772" width="198" height="7" rx="3.5" fill="#d0c0ae"/>
+    </g>
+    <g transform="rotate(1 610 360)">
+      <rect x="500" y="294" width="98" height="126" rx="3" fill="url(#sun)"/>
+      <rect x="614" y="294" width="106" height="126" rx="3" fill="#c7d6c8"/>
+      <rect x="500" y="294" width="98" height="126" rx="3" fill="none" stroke="#fffaf3" stroke-width="5"/>
+      <rect x="614" y="294" width="106" height="126" rx="3" fill="none" stroke="#fffaf3" stroke-width="5"/>
+    </g>
+    <g transform="rotate(-1 290 760)">
+      <rect x="178" y="690" width="228" height="108" rx="3" fill="#d8a27e"/>
+      <path d="M178 760c50-36 92-32 132-2 30 22 54 24 96-6v46H178z" fill="#8d4a31" opacity="0.52"/>
+      <rect x="446" y="690" width="274" height="108" rx="3" fill="none"/>
+    </g>
+  </g>
+  <g fill="#36140b" opacity="0.28">
+    <circle cx="120" cy="178" r="4"/>
+    <circle cx="760" cy="916" r="5"/>
+    <path d="M744 150c18-22 38-20 52 0" fill="none" stroke="#36140b" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <rect width="900" height="1100" fill="transparent" filter="url(#grain)"/>
+</svg>
