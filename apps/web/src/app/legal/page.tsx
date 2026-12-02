@@ -1,47 +1,54 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 
 import { legalNotice, legalPages } from "@/lib/legal";
-import { siteConfig } from "@/lib/site";
+import { getSiteSettings } from "@/lib/site-settings";
 
-export const metadata: Metadata = {
-  title: "Legal",
-  description: "Draft legal pages for Luma, pending local review.",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("legal");
+  return {
+    title: t("indexTitle"),
+    description: t("indexIntro"),
+    robots: { index: false, follow: false },
+  };
+}
 
-export default function LegalIndexPage() {
+export default async function LegalIndexPage() {
+  const [t, settings] = await Promise.all([getTranslations("legal"), getSiteSettings()]);
+
   return (
-    <div className="mx-auto max-w-3xl px-gutter py-section">
-      <a
+    <div className="mx-auto max-w-3xl px-gutter py-12 sm:py-16">
+      <Link
         href="/"
-        className="text-sm text-ink-700 underline decoration-line underline-offset-4 hover:text-brand-700"
+        className="inline-flex min-h-11 items-center text-sm text-ink-700 underline decoration-line underline-offset-4 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
       >
-        ← Back to {siteConfig.name}
-      </a>
+        ← {t("back", { brand: settings.brand.name })}
+      </Link>
       <header className="mt-8 space-y-3">
-        <p className="text-sm font-medium uppercase tracking-[0.22em] text-brand-700">Legal</p>
-        <h1 className="font-serif text-4xl font-semibold tracking-tight text-ink-950">
-          Legal pages
-        </h1>
-        <p className="max-w-prose text-lg text-ink-700">
-          These pages are drafts for local legal review. They are not final legal advice.
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-700">
+          {t("eyebrow")}
         </p>
+        <h1 className="font-serif text-4xl font-semibold tracking-tight text-ink-950 sm:text-5xl">
+          {t("indexTitle")}
+        </h1>
+        <p className="max-w-prose text-lg text-ink-700">{t("indexIntro")}</p>
       </header>
       <div
         role="alert"
-        className="mt-8 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+        className="mt-8 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-ink-900"
       >
-        <strong className="font-semibold">DRAFT.</strong> {legalNotice}
+        <strong className="font-semibold">{t("draftTitle")}</strong> {legalNotice}
       </div>
       <ul className="mt-8 space-y-4">
         {Object.entries(legalPages).map(([slug, page]) => (
-          <li key={slug} className="rounded-lg border border-line p-4">
-            <a
+          <li key={slug} className="rounded-lg border border-line bg-surface-raised p-4">
+            <Link
               href={`/legal/${slug}`}
-              className="font-serif text-xl font-semibold text-ink-950 underline decoration-line underline-offset-4 hover:text-brand-700"
+              className="font-serif text-xl font-semibold text-ink-950 underline decoration-line underline-offset-4 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
             >
               {page.title}
-            </a>
+            </Link>
             <p className="mt-1 text-sm text-ink-700">{page.summary}</p>
           </li>
         ))}
