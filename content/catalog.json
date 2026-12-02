@@ -165,7 +165,7 @@
       "name": "A Year in My Life",
       "description": "A month-by-month record of an ordinary, extraordinary year.",
       "sortOrder": 10,
-      "heroImageUrl": "/templates/a-year-in-my-life-hero.svg",
+      "heroImageUrl": "/templates/a-year-in-my-life-hero.webp",
       "metadata": {
         "translationKey": "series.a_year_in_my_life",
         "placeholderCopy": true
@@ -177,7 +177,7 @@
       "name": "Baby",
       "description": "A first-year book for a new person and the people around them.",
       "sortOrder": 20,
-      "heroImageUrl": "/templates/baby-hero.svg",
+      "heroImageUrl": "/templates/baby-hero.webp",
       "metadata": {
         "translationKey": "series.baby",
         "placeholderCopy": true
@@ -189,7 +189,7 @@
       "name": "Travel by Country",
       "description": "Country-led travel books with suggested routes and place names.",
       "sortOrder": 30,
-      "heroImageUrl": "/templates/travel-by-country-hero.svg",
+      "heroImageUrl": "/templates/travel-by-country-hero.webp",
       "metadata": {
         "translationKey": "series.travel_by_country",
         "placeholderCopy": true
@@ -201,7 +201,7 @@
       "name": "Romance",
       "description": "Dates, outings and the small rituals of a relationship.",
       "sortOrder": 40,
-      "heroImageUrl": "/templates/romance-hero.svg",
+      "heroImageUrl": "/templates/romance-hero.webp",
       "metadata": {
         "translationKey": "series.romance",
         "placeholderCopy": true
@@ -213,7 +213,7 @@
       "name": "Gift Series",
       "description": "A flexible gift book for the people you love.",
       "sortOrder": 50,
-      "heroImageUrl": "/templates/gifts-hero.svg",
+      "heroImageUrl": "/templates/gifts-hero.webp",
       "metadata": {
         "translationKey": "series.gifts",
         "placeholderCopy": true
@@ -225,7 +225,7 @@
       "name": "Honeymoon",
       "description": "A shared journey, from the coast to the city.",
       "sortOrder": 60,
-      "heroImageUrl": "/templates/honeymoon-hero.svg",
+      "heroImageUrl": "/templates/honeymoon-hero.webp",
       "metadata": {
         "translationKey": "series.honeymoon",
         "placeholderCopy": true
@@ -237,7 +237,7 @@
       "name": "National Parks",
       "description": "Wide landscapes, trails and the quiet between them.",
       "sortOrder": 70,
-      "heroImageUrl": "/templates/national-parks-hero.svg",
+      "heroImageUrl": "/templates/national-parks-hero.webp",
       "metadata": {
         "translationKey": "series.national_parks",
         "placeholderCopy": true
@@ -249,7 +249,7 @@
       "name": "World Heritage",
       "description": "Old towns, monuments and the stories carved into them.",
       "sortOrder": 80,
-      "heroImageUrl": "/templates/world-heritage-hero.svg",
+      "heroImageUrl": "/templates/world-heritage-hero.webp",
       "metadata": {
         "translationKey": "series.world_heritage",
         "placeholderCopy": true
@@ -261,7 +261,7 @@
       "name": "City Breaks",
       "description": "Weekends and slow days in a new city.",
       "sortOrder": 90,
-      "heroImageUrl": "/templates/city-breaks-hero.svg",
+      "heroImageUrl": "/templates/city-breaks-hero.webp",
       "metadata": {
         "translationKey": "series.city_breaks",
         "placeholderCopy": true
@@ -273,7 +273,7 @@
       "name": "Seasons",
       "description": "Summer light, winter quiet and everything between.",
       "sortOrder": 100,
-      "heroImageUrl": "/templates/seasons-hero.svg",
+      "heroImageUrl": "/templates/seasons-hero.webp",
       "metadata": {
         "translationKey": "series.seasons",
         "placeholderCopy": true
@@ -285,7 +285,7 @@
       "name": "Moments",
       "description": "The everyday photographs that do not fit anywhere else.",
       "sortOrder": 110,
-      "heroImageUrl": "/templates/moments-hero.svg",
+      "heroImageUrl": "/templates/moments-hero.webp",
       "metadata": {
         "translationKey": "series.moments",
         "placeholderCopy": true
@@ -297,7 +297,7 @@
       "name": "Family",
       "description": "At home, on adventures, and all the ordinary days.",
       "sortOrder": 120,
-      "heroImageUrl": "/templates/family-hero.svg",
+      "heroImageUrl": "/templates/family-hero.webp",
       "metadata": {
         "translationKey": "series.family",
         "placeholderCopy": true
@@ -309,7 +309,7 @@
       "name": "Wedding",
       "description": "A classic album or a celebration with room to breathe.",
       "sortOrder": 130,
-      "heroImageUrl": "/templates/wedding-hero.svg",
+      "heroImageUrl": "/templates/wedding-hero.webp",
       "metadata": {
         "translationKey": "series.wedding",
         "placeholderCopy": true
@@ -321,7 +321,7 @@
       "name": "Custom",
       "description": "Start from a blank book and build it page by page.",
       "sortOrder": 140,
-      "heroImageUrl": "/templates/custom-hero.svg",
+      "heroImageUrl": "/templates/custom-hero.webp",
       "metadata": {
         "translationKey": "series.custom",
         "placeholderCopy": true
@@ -335,7 +335,7 @@
       "seriesKey": "series.a_year_in_my_life",
       "name": "A Year in My Life — Everyday",
       "description": "Twelve gentle sections for the ordinary days.",
-      "coverImageUrl": "/templates/a-year-in-my-life-everyday.svg",
+      "coverImageUrl": "/templates/a-year-in-my-life-everyday.webp",
       "priceFromMinor": 189900,
       "currency": "ETB",
       "status": "published",
@@ -344,7 +344,15 @@
       "metadata": {
         "translationKey": "template.a_year.everyday",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": [
+          "/templates/a-year-in-my-life-everyday.webp",
+          "/templates/a-year-in-my-life-hero.webp"
+        ],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -353,7 +361,7 @@
       "seriesKey": "series.a_year_in_my_life",
       "name": "A Year in My Life — Milestones",
       "description": "A year shaped around the moments you want to remember.",
-      "coverImageUrl": "/templates/a-year-in-my-life-milestones.svg",
+      "coverImageUrl": "/templates/a-year-in-my-life-milestones.webp",
       "priceFromMinor": 199900,
       "currency": "ETB",
       "status": "published",
@@ -362,7 +370,15 @@
       "metadata": {
         "translationKey": "template.a_year.milestones",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": [
+          "/templates/a-year-in-my-life-milestones.webp",
+          "/templates/a-year-in-my-life-hero.webp"
+        ],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -371,7 +387,7 @@
       "seriesKey": "series.baby",
       "name": "Baby — First Year",
       "description": "A first-year book with room for the everyday and the big firsts.",
-      "coverImageUrl": "/templates/baby-first-year.svg",
+      "coverImageUrl": "/templates/baby-first-year.webp",
       "priceFromMinor": 219900,
       "currency": "ETB",
       "status": "published",
@@ -380,7 +396,12 @@
       "metadata": {
         "translationKey": "template.baby.first_year",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/baby-first-year.webp", "/templates/baby-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -389,7 +410,7 @@
       "seriesKey": "series.baby",
       "name": "Baby — Month by Month",
       "description": "Twelve monthly pages with space for notes and favourite photos.",
-      "coverImageUrl": "/templates/baby-month-by-month.svg",
+      "coverImageUrl": "/templates/baby-month-by-month.webp",
       "priceFromMinor": 209900,
       "currency": "ETB",
       "status": "published",
@@ -398,7 +419,12 @@
       "metadata": {
         "translationKey": "template.baby.month_by_month",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/baby-month-by-month.webp", "/templates/baby-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -407,7 +433,7 @@
       "seriesKey": "series.travel_by_country",
       "name": "Italy in Pages",
       "description": "Rome, Florence, the coast and the table in between.",
-      "coverImageUrl": "/templates/italy-in-pages.svg",
+      "coverImageUrl": "/templates/italy-in-pages.webp",
       "priceFromMinor": 249900,
       "currency": "ETB",
       "status": "published",
@@ -418,7 +444,12 @@
         "pricePlaceholder": true,
         "originalPlaceholderArt": true,
         "country": "IT",
-        "countryName": "Italy"
+        "countryName": "Italy",
+        "gallery": ["/templates/italy-in-pages.webp", "/templates/travel-by-country-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -427,7 +458,7 @@
       "seriesKey": "series.travel_by_country",
       "name": "France in Pages",
       "description": "Paris, the south and long lunches by the water.",
-      "coverImageUrl": "/templates/france-in-pages.svg",
+      "coverImageUrl": "/templates/france-in-pages.webp",
       "priceFromMinor": 249900,
       "currency": "ETB",
       "status": "published",
@@ -438,7 +469,12 @@
         "pricePlaceholder": true,
         "originalPlaceholderArt": true,
         "country": "FR",
-        "countryName": "France"
+        "countryName": "France",
+        "gallery": ["/templates/france-in-pages.webp", "/templates/travel-by-country-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -447,7 +483,7 @@
       "seriesKey": "series.travel_by_country",
       "name": "Spain in Pages",
       "description": "City squares, coastlines and late dinners.",
-      "coverImageUrl": "/templates/spain-in-pages.svg",
+      "coverImageUrl": "/templates/spain-in-pages.webp",
       "priceFromMinor": 239900,
       "currency": "ETB",
       "status": "published",
@@ -458,7 +494,12 @@
         "pricePlaceholder": true,
         "originalPlaceholderArt": true,
         "country": "ES",
-        "countryName": "Spain"
+        "countryName": "Spain",
+        "gallery": ["/templates/spain-in-pages.webp", "/templates/travel-by-country-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -467,7 +508,7 @@
       "seriesKey": "series.travel_by_country",
       "name": "Japan in Pages",
       "description": "Trains, gardens and the quiet details of a journey.",
-      "coverImageUrl": "/templates/japan-in-pages.svg",
+      "coverImageUrl": "/templates/japan-in-pages.webp",
       "priceFromMinor": 259900,
       "currency": "ETB",
       "status": "published",
@@ -478,7 +519,12 @@
         "pricePlaceholder": true,
         "originalPlaceholderArt": true,
         "country": "JP",
-        "countryName": "Japan"
+        "countryName": "Japan",
+        "gallery": ["/templates/japan-in-pages.webp", "/templates/travel-by-country-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -487,7 +533,7 @@
       "seriesKey": "series.travel_by_country",
       "name": "Portugal in Pages",
       "description": "Tiles, trams and the Atlantic edge.",
-      "coverImageUrl": "/templates/portugal-in-pages.svg",
+      "coverImageUrl": "/templates/portugal-in-pages.webp",
       "priceFromMinor": 239900,
       "currency": "ETB",
       "status": "published",
@@ -498,7 +544,12 @@
         "pricePlaceholder": true,
         "originalPlaceholderArt": true,
         "country": "PT",
-        "countryName": "Portugal"
+        "countryName": "Portugal",
+        "gallery": ["/templates/portugal-in-pages.webp", "/templates/travel-by-country-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -507,7 +558,7 @@
       "seriesKey": "series.romance",
       "name": "Romance — Dates",
       "description": "A book of the dates, rituals and small surprises.",
-      "coverImageUrl": "/templates/romance-dates.svg",
+      "coverImageUrl": "/templates/romance-dates.webp",
       "priceFromMinor": 199900,
       "currency": "ETB",
       "status": "published",
@@ -516,7 +567,12 @@
       "metadata": {
         "translationKey": "template.romance.dates",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/romance-dates.webp", "/templates/romance-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -525,7 +581,7 @@
       "seriesKey": "series.romance",
       "name": "Romance — Outings",
       "description": "Weekends away and the places that became yours.",
-      "coverImageUrl": "/templates/romance-outings.svg",
+      "coverImageUrl": "/templates/romance-outings.webp",
       "priceFromMinor": 209900,
       "currency": "ETB",
       "status": "published",
@@ -534,7 +590,12 @@
       "metadata": {
         "translationKey": "template.romance.outings",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/romance-outings.webp", "/templates/romance-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -543,7 +604,7 @@
       "seriesKey": "series.gifts",
       "name": "Gift — For Them",
       "description": "A warm, open-ended gift book for someone you love.",
-      "coverImageUrl": "/templates/gift-for-them.svg",
+      "coverImageUrl": "/templates/gift-for-them.webp",
       "priceFromMinor": 189900,
       "currency": "ETB",
       "status": "published",
@@ -552,7 +613,12 @@
       "metadata": {
         "translationKey": "template.gifts.for_them",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/gift-for-them.webp", "/templates/gifts-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -561,7 +627,7 @@
       "seriesKey": "series.gifts",
       "name": "Gift — For a Friend",
       "description": "A friendship book with playful captions and space to write.",
-      "coverImageUrl": "/templates/gift-for-a-friend.svg",
+      "coverImageUrl": "/templates/gift-for-a-friend.webp",
       "priceFromMinor": 189900,
       "currency": "ETB",
       "status": "published",
@@ -576,7 +642,12 @@
       "metadata": {
         "translationKey": "template.gifts.for_a_friend",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/gift-for-a-friend.webp", "/templates/gifts-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -585,7 +656,7 @@
       "seriesKey": "series.honeymoon",
       "name": "Honeymoon — Coast",
       "description": "Sun, water and the first days of a marriage.",
-      "coverImageUrl": "/templates/honeymoon-coast.svg",
+      "coverImageUrl": "/templates/honeymoon-coast.webp",
       "priceFromMinor": 229900,
       "currency": "ETB",
       "status": "published",
@@ -594,7 +665,12 @@
       "metadata": {
         "translationKey": "template.honeymoon.coast",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/honeymoon-coast.webp", "/templates/honeymoon-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -603,7 +679,7 @@
       "seriesKey": "series.honeymoon",
       "name": "Honeymoon — City",
       "description": "A city honeymoon in long walks and late evenings.",
-      "coverImageUrl": "/templates/honeymoon-city.svg",
+      "coverImageUrl": "/templates/honeymoon-city.webp",
       "priceFromMinor": 229900,
       "currency": "ETB",
       "status": "published",
@@ -612,7 +688,12 @@
       "metadata": {
         "translationKey": "template.honeymoon.city",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/honeymoon-city.webp", "/templates/honeymoon-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -621,7 +702,7 @@
       "seriesKey": "series.national_parks",
       "name": "National Parks — Wild",
       "description": "Big skies, trails and the places that make you small.",
-      "coverImageUrl": "/templates/national-parks-wild.svg",
+      "coverImageUrl": "/templates/national-parks-wild.webp",
       "priceFromMinor": 239900,
       "currency": "ETB",
       "status": "published",
@@ -630,7 +711,12 @@
       "metadata": {
         "translationKey": "template.national_parks.wild",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/national-parks-wild.webp", "/templates/national-parks-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -639,7 +725,7 @@
       "seriesKey": "series.national_parks",
       "name": "National Parks — Trails",
       "description": "A trail-led record of miles walked and views earned.",
-      "coverImageUrl": "/templates/national-parks-trails.svg",
+      "coverImageUrl": "/templates/national-parks-trails.webp",
       "priceFromMinor": 239900,
       "currency": "ETB",
       "status": "published",
@@ -648,7 +734,12 @@
       "metadata": {
         "translationKey": "template.national_parks.trails",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/national-parks-trails.webp", "/templates/national-parks-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -657,7 +748,7 @@
       "seriesKey": "series.world_heritage",
       "name": "World Heritage — Wonders",
       "description": "Monuments and landscapes with room for context.",
-      "coverImageUrl": "/templates/world-heritage-wonders.svg",
+      "coverImageUrl": "/templates/world-heritage-wonders.webp",
       "priceFromMinor": 249900,
       "currency": "ETB",
       "status": "published",
@@ -666,7 +757,15 @@
       "metadata": {
         "translationKey": "template.world_heritage.wonders",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": [
+          "/templates/world-heritage-wonders.webp",
+          "/templates/world-heritage-hero.webp"
+        ],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -675,7 +774,7 @@
       "seriesKey": "series.world_heritage",
       "name": "World Heritage — Old Towns",
       "description": "Stone streets, doorways and the texture of old places.",
-      "coverImageUrl": "/templates/world-heritage-old-towns.svg",
+      "coverImageUrl": "/templates/world-heritage-old-towns.webp",
       "priceFromMinor": 249900,
       "currency": "ETB",
       "status": "published",
@@ -684,7 +783,15 @@
       "metadata": {
         "translationKey": "template.world_heritage.old_towns",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": [
+          "/templates/world-heritage-old-towns.webp",
+          "/templates/world-heritage-hero.webp"
+        ],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -693,7 +800,7 @@
       "seriesKey": "series.city_breaks",
       "name": "City Breaks — Weekend",
       "description": "A compact book for two or three days away.",
-      "coverImageUrl": "/templates/city-breaks-weekend.svg",
+      "coverImageUrl": "/templates/city-breaks-weekend.webp",
       "priceFromMinor": 179900,
       "currency": "ETB",
       "status": "published",
@@ -702,7 +809,12 @@
       "metadata": {
         "translationKey": "template.city_breaks.weekend",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/city-breaks-weekend.webp", "/templates/city-breaks-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -711,7 +823,7 @@
       "seriesKey": "series.city_breaks",
       "name": "City Breaks — Slow City",
       "description": "A slower city book for cafés, corners and unhurried days.",
-      "coverImageUrl": "/templates/city-breaks-slow-city.svg",
+      "coverImageUrl": "/templates/city-breaks-slow-city.webp",
       "priceFromMinor": 189900,
       "currency": "ETB",
       "status": "published",
@@ -720,7 +832,12 @@
       "metadata": {
         "translationKey": "template.city_breaks.slow_city",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/city-breaks-slow-city.webp", "/templates/city-breaks-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -729,7 +846,7 @@
       "seriesKey": "series.seasons",
       "name": "Seasons — Summer",
       "description": "Long light, holidays and the feeling of summer.",
-      "coverImageUrl": "/templates/seasons-summer.svg",
+      "coverImageUrl": "/templates/seasons-summer.webp",
       "priceFromMinor": 189900,
       "currency": "ETB",
       "status": "published",
@@ -738,7 +855,12 @@
       "metadata": {
         "translationKey": "template.seasons.summer",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/seasons-summer.webp", "/templates/seasons-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -747,7 +869,7 @@
       "seriesKey": "series.seasons",
       "name": "Seasons — Winter",
       "description": "Quiet mornings, celebrations and winter colour.",
-      "coverImageUrl": "/templates/seasons-winter.svg",
+      "coverImageUrl": "/templates/seasons-winter.webp",
       "priceFromMinor": 189900,
       "currency": "ETB",
       "status": "published",
@@ -756,7 +878,12 @@
       "metadata": {
         "translationKey": "template.seasons.winter",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/seasons-winter.webp", "/templates/seasons-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -765,7 +892,7 @@
       "seriesKey": "series.moments",
       "name": "Moments — Little Things",
       "description": "The small photographs that would otherwise stay on a phone.",
-      "coverImageUrl": "/templates/moments-little-things.svg",
+      "coverImageUrl": "/templates/moments-little-things.webp",
       "priceFromMinor": 179900,
       "currency": "ETB",
       "status": "published",
@@ -774,7 +901,12 @@
       "metadata": {
         "translationKey": "template.moments.little_things",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/moments-little-things.webp", "/templates/moments-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -783,7 +915,7 @@
       "seriesKey": "series.moments",
       "name": "Moments — Together",
       "description": "A book about the people who make up your days.",
-      "coverImageUrl": "/templates/moments-together.svg",
+      "coverImageUrl": "/templates/moments-together.webp",
       "priceFromMinor": 189900,
       "currency": "ETB",
       "status": "published",
@@ -792,7 +924,12 @@
       "metadata": {
         "translationKey": "template.moments.together",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/moments-together.webp", "/templates/moments-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -801,7 +938,7 @@
       "seriesKey": "series.family",
       "name": "Family — At Home",
       "description": "Ordinary rooms, familiar faces and the life between them.",
-      "coverImageUrl": "/templates/family-at-home.svg",
+      "coverImageUrl": "/templates/family-at-home.webp",
       "priceFromMinor": 199900,
       "currency": "ETB",
       "status": "published",
@@ -810,7 +947,12 @@
       "metadata": {
         "translationKey": "template.family.at_home",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/family-at-home.webp", "/templates/family-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -819,7 +961,7 @@
       "seriesKey": "series.family",
       "name": "Family — Adventures",
       "description": "Days out, holidays and the stories you retell.",
-      "coverImageUrl": "/templates/family-adventures.svg",
+      "coverImageUrl": "/templates/family-adventures.webp",
       "priceFromMinor": 209900,
       "currency": "ETB",
       "status": "published",
@@ -828,7 +970,12 @@
       "metadata": {
         "translationKey": "template.family.adventures",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/family-adventures.webp", "/templates/family-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -837,7 +984,7 @@
       "seriesKey": "series.wedding",
       "name": "Wedding — Classic",
       "description": "A calm, classic wedding album with generous photographs.",
-      "coverImageUrl": "/templates/wedding-classic.svg",
+      "coverImageUrl": "/templates/wedding-classic.webp",
       "priceFromMinor": 279900,
       "currency": "ETB",
       "status": "published",
@@ -846,7 +993,12 @@
       "metadata": {
         "translationKey": "template.wedding.classic",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/wedding-classic.webp", "/templates/wedding-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -855,7 +1007,7 @@
       "seriesKey": "series.wedding",
       "name": "Wedding — Celebration",
       "description": "A lively album with room for the whole celebration.",
-      "coverImageUrl": "/templates/wedding-celebration.svg",
+      "coverImageUrl": "/templates/wedding-celebration.webp",
       "priceFromMinor": 289900,
       "currency": "ETB",
       "status": "published",
@@ -864,7 +1016,12 @@
       "metadata": {
         "translationKey": "template.wedding.celebration",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/wedding-celebration.webp", "/templates/wedding-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -873,7 +1030,7 @@
       "seriesKey": "series.custom",
       "name": "Custom — Blank Classic",
       "description": "Start with an empty classic book and build every page.",
-      "coverImageUrl": "/templates/custom-blank-classic.svg",
+      "coverImageUrl": "/templates/custom-blank-classic.webp",
       "priceFromMinor": 159900,
       "currency": "ETB",
       "status": "published",
@@ -882,7 +1039,12 @@
       "metadata": {
         "translationKey": "template.custom.classic",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/custom-blank-classic.webp", "/templates/custom-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     },
     {
@@ -891,7 +1053,7 @@
       "seriesKey": "series.custom",
       "name": "Custom — Blank Square",
       "description": "A square blank book for a more editorial layout.",
-      "coverImageUrl": "/templates/custom-blank-square.svg",
+      "coverImageUrl": "/templates/custom-blank-square.webp",
       "priceFromMinor": 159900,
       "currency": "ETB",
       "status": "published",
@@ -900,7 +1062,12 @@
       "metadata": {
         "translationKey": "template.custom.square",
         "pricePlaceholder": true,
-        "originalPlaceholderArt": true
+        "originalPlaceholderArt": true,
+        "gallery": ["/templates/custom-blank-square.webp", "/templates/custom-hero.webp"],
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "pages": "24–80 pages",
+        "paper": "170 gsm matte"
       }
     }
   ]

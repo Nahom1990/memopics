@@ -38,13 +38,16 @@
     "db:seed": "pnpm --filter @photobook/db db:seed",
     "api:openapi": "pnpm --filter @photobook/api-client generate",
     "api:check": "pnpm api:openapi && git diff --exit-code -- apps/api/openapi.json packages/api-client/src/schema.d.ts",
-    "test:postgres": "RUN_POSTGRES_INTEGRATION=true pnpm --filter @photobook/db test:postgres && RUN_POSTGRES_INTEGRATION=true pnpm --filter @photobook/api test:postgres"
+    "test:postgres": "RUN_POSTGRES_INTEGRATION=true pnpm --filter @photobook/db test:postgres && RUN_POSTGRES_INTEGRATION=true pnpm --filter @photobook/api test:postgres",
+    "images:optimize": "node scripts/optimize-images.mjs",
+    "lighthouse": "node scripts/lighthouse.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^9.39.5",
+    "@lhci/cli": "^0.16.1",
     "@next/eslint-plugin-next": "^16.4.6",
     "@playwright/test": "^1.65.1",
     "@types/node": "^22.20.7",
