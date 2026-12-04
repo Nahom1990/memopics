@@ -1,0 +1,78 @@
+import { CLEANUP_QUEUE, PHOTO_QUEUE, type PhotoJobData } from "@photobook/projects";
+import { Queue, type ConnectionOptions } from "bullmq";
+
+import { env } from "../env";
+
+let photoQueue: Queue<PhotoJobData> | null | undefined;
+let cleanupQueue: Queue | null | undefined;
+
+function connection(): ConnectionOptions | null {
+  if (!env.VALKEY_URL) return null;
+  const url = new URL(env.VALKEY_URL);
+  return {
+    host: url.hostname,
+    port: Number(url.port || 6379),
+    ...(url.username ? { username: decodeURIComponent(url.username) } : {}),
+    ...(url.password ? { password: decodeURIComponent(url.password) } : {}),
+    ...(url.protocol === "rediss:" ? { tls: {} } : {}),
+    maxRetriesPerRequest: 2,
+  };
+}
+
+function queueOptions(): { connection: ConnectionOptions } | null {
+  const value = connection();
+  return value ? { connection: value } : null;
+}
+
+export function resolvePhotoQueue(): Queue<PhotoJobData> | null {
+  if (photoQueue !== undefined) return photoQueue;
+  const options = queueOptions();
+  photoQueue = options ? new Queue<PhotoJobData>(PHOTO_QUEUE, options) : null;
+  return photoQueue;
+}
+
+export function resolveCleanupQueue(): Queue | null {
+  if (cleanupQueue !== undefined) return cleanupQueue;
+  const options = queueOptions();
+  cleanupQueue = options ? new Queue(CLEANUP_QUEUE, options) : null;
+  return cleanupQueue;
+}
+
+export async function enqueuePhotoProcessing(data: PhotoJobData): Promise<boolean> {
+  const queue = resolvePhotoQueue();
+  if (!queue) return false;
+  await queue.add("process-photo", data, {
+    jobId: `photo-${data.photoId}`,
+    attempts: 4,
+    backoff: { type: "exponential", delay: 2_000 },
+    removeOnComplete: { age: 24 * 3600, count: 5_000 },
+    removeOnFail: { age: 30 * 24 * 3600 },
+  });
+  return true;
+}
+
+export async function enqueueProjectCleanup(projectId: string): Promise<boolean> {
+  const queue = resolveCleanupQueue();
+  if (!queue) return false;
+  await queue.add(
+    "project-cleanup",
+    { kind: "project", projectId },
+    {
+      jobId: `cleanup-${projectId}`,
+      attempts: 5,
+      backoff: { type: "exponential", delay: 5_000 },
+      removeOnComplete: { age: 24 * 3600, count: 5_000 },
+      removeOnFail: { age: 30 * 24 * 3600 },
+    },
+  );
+  return true;
+}
+
+export async function closeQueues(): Promise<void> {
+  await Promise.all([
+    photoQueue ? photoQueue.close() : Promise.resolve(),
+    cleanupQueue ? cleanupQueue.close() : Promise.resolve(),
+  ]);
+  photoQueue = undefined;
+  cleanupQueue = undefined;
+}

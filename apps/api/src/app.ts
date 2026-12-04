@@ -20,6 +20,9 @@ import { authRoutes } from "./routes/auth";
 import { catalogRoutes } from "./routes/catalog";
 import { contentRoutes } from "./routes/content";
 import { healthRoutes } from "./routes/health";
+import { projectRoutes } from "./routes/projects";
+import { uploadRoutes } from "./routes/uploads";
+import { closeQueues } from "./lib/queue";
 
 export interface BuildAppOptions {
   logger?: FastifyServerOptions["logger"];
@@ -58,6 +61,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   const database = resolveDatabase(options.db);
   app.decorate("db", database.db);
   app.addHook("onClose", async () => {
+    await closeQueues();
     await database.close();
   });
 
@@ -131,6 +135,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(healthRoutes);
   await app.register(catalogRoutes, { prefix: "/v1/catalog" });
   await app.register(contentRoutes, { prefix: "/v1" });
+  await app.register(projectRoutes, { prefix: "/v1" });
+  await app.register(uploadRoutes, { prefix: "/v1" });
   await app.register(authRoutes, { prefix: "/v1/auth" });
   await app.register(adminRoutes, { prefix: "/v1/admin" });
 

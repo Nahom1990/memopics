@@ -1,3 +1,4 @@
+import { bindingKeys, coverKeys, sizeKeys } from "@photobook/projects";
 import { z } from "zod";
 
 export const problemSchema = z.object({
@@ -164,5 +165,175 @@ export const adminWhoamiResponseSchema = z.object({
   note: z.string(),
 });
 
+export const productConfigSchema = z.object({
+  size: z.enum(sizeKeys),
+  binding: z.enum(bindingKeys),
+  cover: z.enum(coverKeys),
+  pageCount: z.number().int().min(4).max(400),
+});
+
+export const createProjectSchema = z.object({
+  templateSlug: z.string().min(1).max(120).optional(),
+  title: z.string().min(1).max(120).optional(),
+  config: productConfigSchema,
+});
+
+export const updateProjectSchema = z
+  .object({
+    title: z.string().min(1).max(120).optional(),
+    config: productConfigSchema.optional(),
+  })
+  .refine((value) => value.title !== undefined || value.config !== undefined, {
+    message: "Provide a title or product configuration to update.",
+  });
+
+export const projectParamsSchema = z.object({
+  id: z.string().uuid(),
+});
+
+export const uploadParamsSchema = z.object({
+  id: z.string().uuid(),
+  uploadId: z.string().uuid(),
+});
+
+export const photoParamsSchema = z.object({
+  id: z.string().uuid(),
+});
+
+export const photoStateSchema = z.enum(["uploading", "processing", "ready", "warning", "failed"]);
+
+export const photoWarningSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+});
+
+export const photoSummarySchema = z.object({
+  id: z.string(),
+  state: photoStateSchema,
+  filename: z.string(),
+  width: z.number().int().nullable(),
+  height: z.number().int().nullable(),
+  warnings: z.array(photoWarningSchema),
+  failureReason: z.string().nullable(),
+  thumbUrl: z.string().nullable(),
+  previewUrl: z.string().nullable(),
+  createdAt: z.string(),
+  dpi: z.record(z.string(), z.unknown()),
+});
+
+export const projectSummarySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: z.enum(["draft", "archived"]),
+  template: z
+    .object({
+      id: z.string(),
+      slug: z.string(),
+      name: z.string(),
+      coverImageUrl: z.string(),
+    })
+    .nullable(),
+  productConfig: productConfigSchema.nullable(),
+  photoCount: z.number().int(),
+  readyCount: z.number().int(),
+  warningCount: z.number().int(),
+  failedCount: z.number().int(),
+  lastEditedAt: z.string(),
+  createdAt: z.string(),
+  thumbnailUrl: z.string().nullable(),
+});
+
+export const projectDetailSchema = projectSummarySchema.extend({
+  photos: z.array(photoSummarySchema),
+});
+
+export const projectsResponseSchema = z.object({
+  items: z.array(projectSummarySchema),
+});
+
+export const projectConfigResponseSchema = z.object({
+  rules: z.record(z.string(), z.unknown()),
+  features: z.record(z.string(), z.boolean()),
+});
+
+export const uploadInitSchema = z.object({
+  filename: z.string().min(1).max(255),
+  mimeType: z.string().min(1).max(100),
+  sizeBytes: z
+    .number()
+    .int()
+    .positive()
+    .max(50 * 1024 * 1024),
+});
+
+export const uploadPartSchema = z.object({
+  partNumber: z.number().int().min(1).max(10_000),
+  url: z.string().url(),
+  sizeBytes: z.number().int().positive(),
+});
+
+export const uploadInitResponseSchema = z.object({
+  uploadId: z.string(),
+  photoId: z.string(),
+  key: z.string(),
+  partSizeBytes: z.number().int(),
+  totalParts: z.number().int(),
+  expiresAt: z.string(),
+  parts: z.array(uploadPartSchema),
+});
+
+export const uploadSessionListSchema = z.object({
+  items: z.array(
+    z.object({
+      uploadId: z.string(),
+      photoId: z.string(),
+      filename: z.string(),
+      sizeBytes: z.number().int(),
+      partSizeBytes: z.number().int(),
+      totalParts: z.number().int(),
+      expiresAt: z.string(),
+      uploadedParts: z.array(z.number().int()),
+    }),
+  ),
+});
+
+export const signPartsRequestSchema = z.object({
+  partNumbers: z.array(z.number().int().min(1).max(10_000)).min(1).max(10_000),
+});
+
+export const signPartsResponseSchema = z.object({
+  parts: z.array(uploadPartSchema),
+  uploadedParts: z.array(z.number().int()),
+});
+
+export const completeUploadSchema = z.object({
+  parts: z
+    .array(
+      z.object({
+        partNumber: z.number().int().min(1).max(10_000),
+        etag: z.string().min(1).max(200),
+      }),
+    )
+    .max(10_000),
+});
+
+export const uploadCompleteResponseSchema = z.object({
+  photo: photoSummarySchema,
+});
+
+export const photosResponseSchema = z.object({
+  items: z.array(photoSummarySchema),
+});
+
+export const retryPhotoResponseSchema = z.object({
+  photo: photoSummarySchema,
+});
+
+export const deleteResponseSchema = z.object({
+  deleted: z.literal(true),
+  cleanup: z.enum(["queued", "completed"]),
+});
+
 export type Problem = z.infer<typeof problemSchema>;
 export type CatalogTemplatesQuery = z.infer<typeof catalogTemplatesQuerySchema>;
+export type ProductConfigInput = z.infer<typeof productConfigSchema>;
