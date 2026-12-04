@@ -9,13 +9,20 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const isProduction = process.env.NODE_ENV === "production";
 const apiOrigin = new URL(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").origin;
+// Signed thumbnail and upload URLs point directly at object storage. The
+// endpoint must be browser-reachable; in local Docker it differs from the
+// internal MinIO hostname used by the API and worker.
+const storageOrigin = new URL(
+  process.env.S3_PUBLIC_ENDPOINT ?? process.env.S3_ENDPOINT ?? "http://localhost:9000",
+).origin;
+const browserOrigins = [...new Set([apiOrigin, storageOrigin])].join(" ");
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${apiOrigin}`,
+  `img-src 'self' data: blob: ${browserOrigins}`,
   "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigin}`,
+  `connect-src 'self' ${browserOrigins}`,
   "media-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

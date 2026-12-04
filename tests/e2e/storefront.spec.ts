@@ -99,10 +99,9 @@ test.describe("Public storefront", () => {
 
     await card.getByRole("link", { name: "Start my design" }).click();
     await expect(page).toHaveURL(/\/start\?template=baby-first-year$/);
-    await expect(
-      page.getByRole("heading", { name: "Project creation arrives in the next phase." }),
-    ).toBeVisible();
-    await expect(page.getByText("Selected starting point: Baby — First Year")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Start your Baby — First Year" })).toBeVisible();
+    await expect(page.getByText("Your starting point")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Continue to photos" })).toBeEnabled();
   });
 
   test("renders the detail, FAQ, about and legal draft pages", async ({ page }) => {

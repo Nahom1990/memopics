@@ -1,0 +1,268 @@
+import type { BindingKey, CoverKey, ProductConfig, SizeKey } from "@photobook/projects";
+
+import { browserApi } from "./api-client";
+
+export interface PhotoWarning {
+  code: string;
+  message: string;
+}
+
+export interface ProjectPhoto {
+  id: string;
+  state: "uploading" | "processing" | "ready" | "warning" | "failed";
+  filename: string;
+  width: number | null;
+  height: number | null;
+  warnings: PhotoWarning[];
+  failureReason: string | null;
+  thumbUrl: string | null;
+  previewUrl: string | null;
+  createdAt: string;
+  dpi: Record<string, { dpi: number; status: string }>;
+}
+
+export interface ProjectSummary {
+  id: string;
+  title: string;
+  status: "draft" | "archived";
+  template: {
+    id: string;
+    slug: string;
+    name: string;
+    coverImageUrl: string;
+  } | null;
+  productConfig: ProductConfig | null;
+  photoCount: number;
+  readyCount: number;
+  warningCount: number;
+  failedCount: number;
+  lastEditedAt: string;
+  createdAt: string;
+  thumbnailUrl: string | null;
+}
+
+export interface ProjectDetail extends ProjectSummary {
+  photos: ProjectPhoto[];
+}
+
+export interface UploadSessionSummary {
+  uploadId: string;
+  photoId: string;
+  filename: string;
+  sizeBytes: number;
+  partSizeBytes: number;
+  totalParts: number;
+  expiresAt: string;
+  uploadedParts: number[];
+}
+
+export interface UploadedPart {
+  partNumber: number;
+  sizeBytes: number;
+  url: string;
+}
+
+export interface UploadInit {
+  uploadId: string;
+  photoId: string;
+  key: string;
+  partSizeBytes: number;
+  totalParts: number;
+  expiresAt: string;
+  parts: UploadedPart[];
+}
+
+interface Problem {
+  title?: string;
+  detail?: string;
+  errors?: Array<{ path: string; message: string }>;
+}
+
+export function problemMessage(error: unknown, fallback: string): string {
+  if (error && typeof error === "object") {
+    const problem = error as Problem;
+    const detail = problem.detail ?? problem.errors?.[0]?.message ?? problem.title;
+    if (detail) return detail;
+  }
+  return fallback;
+}
+
+export async function createProject(input: {
+  templateSlug: string;
+  title?: string;
+  config: ProductConfig;
+  idempotencyKey: string;
+}): Promise<ProjectDetail> {
+  const { data, error, response } = await browserApi.POST("/v1/projects", {
+    headers: { "idempotency-key": input.idempotencyKey },
+    body: {
+      templateSlug: input.templateSlug,
+      ...(input.title ? { title: input.title } : {}),
+      config: input.config,
+    },
+  });
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "We could not start this project. Please try again."));
+  }
+  return data as ProjectDetail;
+}
+
+export async function listProjects(): Promise<ProjectSummary[]> {
+  const { data, error, response } = await browserApi.GET("/v1/projects");
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "We could not load your projects."));
+  }
+  return data.items as ProjectSummary[];
+}
+
+export async function fetchProject(projectId: string): Promise<ProjectDetail> {
+  const { data, error, response } = await browserApi.GET("/v1/projects/{id}", {
+    params: { path: { id: projectId } },
+  });
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "We could not load this project."));
+  }
+  return data as ProjectDetail;
+}
+
+export async function fetchProjectPhotos(projectId: string): Promise<ProjectPhoto[]> {
+  const { data, error, response } = await browserApi.GET("/v1/projects/{id}/photos", {
+    params: { path: { id: projectId } },
+  });
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "We could not load the photos."));
+  }
+  return data.items as ProjectPhoto[];
+}
+
+export async function deleteProject(projectId: string): Promise<void> {
+  const { error, response } = await browserApi.DELETE("/v1/projects/{id}", {
+    params: { path: { id: projectId } },
+  });
+  if (!response.ok) {
+    throw new Error(problemMessage(error, "We could not delete this project."));
+  }
+}
+
+export async function deletePhoto(photoId: string): Promise<void> {
+  const { error, response } = await browserApi.DELETE("/v1/photos/{id}", {
+    params: { path: { id: photoId } },
+  });
+  if (!response.ok) {
+    throw new Error(problemMessage(error, "We could not remove this photo."));
+  }
+}
+
+export async function retryPhoto(photoId: string): Promise<ProjectPhoto> {
+  const { data, error, response } = await browserApi.POST("/v1/photos/{id}/retry", {
+    params: { path: { id: photoId } },
+  });
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "We could not retry this photo."));
+  }
+  return data.photo as ProjectPhoto;
+}
+
+export async function initUpload(input: {
+  projectId: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  idempotencyKey: string;
+}): Promise<UploadInit> {
+  const { data, error, response } = await browserApi.POST("/v1/projects/{id}/uploads", {
+    params: { path: { id: input.projectId } },
+    headers: { "idempotency-key": input.idempotencyKey },
+    body: {
+      filename: input.filename,
+      mimeType: input.mimeType,
+      sizeBytes: input.sizeBytes,
+    },
+  });
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "We could not start this upload."));
+  }
+  return data as UploadInit;
+}
+
+export async function listIncompleteUploads(projectId: string): Promise<UploadSessionSummary[]> {
+  const { data, error, response } = await browserApi.GET("/v1/projects/{id}/uploads", {
+    params: { path: { id: projectId } },
+  });
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "We could not check for unfinished uploads."));
+  }
+  return data.items as UploadSessionSummary[];
+}
+
+export async function signUploadParts(input: {
+  projectId: string;
+  uploadId: string;
+  partNumbers: number[];
+}): Promise<{ parts: UploadedPart[]; uploadedParts: number[] }> {
+  const { data, error, response } = await browserApi.POST(
+    "/v1/projects/{id}/uploads/{uploadId}/parts",
+    {
+      params: { path: { id: input.projectId, uploadId: input.uploadId } },
+      body: { partNumbers: input.partNumbers },
+    },
+  );
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "The upload could not be resumed."));
+  }
+  return data as { parts: UploadedPart[]; uploadedParts: number[] };
+}
+
+export async function completeUpload(input: {
+  projectId: string;
+  uploadId: string;
+  parts: Array<{ partNumber: number; etag: string }>;
+}): Promise<ProjectPhoto> {
+  const { data, error, response } = await browserApi.POST(
+    "/v1/projects/{id}/uploads/{uploadId}/complete",
+    {
+      params: { path: { id: input.projectId, uploadId: input.uploadId } },
+      body: { parts: input.parts },
+    },
+  );
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "The upload finished but processing could not start."));
+  }
+  return data.photo as ProjectPhoto;
+}
+
+export async function abortUpload(projectId: string, uploadId: string): Promise<void> {
+  await browserApi.POST("/v1/projects/{id}/uploads/{uploadId}/abort", {
+    params: { path: { id: projectId, uploadId } },
+  });
+}
+
+export async function fetchProjectConfig(): Promise<{
+  rules: unknown;
+  features: Record<string, boolean>;
+}> {
+  const { data, error, response } = await browserApi.GET("/v1/project-config");
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "We could not load the project options."));
+  }
+  return { rules: data.rules, features: data.features };
+}
+
+export const sizeLabels: Record<SizeKey, string> = {
+  "20x20": "20 × 20 cm",
+  "8x10": "8 × 10 in",
+  a5: "A5 portrait",
+  a4: "A4 portrait",
+};
+
+export const bindingLabels: Record<BindingKey, string> = {
+  layflat: "Lay-flat",
+  hardcover: "Classic hardcover",
+  wireo: "Wire-O",
+};
+
+export const coverLabels: Record<CoverKey, string> = {
+  softcover: "Soft cover",
+  "photo-wrap": "Printed photo wrap",
+  linen: "Linen with window",
+};

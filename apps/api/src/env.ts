@@ -21,7 +21,16 @@ export const envSchema = baseServerEnvSchema.extend({
   VALKEY_URL: optionalUrl,
   DEFAULT_LOCALE: z.string().min(2).default("en-ET"),
   GUEST_SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  PROJECT_MAX_PER_OWNER: z.coerce.number().int().min(1).max(10_000).default(50),
+  PROJECT_MAX_STORAGE_BYTES: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .default(10 * 1024 * 1024 * 1024),
+  UPLOAD_SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+  UPLOAD_URL_EXPIRY_SECONDS: z.coerce.number().int().min(60).max(43_200).default(3600),
   S3_ENDPOINT: optionalUrl,
+  S3_PUBLIC_ENDPOINT: optionalUrl,
   S3_REGION: z.string().min(1).default("us-east-1"),
   S3_ACCESS_KEY_ID: optionalString,
   S3_SECRET_ACCESS_KEY: optionalString,

@@ -135,6 +135,114 @@ jobs:
       - name: Testcontainers PostgreSQL migrations, seed and API
         run: pnpm test:postgres
 
+  phase3-uploads:
+    name: Phase 3 uploads and projects
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: luma
+          POSTGRES_PASSWORD: luma_dev
+          POSTGRES_DB: luma
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U luma -d luma"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://luma:luma_dev@localhost:5432/luma
+      VALKEY_URL: redis://127.0.0.1:6379
+      AUTH_SECRET: ci-phase3-secret-at-least-32-characters-long
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      API_INTERNAL_URL: http://localhost:4000
+      CORS_ORIGINS: http://localhost:3000
+      S3_ENDPOINT: http://localhost:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: luma_dev
+      S3_SECRET_ACCESS_KEY: luma_dev_secret
+      S3_BUCKET_ORIGINALS: luma-originals
+      S3_BUCKET_DERIVATIVES: luma-derivatives
+      S3_BUCKET_RENDERS: luma-renders
+      S3_FORCE_PATH_STYLE: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Start MinIO
+        run: |
+          docker run -d --name phase3-minio \
+            -p 9000:9000 -p 9001:9001 \
+            -e MINIO_ROOT_USER=luma_dev \
+            -e MINIO_ROOT_PASSWORD=luma_dev_secret \
+            -e MINIO_API_CORS_ALLOW_ORIGIN=http://localhost:3000 \
+            minio/minio:latest server /data --console-address :9001
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:9000/minio/health/live >/dev/null; then break; fi
+            sleep 1
+          done
+
+      - name: Create private storage buckets
+        run: |
+          docker run --rm --network host \
+            -e MINIO_ENDPOINT=http://localhost:9000 \
+            -e MINIO_ROOT_USER=luma_dev \
+            -e MINIO_ROOT_PASSWORD=luma_dev_secret \
+            -e S3_BUCKET_ORIGINALS=luma-originals \
+            -e S3_BUCKET_DERIVATIVES=luma-derivatives \
+            -e S3_BUCKET_RENDERS=luma-renders \
+            -v "$PWD/infra/minio/create-buckets.sh:/scripts/create-buckets.sh:ro" \
+            --entrypoint /bin/sh minio/minio:latest /scripts/create-buckets.sh
+
+      - name: Migrate and seed database
+        run: |
+          pnpm db:migrate
+          pnpm db:seed
+
+      - name: Install Chrome for Playwright
+        run: pnpm exec playwright install --with-deps chrome
+
+      - name: Run Phase 3 upload suite
+        run: pnpm test:e2e:phase3
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-phase3
+          path: |
+            playwright-report-phase3
+            test-results
+          retention-days: 7
+
   python:
     name: Python quality
     runs-on: ubuntu-latest

@@ -6,7 +6,14 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Database } from "./client";
-import { catalogGroups, series, siteSettings, templates, templateGroups } from "./schema";
+import {
+  catalogGroups,
+  featureFlags,
+  series,
+  siteSettings,
+  templates,
+  templateGroups,
+} from "./schema";
 
 const groupSchema = z.object({
   key: z.string().min(1),
@@ -244,6 +251,21 @@ export async function seedDatabase(
         .onConflictDoUpdate({
           target: siteSettings.key,
           set: { value, description, updatedAt: new Date() },
+        });
+    }
+
+    const flags: Array<[string, boolean, string]> = [
+      ["smart_creation", false, "Smart creation UI and AI pipeline (Phase 6)."],
+      ["clamav_scan", false, "Optional antivirus scan; disabled until ClamAV is deployed."],
+      ["llm_suggestions", false, "Optional vision-model title suggestions (opt-in)."],
+    ];
+    for (const [key, enabled, description] of flags) {
+      await tx
+        .insert(featureFlags)
+        .values({ key, enabled, description })
+        .onConflictDoUpdate({
+          target: featureFlags.key,
+          set: { enabled, description, updatedAt: new Date() },
         });
     }
   });

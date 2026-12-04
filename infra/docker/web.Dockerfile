@@ -12,11 +12,13 @@ ARG NEXT_PUBLIC_BRAND_SLOGAN_PRIMARY="Life, in pages."
 ARG NEXT_PUBLIC_BRAND_SLOGAN_SECONDARY="Moments into memories."
 ARG NEXT_PUBLIC_SITE_URL="http://localhost:3000"
 ARG NEXT_PUBLIC_API_URL="http://localhost:4000"
+ARG S3_PUBLIC_ENDPOINT="http://localhost:9000"
 ENV NEXT_PUBLIC_BRAND_NAME=$NEXT_PUBLIC_BRAND_NAME \
     NEXT_PUBLIC_BRAND_SLOGAN_PRIMARY=$NEXT_PUBLIC_BRAND_SLOGAN_PRIMARY \
     NEXT_PUBLIC_BRAND_SLOGAN_SECONDARY=$NEXT_PUBLIC_BRAND_SLOGAN_SECONDARY \
     NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
-    NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+    NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    S3_PUBLIC_ENDPOINT=$S3_PUBLIC_ENDPOINT
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc tsconfig.base.json .env.example ./
 COPY scripts/ensure-env.mjs scripts/ensure-env.mjs
 COPY packages/config/package.json packages/config/package.json

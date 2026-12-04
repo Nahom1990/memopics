@@ -1,0 +1,263 @@
+import { createGuestSession, GUEST_COOKIE_NAME, resolveApiSession } from "@photobook/auth";
+import { featureFlags, photos } from "@photobook/db/schema";
+import { asc, eq } from "drizzle-orm";
+import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import { publicProductRules } from "@photobook/projects";
+
+import { env } from "../env";
+import { requireDatabase } from "../lib/http";
+import { withIdempotency } from "../lib/idempotency";
+import {
+  createProject,
+  listProjects,
+  loadProject,
+  markProjectDeleted,
+  ownerForSession,
+  photoSummary,
+  projectDetail,
+  purgeProject,
+  requireProjectAccess,
+  updateProject,
+} from "../lib/project-service";
+import { enqueueProjectCleanup } from "../lib/queue";
+import {
+  createProjectSchema,
+  deleteResponseSchema,
+  problemResponses,
+  projectConfigResponseSchema,
+  projectDetailSchema,
+  projectParamsSchema,
+  projectsResponseSchema,
+  updateProjectSchema,
+} from "../schemas";
+
+function guestCookie(token: string, maxAgeSeconds: number): string {
+  const secure = env.NODE_ENV === "production" ? "; Secure" : "";
+  return `${GUEST_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure}`;
+}
+
+async function writerSession(
+  app: Parameters<FastifyPluginAsyncZod>[0],
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const db = requireDatabase(app);
+  const session = await resolveApiSession(db, request.headers.cookie);
+  if (session.kind !== "anonymous") {
+    return ownerForSession(session);
+  }
+
+  const guest = await createGuestSession(db, { ttlDays: env.GUEST_SESSION_TTL_DAYS });
+  const maxAge = Math.max(1, Math.floor((guest.session.expiresAt.getTime() - Date.now()) / 1000));
+  reply.header("set-cookie", guestCookie(guest.token, maxAge));
+  return { userId: null, guestSessionId: guest.session.id };
+}
+
+export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.get(
+    "/project-config",
+    {
+      schema: {
+        tags: ["projects"],
+        summary: "Product rules and feature flags for project creation",
+        response: { 200: projectConfigResponseSchema, ...problemResponses },
+      },
+    },
+    async (_request, reply) => {
+      const db = requireDatabase(app);
+      const flags = await db.select().from(featureFlags);
+      reply.header("cache-control", "public, max-age=60");
+      return {
+        rules: publicProductRules(),
+        features: Object.fromEntries(flags.map((flag) => [flag.key, flag.enabled])),
+      };
+    },
+  );
+
+  app.get(
+    "/projects",
+    {
+      schema: {
+        tags: ["projects"],
+        summary: "List the current user's or guest's drafts",
+        response: { 200: projectsResponseSchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const session = await resolveApiSession(db, request.headers.cookie);
+      reply.header("cache-control", "no-store");
+      if (session.kind === "anonymous") return { items: [] };
+      return { items: await listProjects(db, ownerForSession(session)) };
+    },
+  );
+
+  app.post(
+    "/projects",
+    {
+      config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["projects"],
+        summary: "Create a draft project",
+        description: "Requires an Idempotency-Key header. Anonymous callers get a guest cookie.",
+        body: createProjectSchema,
+        response: { 201: projectDetailSchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const owner = await writerSession(app, request, reply);
+      const projectId = await withIdempotency(request, reply, db, "project-create", async () => {
+        const id = await createProject(
+          db,
+          owner,
+          {
+            templateSlug: request.body.templateSlug,
+            title: request.body.title,
+            config: request.body.config,
+          },
+          env.PROJECT_MAX_PER_OWNER,
+        );
+        const row = await loadProject(db, id);
+        return { status: 201, body: await projectDetail(db, row) };
+      });
+      if (!projectId) return reply;
+      return reply.status(201).send(projectId);
+    },
+  );
+
+  app.get(
+    "/projects/:id",
+    {
+      schema: {
+        tags: ["projects"],
+        summary: "Get a project with its photos",
+        params: projectParamsSchema,
+        response: { 200: projectDetailSchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const session = await resolveApiSession(db, request.headers.cookie);
+      const row = await loadProject(db, request.params.id);
+      requireProjectAccess(row, session);
+      reply.header("cache-control", "no-store");
+      return projectDetail(db, row);
+    },
+  );
+
+  app.patch(
+    "/projects/:id",
+    {
+      schema: {
+        tags: ["projects"],
+        summary: "Update a project title or product configuration",
+        params: projectParamsSchema,
+        body: updateProjectSchema,
+        response: { 200: projectDetailSchema, ...problemResponses },
+      },
+    },
+    async (request) => {
+      const db = requireDatabase(app);
+      const session = await resolveApiSession(db, request.headers.cookie);
+      const row = await loadProject(db, request.params.id);
+      requireProjectAccess(row, session);
+      await updateProject(db, request.params.id, request.body);
+      return projectDetail(db, await loadProject(db, request.params.id));
+    },
+  );
+
+  app.delete(
+    "/projects/:id",
+    {
+      schema: {
+        tags: ["projects"],
+        summary: "Delete a project and queue storage cleanup",
+        params: projectParamsSchema,
+        response: { 200: deleteResponseSchema, ...problemResponses },
+      },
+    },
+    async (request) => {
+      const db = requireDatabase(app);
+      const session = await resolveApiSession(db, request.headers.cookie);
+      const row = await loadProject(db, request.params.id);
+      requireProjectAccess(row, session);
+      await markProjectDeleted(db, request.params.id);
+      const queued = await enqueueProjectCleanup(request.params.id).catch(() => false);
+      if (!queued) {
+        await purgeProject(db, request.params.id);
+        return { deleted: true as const, cleanup: "completed" as const };
+      }
+      return { deleted: true as const, cleanup: "queued" as const };
+    },
+  );
+
+  app.get(
+    "/projects/:id/events",
+    {
+      schema: {
+        tags: ["projects"],
+        summary: "Server-sent photo state updates with reconnect support",
+        params: projectParamsSchema,
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const session = await resolveApiSession(db, request.headers.cookie);
+      const row = await loadProject(db, request.params.id);
+      requireProjectAccess(row, session);
+
+      reply.hijack();
+      const headers: Record<string, string> = {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-cache, no-transform",
+        connection: "keep-alive",
+        "x-accel-buffering": "no",
+      };
+      const origin = request.headers.origin;
+      if (origin && env.CORS_ORIGINS.includes(origin)) {
+        headers["access-control-allow-origin"] = origin;
+        headers["access-control-allow-credentials"] = "true";
+        headers.vary = "Origin";
+      }
+      reply.raw.writeHead(200, headers);
+      reply.raw.write("retry: 3000\n\n");
+
+      let closed = false;
+      let lastPayload = "";
+      let polling = false;
+
+      const send = async () => {
+        if (closed || polling) return;
+        polling = true;
+        try {
+          const photoRows = await db
+            .select()
+            .from(photos)
+            .where(eq(photos.projectId, request.params.id))
+            .orderBy(asc(photos.createdAt));
+          const items = await Promise.all(photoRows.map((photo) => photoSummary(db, photo)));
+          const payload = JSON.stringify({ photos: items });
+          if (payload !== lastPayload) {
+            lastPayload = payload;
+            reply.raw.write(`event: photos\ndata: ${payload}\n\n`);
+          } else {
+            reply.raw.write(": keep-alive\n\n");
+          }
+        } catch {
+          reply.raw.write("event: error\ndata: {}\n\n");
+        } finally {
+          polling = false;
+        }
+      };
+
+      await send();
+      const timer = setInterval(() => void send(), 2_000);
+      request.raw.on("close", () => {
+        closed = true;
+        clearInterval(timer);
+      });
+    },
+  );
+};

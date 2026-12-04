@@ -44,7 +44,7 @@ describe.skipIf(!enabled)("real PostgreSQL integration", () => {
     const uuid = await client.query<{ id: string }>("SELECT luma_uuidv7() AS id");
     expect(uuid.rows[0]?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab]/);
 
-    await migrateDown(client, 1);
+    await migrateDown(client, 2);
     const tables = await client.query<{ users: string | null }>(
       "SELECT to_regclass('public.users')::text AS users",
     );

@@ -18,6 +18,7 @@
     "@photobook/auth": "workspace:*",
     "@photobook/config": "workspace:*",
     "@photobook/db": "workspace:*",
+    "@photobook/projects": "workspace:*",
     "@photobook/ui": "workspace:*",
     "@sentry/nextjs": "^11.20.0",
     "drizzle-orm": "^0.45.4",

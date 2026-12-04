@@ -10,7 +10,7 @@
 | 0     | Foundations & tooling              | ✅ done | 2026-11-30 |
 | 1     | Data model, auth & catalog backend | ✅ done | 2026-12-01 |
 | 2     | Public storefront                  | ✅ done | 2026-12-02 |
-| 3     | Project creation & upload pipeline | ⬜      | —          |
+| 3     | Project creation & upload pipeline | ✅ done | 2026-12-04 |
 | 4     | Editor core                        | ⬜      | —          |
 | 5     | Editor advanced features & mobile  | ⬜      | —          |
 | 6     | Smart creation (AI service)        | ⬜      | —          |
@@ -329,10 +329,104 @@ Screenshots are in `docs/screenshots/phase-2/` at 360, 768 and 1280 px for Home,
 3. **Hosting choice** — Ethio Telecom vs Cloudflare compute is deferred to Phase 10.
 4. **Legal review** — owner must supply reviewed privacy, terms, cookies and imprint copy and set `LEGAL_REVIEW_STATUS=approved` before release.
 
+## Phase 3 — Project creation & upload pipeline
+
+**Goal:** create projects, upload 20+ photos reliably in batches, process and validate them in the background, and resume after interruptions.
+
+### Checklist
+
+- [x] Task 3.1 — Project domain: template/Custom creation, product config rules (size, binding, cover, pages), guest/user ownership and claim, `/projects` drafts list.
+- [x] Task 3.2 — Storage layer: vendor-neutral S3 abstraction, private buckets/prefixes, presigned multipart init/part/complete/abort, size/type limits and expired-upload cleanup.
+- [x] Task 3.3 — Upload UI: drag/drop, picker, camera roll, paste, queued/concurrent multipart uploads, progress, pause/resume, retry, remove, offline state and incremental 20-photo counter.
+- [x] Task 3.4 — Worker image pipeline: magic bytes, HEIC, EXIF/orientation, GPS capture without exposure, pixel/memory limits, sRGB derivatives, pHash, blur/exposure, dominant colours, DPI and nullable face boxes.
+- [x] Task 3.5 — Realtime status: authenticated SSE endpoint, 2 s snapshots, reconnect and polling fallback; warnings and failures shown per photo.
+- [x] Task 3.6 — Mode choice: Manual path and visible/disabled Smart “Coming soon” path behind the default-off `smart_creation` flag.
+- [x] Task 3.7 — Security: content sniffing, scoped presigned URLs, upload rate limits, owner quotas, private GPS and the ClamAV default-off flag; threat model written.
+- [x] Task 3.8 — Cleanup: project purge queue, abandoned multipart cleanup, expired guest drafts and a stuck-`processing` reaper.
+- [x] Task 3.9 — Tests: unit rules/DPI/state/EXIF/planning/retry, worker generated fixtures, Postgres+MinIO upload/IDOR integration and Playwright batch/resume/offline/claim/delete flows.
+- [x] Phase gate — typecheck, lint, full tests, build, Phase 3 Playwright, 360/768/1280 screenshots, axe checks, OpenAPI and docs pass.
+
+### Summary
+
+- Added `/start` configurator with data-driven size, binding, cover and page rules; impossible combinations explain themselves in plain language.
+- Added guest-owned drafts and claim-on-sign-in, My projects with resume/delete, queued file cleanup, mode choice and the editor placeholder.
+- Added direct-to-S3 multipart uploads with IndexedDB recovery, exact part signing, server-side `ListParts` completion, retry/backoff, pause/cancel/offline handling and a 20-photo ready/warning gate.
+- Added the worker pipeline and BullMQ queues for processing/cleanup/DLQ, plus SSE progress and polling fallback.
+- Added private derivative URLs, GPS protection, near-duplicate flags and a written upload threat model.
+- Added Phase 3 CI with Postgres, Valkey, MinIO, bucket setup, migrations, Chrome and the upload suite.
+
+### Decisions & deviations
+
+- ADRs 0008–0011 record signed URL scoping, SSE vs WebSocket, resumable uploads and queue structure.
+- The browser uses `XMLHttpRequest` for progress instead of adding an upload dependency; retries and jitter live in `@photobook/projects`.
+- Upload sessions use the database UUID as `uploadId`; the S3 multipart ID stays private as `s3_upload_id`.
+- Photo completion does not trust client ETags; the API calls `ListParts`.
+- SSE is an authenticated database snapshot stream every two seconds, not cross-process pub/sub. A multi-instance API stays correct; a Valkey fan-out is a future optimisation.
+- The signed derivative URL is returned directly from private storage for Phase 3. A CDN signing scheme is deliberately deferred.
+- HEIC decoding uses `heic-convert`/libheif WASM because the prebuilt Sharp libvips lacks HEVC decode.
+- Browser uploads are allowed from both `localhost:3000` and `127.0.0.1:3000` in local MinIO CORS; `S3_PUBLIC_ENDPOINT` drives both presigned URL origins and the web CSP.
+- Upload file/count/part limits are shared in `@photobook/projects`; owner project/storage quotas and worker limits are environment-configurable.
+
+### How to run / verify
+
+```bash
+pnpm install
+pnpm infra:up                 # Postgres, Valkey, MinIO + private buckets, Mailpit
+pnpm db:migrate
+pnpm db:seed
+pnpm dev                      # API :4000, worker :4100, web :3000
+pnpm test:e2e:phase3          # 7 upload/project scenarios
+pnpm test:postgres            # testcontainers Postgres + MinIO + Valkey
+node scripts/upload-load.mjs --count 50 --wait-processing
+node scripts/phase3-screenshots.mjs
+```
+
+Set `S3_PUBLIC_ENDPOINT=http://localhost:9000` when running outside the Docker
+API container. Inside Docker the API uses `S3_ENDPOINT=http://minio:9000`, while
+the browser must reach `http://localhost:9000`. The MinIO init container creates
+`luma-originals`, `luma-derivatives` and `luma-renders` and marks them private.
+The web CSP derives its storage origin from `S3_PUBLIC_ENDPOINT`; if uploads fail
+with a browser fetch error, verify that value and the MinIO CORS env.
+
+### Test & quality results
+
+- full `pnpm test`: **172 passed, 3 skipped** (API 35, projects 21, UI 22, auth 18, web 16, pricing 15, config 14, worker 11, storage 10, db 6 + 1 skipped, AI 4; integration suites skip unless enabled).
+- storefront Playwright against the production build: **45 passed, 1 skipped** across desktop and mobile Chrome.
+- Phase 3 Playwright: **7 passed** — 5+15 batches/counter, failure/retry, refresh resume, offline/online, 360 px keyboard flow, guest claim + delete cleanup, axe on config/upload/My projects.
+- worker fixtures: **11 passed** — normal, rotated EXIF, HEIC, huge pixels, truncated/corrupt, wrong extension, tiny, near-duplicate pair and state/job paths.
+- Postgres + MinIO + Valkey: DB migration/seed/rollback **1 passed**; API upload/IDOR integration **2 passed**.
+- axe: **0 serious/critical** on config, upload, mode choice and My projects.
+- upload load: 50 concurrent local small uploads, upload p95 **1.55 s**, all 50 processed in **7.7 s**; results are local-fixture numbers, not a production network promise.
+- responsive: 360/768/1280 screenshots generated for config, upload empty/partial/warnings+failures, mode choice and My projects with no horizontal overflow.
+- `pnpm api:check`, typecheck and lint pass; the generated client includes project, upload, photo and SSE routes.
+- storefront Lighthouse budgets remain unchanged and pass with DevTools throttling: Home **0.99** performance, LCP **1.6 s**, CLS **0**, TBT **100 ms**, initial JS **163,650 B**; template detail **0.99 / 1.6 s / 0 / 80 ms / 163,186 B**; FAQ **0.99 / 1.6 s / 0.011 / 70 ms / 157,747 B**; About **0.99 / 1.6 s / 0.043 / 60 ms / 157,747 B**; accessibility and SEO **1.0** everywhere.
+- Lantern/simulate throttling is still noisier and does not match observed paint: Home **0.86**, LCP **4.1 s**; template detail **0.91**, LCP **3.5 s**; FAQ/About **1.0**, LCP **0.8 s**. Budgets intentionally stay on DevTools mode, as recorded in Phase 2.
+- Home initial JS is **+663 B** versus Phase 2 (nav entry only, 163,650 B against the 174,080 B budget); upload code is code-split and absent from the storefront initial bundle.
+- production `pnpm build` and `pnpm lighthouse` pass; the worker production bundle also starts (`createRequire` banner covers `pg`'s dynamic require).
+
+### Known issues / follow-ups
+
+- **SSE database polling.** Two-second snapshots are simple and correct across API instances, but a high-traffic launch should move to a Valkey fan-out.
+- **CDN signing is deferred.** Derivatives use direct short-lived signed storage URLs; choose a CDN signed-cookie/URL scheme before adding a CDN.
+- **ClamAV remains optional.** The feature flag is seeded off; scanner integration and the malware-response runbook must land before enabling it.
+- **GPS retention needs owner/legal input.** GPS is stored privately and never exposed, but the retention period and deletion policy are not final.
+- **Face boxes are always null.** The nullable column is ready; the AI service does not yet emit boxes.
+- **Load test is local and small.** It measures API/storage/queue overhead, not mobile radio conditions. Run a throttled browser test on production-like infrastructure later.
+- **Local MinIO only.** Production R2/S3 credentials, lifecycle rules and bucket policy still require deployment verification.
+
+### Open questions for owner
+
+1. **GPS retention** — retain privately for future features, retain briefly, or discard after processing?
+2. **CDN** — which provider/signing mode should production derivatives use?
+3. **ClamAV** — required for launch or opt-in after launch?
+4. **AI data** — will Smart creation receive originals or derivatives, and under what data-processing terms?
+5. **Upload limits** — are 50 MB/file, 600 photos/project and 20 photos minimum the launch values?
+
 ---
 
 ## Changelog
 
+- **2026-12-04** — Phase 3 complete: project configurator, guest/user drafts, direct-to-S3 resumable uploads, image worker pipeline, SSE progress, mode choice, cleanup, IDOR/security tests, MinIO integration, Phase 3 CI and screenshots.
 - **2026-12-02** — Phase 2 complete: API-driven storefront, URL-synced filters, legal drafts, SEO, OFL fonts, Lighthouse budgets and CI e2e/Lighthouse jobs.
 - **2026-12-02** — Phase 2 commits `ca04ba0..2032216` tagged `phase-2-complete`.
 - **2026-11-30** — Verified a clean copy installs and boots all four services; formatted Python with Ruff.

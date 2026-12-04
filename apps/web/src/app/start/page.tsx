@@ -1,10 +1,12 @@
 import { ArrowRightIcon } from "@photobook/ui";
+import { defaultProductConfig, defaultProductRules } from "@photobook/projects";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
+import { ProjectConfigurator } from "@/components/start/project-configurator";
 import { ButtonLink } from "@/components/button-link";
 import { fetchTemplate } from "@/lib/catalog-service";
-import { getSiteSettings } from "@/lib/site-settings";
+import { parseTemplatePrintDetails } from "@/lib/catalog-types";
 
 export const metadata: Metadata = {
   title: "Start designing",
@@ -16,47 +18,92 @@ interface StartPageProps {
 }
 
 export default async function StartPage({ searchParams }: StartPageProps) {
-  const [{ template: templateSlug }, t, settings] = await Promise.all([
+  const [{ template: requestedSlug }, t] = await Promise.all([
     searchParams,
     getTranslations("start"),
-    getSiteSettings(),
   ]);
+  const slug = requestedSlug ?? "custom-blank-classic";
+  const template = await fetchTemplate(slug).catch(() => null);
 
-  const template = templateSlug ? await fetchTemplate(templateSlug).catch(() => null) : null;
-
-  return (
-    <div className="mx-auto max-w-4xl px-gutter py-16 sm:py-24">
-      <div className="relative overflow-hidden rounded-2xl border border-line bg-surface-raised px-6 py-12 shadow-book sm:px-12 sm:py-16">
-        <div
-          className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-brand-100/70 blur-2xl"
-          aria-hidden="true"
-        />
-        <div className="relative max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-700">
-            {t("eyebrow")}
+  if (!template) {
+    return (
+      <div className="mx-auto max-w-3xl px-gutter py-16 sm:py-24">
+        <div className="rounded-2xl border border-line bg-surface-raised p-8 text-center shadow-soft">
+          <h1 className="font-serif text-3xl font-semibold text-ink-950">{t("notFoundTitle")}</h1>
+          <p className="mx-auto mt-3 max-w-prose text-sm leading-relaxed text-ink-700">
+            {t("notFoundBody")}
           </p>
-          <h1 className="mt-4 font-serif text-4xl font-semibold leading-tight text-ink-950 sm:text-5xl">
-            {t("title")}
-          </h1>
-          <p className="mt-5 text-base leading-relaxed text-ink-700">{t("body")}</p>
-          {template ? (
-            <p className="mt-6 rounded-lg border border-line bg-surface-muted px-4 py-3 text-sm text-ink-800">
-              {t("selected", { template: template.name })}
-            </p>
-          ) : null}
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <ButtonLink href="/#templates" size="lg" variant="secondary">
+          <div className="mt-6 flex justify-center">
+            <ButtonLink href="/#templates" variant="secondary">
               {t("back")}
             </ButtonLink>
-            <ButtonLink href="/" size="lg">
-              {t("home")}
-              <ArrowRightIcon className="h-4 w-4" />
-            </ButtonLink>
           </div>
-          <p className="mt-8 text-xs leading-relaxed text-ink-500">
-            {settings.brand.name} · {settings.brand.primarySlogan}
-          </p>
         </div>
+      </div>
+    );
+  }
+
+  const initialConfig = defaultProductConfig(
+    parseTemplatePrintDetails(template.metadata),
+    defaultProductRules,
+  );
+
+  return (
+    <div className="mx-auto max-w-7xl px-gutter py-10 sm:py-16">
+      <nav aria-label={t("stepsLabel")} className="mb-8">
+        <ol className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+          <li className="flex items-center gap-2 font-semibold text-ink-950" aria-current="step">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-700 text-xs font-semibold text-white">
+              1
+            </span>
+            {t("stepConfig")}
+          </li>
+          <li className="flex items-center gap-2 text-ink-500">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface-raised text-xs font-semibold">
+              2
+            </span>
+            {t("stepPhotos")}
+          </li>
+          <li className="flex items-center gap-2 text-ink-500">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface-raised text-xs font-semibold">
+              3
+            </span>
+            {t("stepMode")}
+          </li>
+        </ol>
+      </nav>
+
+      <div className="max-w-3xl">
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-700">
+          {t("eyebrow")}
+        </p>
+        <h1 className="mt-3 font-serif text-4xl font-semibold leading-tight text-ink-950 sm:text-5xl">
+          {t("title", { template: template.name })}
+        </h1>
+        <p className="mt-4 text-base leading-relaxed text-ink-700">{t("body")}</p>
+      </div>
+
+      <div className="mt-8">
+        <ProjectConfigurator
+          template={{
+            slug: template.slug,
+            name: template.name,
+            description: template.description,
+            coverImageUrl: template.coverImageUrl,
+          }}
+          rules={defaultProductRules}
+          initialConfig={initialConfig}
+        />
+      </div>
+
+      <div className="mt-8 flex flex-wrap items-center gap-4">
+        <ButtonLink href={`/templates/${template.slug}`} variant="ghost" size="sm">
+          {t("viewTemplate")}
+        </ButtonLink>
+        <ButtonLink href="/#templates" variant="ghost" size="sm">
+          {t("browse")}
+          <ArrowRightIcon className="h-4 w-4" />
+        </ButtonLink>
       </div>
     </div>
   );
