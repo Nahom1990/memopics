@@ -407,25 +407,32 @@ with a browser fetch error, verify that value and the MinIO CORS env.
 ### Known issues / follow-ups
 
 - **SSE database polling.** Two-second snapshots are simple and correct across API instances, but a high-traffic launch should move to a Valkey fan-out.
-- **CDN signing is deferred.** Derivatives use direct short-lived signed storage URLs; choose a CDN signed-cookie/URL scheme before adding a CDN.
-- **ClamAV remains optional.** The feature flag is seeded off; scanner integration and the malware-response runbook must land before enabling it.
-- **GPS retention needs owner/legal input.** GPS is stored privately and never exposed, but the retention period and deletion policy are not final.
+- **CDN signing is deferred to Phase 10.** Derivatives use direct short-lived signed storage URLs for now; Cloudflare will front R2 and the production signing scheme is a Phase 10 decision.
+- **ClamAV remains opt-in.** The feature flag stays off; scanner integration, capacity and the malware-response runbook are revisited in Phase 10.
+- **GPS cleanup is not implemented yet.** Retention defaults to 30 days after delivery with a per-project opt-out; the cleanup job and API ergonomics land with Smart creation.
 - **Face boxes are always null.** The nullable column is ready; the AI service does not yet emit boxes.
 - **Load test is local and small.** It measures API/storage/queue overhead, not mobile radio conditions. Run a throttled browser test on production-like infrastructure later.
 - **Local MinIO only.** Production R2/S3 credentials, lifecycle rules and bucket policy still require deployment verification.
 
+### Resolved decisions
+
+Owner answers recorded 2026-12-04 in ADR 0012:
+
+1. **GPS** — stored privately, used only for Smart creation place grouping, never exposed in any API response. Deleted with the project and **N days after delivery** (configurable, default **30**). Per-project opt-out.
+2. **CDN** — Cloudflare in front of R2. Keep direct short-lived signed URLs for now; decide the signing scheme in Phase 10.
+3. **ClamAV** — opt-in after launch; the flag stays off and the policy is revisited in Phase 10.
+4. **AI data** — Smart creation uses derivatives only (never originals), in-house models only, no third-party calls, and LLM suggestions stay off.
+5. **Upload limits** — keep 50 MB/file, 600 photos/project and the 20-photo minimum.
+
 ### Open questions for owner
 
-1. **GPS retention** — retain privately for future features, retain briefly, or discard after processing?
-2. **CDN** — which provider/signing mode should production derivatives use?
-3. **ClamAV** — required for launch or opt-in after launch?
-4. **AI data** — will Smart creation receive originals or derivatives, and under what data-processing terms?
-5. **Upload limits** — are 50 MB/file, 600 photos/project and 20 photos minimum the launch values?
+None outstanding from Phase 3.
 
 ---
 
 ## Changelog
 
+- **2026-12-04** — Recorded owner privacy/data answers in ADR 0012 and the Phase 3 resolved decisions.
 - **2026-12-04** — Phase 3 complete: project configurator, guest/user drafts, direct-to-S3 resumable uploads, image worker pipeline, SSE progress, mode choice, cleanup, IDOR/security tests, MinIO integration, Phase 3 CI and screenshots.
 - **2026-12-02** — Phase 2 complete: API-driven storefront, URL-synced filters, legal drafts, SEO, OFL fonts, Lighthouse budgets and CI e2e/Lighthouse jobs.
 - **2026-12-02** — Phase 2 commits `ca04ba0..2032216` tagged `phase-2-complete`.
