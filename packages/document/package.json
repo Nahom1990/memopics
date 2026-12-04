@@ -9,9 +9,21 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "schema:export": "tsx scripts/export-schema.ts"
   },
   "devDependencies": {
-    "typescript": "^5.9.3"
+    "@vitest/coverage-v8": "^4.1.12",
+    "fast-check": "^4.11.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12",
+    "tsx": "^4.23.15"
+  },
+  "dependencies": {
+    "@photobook/projects": "workspace:*",
+    "immer": "^11.2.14",
+    "zod": "^4.6.7"
   }
 }

@@ -16,3 +16,6 @@ test-results
 
 spec.md
 plan.md
+
+# Generated document JSON Schema
+packages/document/document.schema.json

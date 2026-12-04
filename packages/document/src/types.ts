@@ -1,0 +1,201 @@
+import { z } from "zod";
+
+export const CURRENT_DOCUMENT_VERSION = 1;
+
+export const hexColorSchema = z
+  .string()
+  .regex(/^#[0-9a-f]{6}$/i, "Use a six-digit hex colour such as #1f2937.");
+
+export const photoAdjustmentsSchema = z.object({
+  brightness: z.number().min(-1).max(1).default(0),
+  contrast: z.number().min(-1).max(1).default(0),
+  saturation: z.number().min(-1).max(1).default(0),
+  warmth: z.number().min(-1).max(1).default(0),
+  tint: z.number().min(-1).max(1).default(0),
+  highlights: z.number().min(-1).max(1).default(0),
+  shadows: z.number().min(-1).max(1).default(0),
+  sharpness: z.number().min(0).max(1).default(0),
+  vignette: z.number().min(0).max(1).default(0),
+  blackAndWhite: z.boolean().default(false),
+});
+
+export const cropSchema = z.object({
+  x: z.number().min(0).max(1).default(0),
+  y: z.number().min(0).max(1).default(0),
+  w: z.number().positive().max(1).default(1),
+  h: z.number().positive().max(1).default(1),
+  zoom: z.number().positive().max(10).default(1),
+});
+
+export const elementBaseFields = {
+  id: z.string().min(1).max(120),
+  x: z.number(),
+  y: z.number(),
+  w: z.number().positive(),
+  h: z.number().positive(),
+  rotation: z.number().default(0),
+  z: z.number().int().min(0).default(0),
+  locked: z.boolean().default(false),
+  opacity: z.number().min(0).max(1).default(1),
+};
+
+const elementBaseSchema = z.object(elementBaseFields);
+
+export const photoFrameSchema = elementBaseSchema.extend({
+  type: z.literal("photo-frame"),
+  photoId: z.string().min(1).nullable().default(null),
+  crop: cropSchema.default(cropSchema.parse({})),
+  adjustments: photoAdjustmentsSchema.default(photoAdjustmentsSchema.parse({})),
+  border: z
+    .object({
+      widthMm: z.number().min(0).max(20).default(0),
+      color: hexColorSchema.default("#ffffff"),
+    })
+    .default({ widthMm: 0, color: "#ffffff" }),
+  shadow: z.boolean().default(false),
+});
+
+export const textStyleSchema = z.object({
+  fontFamily: z.string().min(1).max(120).default("Manrope"),
+  fontSizePt: z.number().min(4).max(240).default(12),
+  weight: z.number().int().min(100).max(900).default(400),
+  italic: z.boolean().default(false),
+  color: hexColorSchema.default("#1f2937"),
+  align: z.enum(["left", "center", "right", "justify"]).default("left"),
+  lineHeight: z.number().min(0.6).max(3).default(1.25),
+  letterSpacingPt: z.number().min(-10).max(40).default(0),
+  verticalAlign: z.enum(["top", "middle", "bottom"]).default("top"),
+  textStyle: z.enum(["title", "subtitle", "body", "caption"]).default("body"),
+});
+
+export const textElementSchema = elementBaseSchema.extend({
+  type: z.literal("text"),
+  content: z.string().max(2000).default("Your words"),
+  style: textStyleSchema.default(textStyleSchema.parse({})),
+});
+
+export const shapeElementSchema = elementBaseSchema.extend({
+  type: z.literal("shape"),
+  shape: z.enum(["rectangle", "ellipse", "line"]).default("rectangle"),
+  fill: hexColorSchema.default("#e7d8c9"),
+  stroke: hexColorSchema.default("#4b4038"),
+  strokeWidthMm: z.number().min(0).max(20).default(0),
+  radiusMm: z.number().min(0).max(80).default(0),
+});
+
+export const stickerElementSchema = elementBaseSchema.extend({
+  type: z.literal("sticker"),
+  assetId: z.string().min(1).max(120),
+  tint: hexColorSchema.nullable().default(null),
+});
+
+export const qrCodeElementSchema = elementBaseSchema.extend({
+  type: z.literal("qr-code"),
+  url: z.string().url().max(2048).default("https://luma.com.et"),
+  foreground: hexColorSchema.default("#1f2937"),
+  background: hexColorSchema.default("#ffffff"),
+});
+
+export const documentElementSchema = z.discriminatedUnion("type", [
+  photoFrameSchema,
+  textElementSchema,
+  shapeElementSchema,
+  stickerElementSchema,
+  qrCodeElementSchema,
+]);
+
+export const backgroundSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("color"), color: hexColorSchema.default("#fffaf4") }),
+  z.object({
+    type: z.literal("pattern"),
+    patternId: z.string().min(1).max(120),
+    color: hexColorSchema.default("#e7d8c9"),
+    opacity: z.number().min(0).max(1).default(0.45),
+    scale: z.number().positive().max(10).default(1),
+  }),
+  z.object({ type: z.literal("none") }),
+]);
+
+export const pageSchema = z.object({
+  id: z.string().min(1).max(120),
+  label: z.string().max(80).optional(),
+  endPaper: z.boolean().default(false),
+  locked: z.boolean().default(false),
+});
+
+export const spreadSchema = z.object({
+  id: z.string().min(1).max(120),
+  kind: z.enum(["interior", "cover"]).default("interior"),
+  pages: z.array(pageSchema).min(1).max(3),
+  background: backgroundSchema.default({ type: "color", color: "#fffaf4" }),
+  elements: z.array(documentElementSchema).default([]),
+  locked: z.boolean().default(false),
+  spineWidthMm: z.number().min(0).max(100).optional(),
+});
+
+export const productSchema = z.object({
+  size: z.enum(["20x20", "8x10", "a5", "a4"]),
+  binding: z.enum(["layflat", "hardcover", "wireo"]),
+  coverType: z.enum(["softcover", "photo-wrap", "linen"]),
+  pageCount: z.number().int().min(4).max(400),
+  paper: z.string().min(1).max(120).default("Matte 170 gsm"),
+  trimWidthMm: z.number().positive(),
+  trimHeightMm: z.number().positive(),
+  bleedMm: z.number().min(0).max(20),
+  safeMm: z.number().min(0).max(40),
+  gutterMm: z.number().min(0).max(40),
+});
+
+export const themeSchema = z.object({
+  id: z.string().min(1).max(120),
+  accentColors: z.array(hexColorSchema).min(2).max(3),
+  fontPairing: z.object({
+    display: z.string().min(1).max(120),
+    body: z.string().min(1).max(120),
+  }),
+});
+
+export const assetSchema = z.object({
+  photoId: z.string().min(1),
+  originalKey: z.string().max(500),
+  editKey: z.string().max(500),
+  widthPx: z.number().int().positive(),
+  heightPx: z.number().int().positive(),
+  dpi: z.number().positive().optional(),
+  exif: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const documentSchema = z.object({
+  schemaVersion: z.literal(CURRENT_DOCUMENT_VERSION),
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  revision: z.number().int().min(0).default(0),
+  product: productSchema,
+  theme: themeSchema,
+  cover: spreadSchema,
+  spreads: z.array(spreadSchema).min(1),
+  assets: z.record(z.string(), assetSchema).default({}),
+  createdAt: z.string().optional(),
+  updatedAt: z.string().optional(),
+});
+
+export type TextStyle = z.infer<typeof textStyleSchema>;
+export type PhotoAdjustments = z.infer<typeof photoAdjustmentsSchema>;
+export type Crop = z.infer<typeof cropSchema>;
+export type PhotoFrameElement = z.infer<typeof photoFrameSchema>;
+export type TextElement = z.infer<typeof textElementSchema>;
+export type ShapeElement = z.infer<typeof shapeElementSchema>;
+export type StickerElement = z.infer<typeof stickerElementSchema>;
+export type QrCodeElement = z.infer<typeof qrCodeElementSchema>;
+export type DocumentElement = z.infer<typeof documentElementSchema>;
+export type Background = z.infer<typeof backgroundSchema>;
+export type Page = z.infer<typeof pageSchema>;
+export type Spread = z.infer<typeof spreadSchema>;
+export type Product = z.infer<typeof productSchema>;
+export type Theme = z.infer<typeof themeSchema>;
+export type Asset = z.infer<typeof assetSchema>;
+export type PhotoBookDocument = z.infer<typeof documentSchema>;
+
+export function isPhotoFrame(element: DocumentElement): element is PhotoFrameElement {
+  return element.type === "photo-frame";
+}

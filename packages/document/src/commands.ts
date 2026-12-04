@@ -1,0 +1,527 @@
+import {
+  applyPatches as immerApplyPatches,
+  current,
+  enablePatches,
+  produceWithPatches,
+  type Draft,
+  type Patch,
+} from "immer";
+
+import type {
+  Background,
+  Crop,
+  DocumentElement,
+  PhotoAdjustments,
+  PhotoBookDocument,
+  PhotoFrameElement,
+  Product,
+  ShapeElement,
+  Spread,
+  TextElement,
+  TextStyle,
+} from "./types";
+import { documentSchema } from "./types";
+
+enablePatches();
+
+export type ZDirection = "front" | "back" | "forward" | "backward";
+
+export type DocumentCommand =
+  | { type: "add-element"; spreadId: string; element: DocumentElement }
+  | { type: "add-elements"; spreadId: string; elements: DocumentElement[] }
+  | { type: "move-elements"; elementIds: string[]; dxMm: number; dyMm: number }
+  | {
+      type: "set-element-rect";
+      elementId: string;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      rotation?: number;
+    }
+  | { type: "rotate-element"; elementId: string; rotation: number }
+  | {
+      type: "set-elements-rect";
+      elements: Array<{
+        elementId: string;
+        x: number;
+        y: number;
+        w: number;
+        h: number;
+        rotation: number;
+      }>;
+    }
+  | { type: "set-element-locked"; elementIds: string[]; locked: boolean }
+  | { type: "reorder-elements"; elementIds: string[]; direction: ZDirection }
+  | { type: "remove-elements"; elementIds: string[] }
+  | {
+      type: "duplicate-elements";
+      elementIds: string[];
+      newIds: Record<string, string>;
+      offsetMm?: number;
+    }
+  | { type: "set-spread-background"; spreadId: string; background: Background }
+  | { type: "set-spread-locked"; spreadId: string; locked: boolean }
+  | { type: "add-spread"; spread: Spread; afterSpreadId?: string }
+  | {
+      type: "duplicate-spread";
+      spreadId: string;
+      newSpreadId: string;
+      newPageIds: string[];
+      newElementIds: Record<string, string>;
+    }
+  | { type: "remove-spread"; spreadId: string }
+  | { type: "move-spread"; spreadId: string; toIndex: number }
+  | { type: "set-product"; product: Product }
+  | { type: "set-cover-spine"; widthMm: number }
+  | { type: "update-text"; elementId: string; content?: string; style?: Partial<TextStyle> }
+  | {
+      type: "update-photo";
+      elementId: string;
+      photoId?: string | null;
+      crop?: Partial<Crop>;
+      adjustments?: Partial<PhotoAdjustments>;
+    }
+  | { type: "update-shape"; elementId: string; patch: Partial<ShapeElement> }
+  | { type: "set-cover"; cover: Spread };
+
+export interface CommandResult {
+  document: PhotoBookDocument;
+  patches: Patch[];
+  inversePatches: Patch[];
+}
+
+export class CommandError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CommandError";
+  }
+}
+
+type MutableDocument = Draft<PhotoBookDocument>;
+type MutableSpread = Draft<Spread>;
+type MutableElement = Draft<DocumentElement>;
+
+function allInteriorSpreads(document: MutableDocument): MutableSpread[] {
+  return document.spreads;
+}
+
+function findSpread(
+  document: MutableDocument,
+  spreadId: string,
+): { spread: MutableSpread; list: MutableSpread[]; index: number } {
+  const cover = document.cover;
+  if (cover.id === spreadId) return { spread: cover, list: [], index: -1 };
+  const list = allInteriorSpreads(document);
+  const index = list.findIndex((entry) => entry.id === spreadId);
+  if (index < 0) throw new CommandError(`Spread ${spreadId} does not exist.`);
+  return { spread: list[index] as MutableSpread, list, index };
+}
+
+function findElement(
+  document: MutableDocument,
+  elementId: string,
+): { element: MutableElement; spread: MutableSpread; spreadIndex: number } {
+  const spreads = [document.cover, ...document.spreads];
+  for (let spreadIndex = 0; spreadIndex < spreads.length; spreadIndex += 1) {
+    const spread = spreads[spreadIndex]! as MutableSpread;
+    const element = spread.elements.find((entry) => entry.id === elementId) as
+      MutableElement | undefined;
+    if (element) return { element, spread, spreadIndex };
+  }
+  throw new CommandError(`Element ${elementId} does not exist.`);
+}
+
+function syncPageCount(document: MutableDocument): void {
+  const count = document.spreads.reduce((sum, spread) => sum + spread.pages.length, 0);
+  document.product.pageCount = count;
+}
+
+function normaliseZ(spread: MutableSpread): void {
+  spread.elements.forEach((element, index) => {
+    element.z = index;
+  });
+}
+
+function cleanNumber(value: number, fallback = 0): number {
+  return Number.isFinite(value) ? value : fallback;
+}
+
+function sanitiseTextContent(content: string): string {
+  // Strip control characters that can corrupt rendering or downstream text fields.
+  // eslint-disable-next-line no-control-regex
+  return content.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").slice(0, 2000);
+}
+
+function applyCommandToDraft(document: MutableDocument, command: DocumentCommand): void {
+  switch (command.type) {
+    case "add-element": {
+      const { spread } = findSpread(document, command.spreadId);
+      if (spread.locked) throw new CommandError("This spread is locked.");
+      if (spread.elements.some((entry) => entry.id === command.element.id)) {
+        throw new CommandError(`Element ${command.element.id} already exists.`);
+      }
+      const next = structuredClone(command.element);
+      next.z = spread.elements.length;
+      spread.elements.push(next);
+      return;
+    }
+    case "add-elements": {
+      const { spread } = findSpread(document, command.spreadId);
+      if (spread.locked) throw new CommandError("This spread is locked.");
+      for (const element of command.elements) {
+        if (spread.elements.some((entry) => entry.id === element.id)) {
+          throw new CommandError(`Element ${element.id} already exists.`);
+        }
+        const next = structuredClone(element);
+        next.z = spread.elements.length;
+        spread.elements.push(next);
+      }
+      return;
+    }
+    case "move-elements": {
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        if (element.locked) continue;
+        element.x += cleanNumber(command.dxMm);
+        element.y += cleanNumber(command.dyMm);
+      }
+      return;
+    }
+    case "set-element-rect": {
+      const { element } = findElement(document, command.elementId);
+      if (element.locked) throw new CommandError("This element is locked.");
+      element.x = cleanNumber(command.x, element.x);
+      element.y = cleanNumber(command.y, element.y);
+      element.w = Math.max(1, cleanNumber(command.w, element.w));
+      element.h = Math.max(1, cleanNumber(command.h, element.h));
+      if (command.rotation !== undefined) element.rotation = cleanNumber(command.rotation);
+      return;
+    }
+    case "rotate-element": {
+      const { element } = findElement(document, command.elementId);
+      if (element.locked) throw new CommandError("This element is locked.");
+      element.rotation = cleanNumber(command.rotation);
+      return;
+    }
+    case "set-elements-rect": {
+      for (const entry of command.elements) {
+        const { element } = findElement(document, entry.elementId);
+        if (element.locked) continue;
+        element.x = cleanNumber(entry.x, element.x);
+        element.y = cleanNumber(entry.y, element.y);
+        element.w = Math.max(1, cleanNumber(entry.w, element.w));
+        element.h = Math.max(1, cleanNumber(entry.h, element.h));
+        element.rotation = cleanNumber(entry.rotation, element.rotation);
+      }
+      return;
+    }
+    case "set-element-locked": {
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        element.locked = command.locked;
+      }
+      return;
+    }
+    case "reorder-elements": {
+      for (const elementId of command.elementIds) {
+        const { element, spread } = findElement(document, elementId);
+        const index = spread.elements.findIndex((entry) => entry.id === element.id);
+        let target = index;
+        if (command.direction === "front") target = spread.elements.length - 1;
+        if (command.direction === "back") target = 0;
+        if (command.direction === "forward")
+          target = Math.min(spread.elements.length - 1, index + 1);
+        if (command.direction === "backward") target = Math.max(0, index - 1);
+        if (target !== index) {
+          spread.elements.splice(index, 1);
+          spread.elements.splice(target, 0, element);
+        }
+      }
+      for (const spread of [document.cover, ...document.spreads]) normaliseZ(spread);
+      return;
+    }
+    case "remove-elements": {
+      const ids = new Set(command.elementIds);
+      for (const spread of [document.cover, ...document.spreads]) {
+        spread.elements = spread.elements.filter((entry) => !ids.has(entry.id));
+        normaliseZ(spread);
+      }
+      return;
+    }
+    case "duplicate-elements": {
+      for (const elementId of command.elementIds) {
+        const { element, spread } = findElement(document, elementId);
+        const newId = command.newIds[elementId];
+        if (!newId) throw new CommandError(`No new id supplied for ${elementId}.`);
+        if (
+          [document.cover, ...document.spreads].some((entry) =>
+            entry.elements.some((el) => el.id === newId),
+          )
+        ) {
+          throw new CommandError(`Element ${newId} already exists.`);
+        }
+        const copy = structuredClone(current(element)) as MutableElement;
+        copy.id = newId;
+        copy.x += command.offsetMm ?? 5;
+        copy.y += command.offsetMm ?? 5;
+        copy.locked = false;
+        copy.z = spread.elements.length;
+        spread.elements.push(copy);
+      }
+      return;
+    }
+    case "set-spread-background": {
+      const { spread } = findSpread(document, command.spreadId);
+      spread.background = structuredClone(command.background);
+      return;
+    }
+    case "set-spread-locked": {
+      const { spread } = findSpread(document, command.spreadId);
+      spread.locked = command.locked;
+      return;
+    }
+    case "add-spread": {
+      if (command.spread.kind !== "interior") {
+        throw new CommandError("Only interior spreads can be added.");
+      }
+      const spread = structuredClone(command.spread);
+      if (spread.elements.some((entry) => entry.z < 0)) {
+        throw new CommandError("Element z-order must be non-negative.");
+      }
+      const afterIndex = command.afterSpreadId
+        ? document.spreads.findIndex((entry) => entry.id === command.afterSpreadId)
+        : document.spreads.length - 1;
+      document.spreads.splice(afterIndex + 1, 0, spread);
+      syncPageCount(document);
+      return;
+    }
+    case "duplicate-spread": {
+      const { spread, index } = findSpread(document, command.spreadId);
+      if (index < 0) throw new CommandError("Duplicate the cover using theme tools instead.");
+      const copy = structuredClone(current(spread)) as MutableSpread;
+      copy.id = command.newSpreadId;
+      copy.pages.forEach((page, pageIndex) => {
+        const nextId = command.newPageIds[pageIndex];
+        if (!nextId) throw new CommandError("Every copied page needs a new id.");
+        page.id = nextId;
+      });
+      copy.elements.forEach((element) => {
+        const nextId = command.newElementIds[element.id];
+        if (!nextId) throw new CommandError("Every copied element needs a new id.");
+        element.id = nextId;
+      });
+      document.spreads.splice(index + 1, 0, copy);
+      syncPageCount(document);
+      return;
+    }
+    case "remove-spread": {
+      const { list, index } = findSpread(document, command.spreadId);
+      if (index < 0) throw new CommandError("The cover cannot be removed.");
+      if (list.length <= 1) throw new CommandError("A book needs at least one spread.");
+      list.splice(index, 1);
+      syncPageCount(document);
+      return;
+    }
+    case "move-spread": {
+      const { spread, list, index } = findSpread(document, command.spreadId);
+      if (index < 0) throw new CommandError("The cover cannot be reordered.");
+      const target = Math.max(0, Math.min(list.length - 1, Math.trunc(command.toIndex)));
+      if (target === index) return;
+      list.splice(index, 1);
+      list.splice(target, 0, spread);
+      return;
+    }
+    case "set-product": {
+      document.product = structuredClone(command.product);
+      return;
+    }
+    case "set-cover-spine": {
+      document.cover.spineWidthMm = Math.max(0, cleanNumber(command.widthMm));
+      return;
+    }
+    case "update-text": {
+      const { element } = findElement(document, command.elementId);
+      if (element.type !== "text") throw new CommandError("That element is not text.");
+      if (command.content !== undefined) element.content = sanitiseTextContent(command.content);
+      if (command.style) element.style = { ...element.style, ...structuredClone(command.style) };
+      return;
+    }
+    case "update-photo": {
+      const { element } = findElement(document, command.elementId);
+      if (element.type !== "photo-frame") throw new CommandError("That element is not a photo.");
+      if (command.photoId !== undefined) element.photoId = command.photoId;
+      if (command.crop) element.crop = { ...element.crop, ...structuredClone(command.crop) };
+      if (command.adjustments) {
+        element.adjustments = { ...element.adjustments, ...structuredClone(command.adjustments) };
+      }
+      return;
+    }
+    case "update-shape": {
+      const { element } = findElement(document, command.elementId);
+      if (element.type !== "shape") throw new CommandError("That element is not a shape.");
+      const { id: _id, type: _type, ...patch } = command.patch;
+      Object.assign(element, structuredClone(patch));
+      return;
+    }
+    case "set-cover": {
+      if (command.cover.kind !== "cover") throw new CommandError("Cover kind must be cover.");
+      document.cover = structuredClone(command.cover);
+      return;
+    }
+    default: {
+      const exhaustive: never = command;
+      throw new CommandError(`Unknown command: ${String(exhaustive)}`);
+    }
+  }
+}
+
+export function applyCommand(
+  document: PhotoBookDocument,
+  command: DocumentCommand,
+  options: { validate?: boolean } = {},
+): CommandResult {
+  const [next, patches, inversePatches] = produceWithPatches(document, (draft) => {
+    applyCommandToDraft(draft, command);
+  });
+  const candidate = next as PhotoBookDocument;
+  if (options.validate !== false) {
+    const parsed = documentSchema.safeParse(candidate);
+    if (!parsed.success) {
+      throw new CommandError(parsed.error.issues.map((issue) => issue.message).join("; "));
+    }
+    return { document: parsed.data, patches, inversePatches };
+  }
+  return { document: candidate, patches, inversePatches };
+}
+
+export function applyPatches(document: PhotoBookDocument, patches: Patch[]): PhotoBookDocument {
+  if (patches.length === 0) return document;
+  return documentSchema.parse(immerApplyPatches(document, patches));
+}
+
+export const commandLabels: Record<DocumentCommand["type"], string> = {
+  "add-element": "Add element",
+  "add-elements": "Add elements",
+  "move-elements": "Move",
+  "set-element-rect": "Transform",
+  "rotate-element": "Rotate",
+  "set-elements-rect": "Transform",
+  "set-element-locked": "Lock",
+  "reorder-elements": "Reorder",
+  "remove-elements": "Delete",
+  "duplicate-elements": "Duplicate",
+  "set-spread-background": "Background",
+  "set-spread-locked": "Lock spread",
+  "add-spread": "Add spread",
+  "duplicate-spread": "Duplicate spread",
+  "remove-spread": "Remove spread",
+  "move-spread": "Reorder spread",
+  "set-product": "Product settings",
+  "set-cover-spine": "Spine width",
+  "update-text": "Edit text",
+  "update-photo": "Edit photo",
+  "update-shape": "Edit shape",
+  "set-cover": "Cover",
+};
+
+export function createId(prefix: string): string {
+  const value =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `${prefix}-${value}`;
+}
+
+export function textElement(input: Partial<TextElement> & { id?: string }): TextElement {
+  return {
+    id: input.id ?? createId("text"),
+    type: "text",
+    x: input.x ?? 20,
+    y: input.y ?? 20,
+    w: input.w ?? 80,
+    h: input.h ?? 24,
+    rotation: input.rotation ?? 0,
+    z: input.z ?? 0,
+    locked: input.locked ?? false,
+    opacity: input.opacity ?? 1,
+    content: sanitiseTextContent(input.content ?? "Your words"),
+    style: {
+      fontFamily: "Manrope",
+      fontSizePt: 14,
+      weight: 500,
+      italic: false,
+      color: "#1f2937",
+      align: "left",
+      lineHeight: 1.25,
+      letterSpacingPt: 0,
+      verticalAlign: "top",
+      textStyle: "body",
+      ...input.style,
+    },
+  };
+}
+
+export function photoElement(
+  input: Partial<PhotoFrameElement> & { id?: string },
+): PhotoFrameElement {
+  return {
+    id: input.id ?? createId("photo"),
+    type: "photo-frame",
+    x: input.x ?? 20,
+    y: input.y ?? 20,
+    w: input.w ?? 80,
+    h: input.h ?? 80,
+    rotation: input.rotation ?? 0,
+    z: input.z ?? 0,
+    locked: input.locked ?? false,
+    opacity: input.opacity ?? 1,
+    photoId: input.photoId ?? null,
+    crop: {
+      x: 0,
+      y: 0,
+      w: 1,
+      h: 1,
+      zoom: 1,
+      ...input.crop,
+    },
+    adjustments: {
+      brightness: 0,
+      contrast: 0,
+      saturation: 0,
+      warmth: 0,
+      tint: 0,
+      highlights: 0,
+      shadows: 0,
+      sharpness: 0,
+      vignette: 0,
+      blackAndWhite: false,
+      ...input.adjustments,
+    },
+    border: { widthMm: 0, color: "#ffffff", ...input.border },
+    shadow: input.shadow ?? false,
+  };
+}
+
+export function shapeElement(
+  shape: ShapeElement["shape"],
+  input: Partial<ShapeElement> & { id?: string } = {},
+): ShapeElement {
+  return {
+    id: input.id ?? createId("shape"),
+    type: "shape",
+    shape,
+    x: input.x ?? 20,
+    y: input.y ?? 20,
+    w: input.w ?? 60,
+    h: input.h ?? 40,
+    rotation: input.rotation ?? 0,
+    z: input.z ?? 0,
+    locked: input.locked ?? false,
+    opacity: input.opacity ?? 1,
+    fill: input.fill ?? "#e7d8c9",
+    stroke: input.stroke ?? "#4b4038",
+    strokeWidthMm: input.strokeWidthMm ?? 0,
+    radiusMm: input.radiusMm ?? 0,
+  };
+}

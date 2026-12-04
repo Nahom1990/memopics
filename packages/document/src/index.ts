@@ -1,7 +1,26 @@
-/**
- * Placeholder for the shared document model (Phase 4).
- *
- * One versioned Zod schema will be consumed by the editor, Smart creation,
- * proofing and the PDF renderer. No domain code is implemented in Phase 0.
- */
-export const DOCUMENT_PACKAGE = "@photobook/document" as const;
+import { z } from "zod";
+
+import { defaultProductRules } from "@photobook/projects";
+
+export * from "./types";
+export * from "./units";
+export * from "./commands";
+export * from "./history";
+export * from "./validation";
+export * from "./migrations";
+export * from "./create";
+
+import { documentSchema, type PhotoBookDocument } from "./types";
+
+export function documentJsonSchema(): Record<string, unknown> {
+  return z.toJSONSchema(documentSchema, { target: "draft-2020-12" }) as Record<string, unknown>;
+}
+
+export function documentRules() {
+  return defaultProductRules;
+}
+
+export type DocumentEditorState = {
+  document: PhotoBookDocument;
+  revision: number;
+};
