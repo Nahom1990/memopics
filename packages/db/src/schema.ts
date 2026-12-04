@@ -10,6 +10,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -35,6 +36,22 @@ export const templateStatusEnum = pgEnum("template_status", ["draft", "published
 export const projectStatusEnum = pgEnum("project_status", ["draft", "archived"]);
 
 export const fileStatusEnum = pgEnum("file_status", ["pending", "ready", "failed"]);
+
+export const photoStateEnum = pgEnum("photo_state", [
+  "uploading",
+  "processing",
+  "ready",
+  "warning",
+  "failed",
+]);
+
+export const uploadSessionStateEnum = pgEnum("upload_session_state", [
+  "initiated",
+  "uploading",
+  "completed",
+  "aborted",
+  "expired",
+]);
 
 export const users = pgTable(
   "users",
@@ -254,18 +271,156 @@ export const projects = pgTable(
     title: text("title").notNull(),
     status: projectStatusEnum("status").default("draft").notNull(),
     productConfig: jsonb("product_config").$type<Record<string, unknown>>().default({}).notNull(),
+    lastEditedAt: timestamp("last_edited_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
     index("projects_user_id_idx").on(table.userId),
     index("projects_guest_session_id_idx").on(table.guestSessionId),
+    index("projects_last_edited_at_idx").on(table.lastEditedAt),
     check(
       "projects_owner_check",
       sql`(${table.userId} IS NOT NULL) OR (${table.guestSessionId} IS NOT NULL)`,
     ),
   ],
 );
+
+export const projectProductConfigs = pgTable(
+  "project_product_configs",
+  {
+    projectId: uuid("project_id")
+      .primaryKey()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    sizeKey: text("size_key").notNull(),
+    bindingKey: text("binding_key").notNull(),
+    coverKey: text("cover_key").notNull(),
+    pageCount: integer("page_count").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    check("project_product_configs_page_count_check", sql`${table.pageCount} BETWEEN 4 AND 400`),
+  ],
+);
+
+export const photos = pgTable(
+  "photos",
+  {
+    id: id(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    originalBucket: text("original_bucket").notNull(),
+    originalKey: text("original_key").notNull(),
+    originalFilename: text("original_filename").notNull(),
+    originalSizeBytes: bigint("original_size_bytes", { mode: "number" }).notNull(),
+    declaredMimeType: text("declared_mime_type").notNull(),
+    detectedMimeType: text("detected_mime_type"),
+    state: photoStateEnum("state").default("uploading").notNull(),
+    width: integer("width"),
+    height: integer("height"),
+    capturedAt: timestamp("captured_at", { withTimezone: true }),
+    cameraMake: text("camera_make"),
+    cameraModel: text("camera_model"),
+    lens: text("lens"),
+    exif: jsonb("exif").$type<Record<string, unknown>>().default({}).notNull(),
+    perceptualHash: text("perceptual_hash"),
+    blurScore: real("blur_score"),
+    exposure: jsonb("exposure").$type<Record<string, unknown>>().default({}).notNull(),
+    dominantColors: jsonb("dominant_colors").$type<unknown[]>().default([]).notNull(),
+    dpi: jsonb("dpi").$type<Record<string, unknown>>().default({}).notNull(),
+    warnings: jsonb("warnings")
+      .$type<Array<{ code: string; message: string }>>()
+      .default([])
+      .notNull(),
+    failureReason: text("failure_reason"),
+    faceBoxes: jsonb("face_boxes").$type<unknown[] | null>(),
+    processingStartedAt: timestamp("processing_started_at", { withTimezone: true }),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("photos_original_key_unique").on(table.originalBucket, table.originalKey),
+    index("photos_project_id_idx").on(table.projectId),
+    index("photos_project_state_idx").on(table.projectId, table.state),
+    index("photos_project_hash_idx").on(table.projectId, table.perceptualHash),
+    index("photos_processing_started_idx").on(table.processingStartedAt),
+    check("photos_size_nonnegative", sql`${table.originalSizeBytes} >= 0`),
+    check(
+      "photos_dimensions_positive",
+      sql`(${table.width} IS NULL OR ${table.width} > 0) AND (${table.height} IS NULL OR ${table.height} > 0)`,
+    ),
+  ],
+);
+
+export const photoDerivatives = pgTable(
+  "photo_derivatives",
+  {
+    id: id(),
+    photoId: uuid("photo_id")
+      .notNull()
+      .references(() => photos.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    bucket: text("bucket").notNull(),
+    objectKey: text("object_key").notNull(),
+    mimeType: text("mime_type").notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("photo_derivatives_photo_kind_unique").on(table.photoId, table.kind),
+    index("photo_derivatives_photo_id_idx").on(table.photoId),
+    check("photo_derivatives_kind_check", sql`${table.kind} IN ('thumb', 'preview', 'edit')`),
+    check("photo_derivatives_size_nonnegative", sql`${table.sizeBytes} >= 0`),
+  ],
+);
+
+export const uploadSessions = pgTable(
+  "upload_sessions",
+  {
+    id: id(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    photoId: uuid("photo_id")
+      .notNull()
+      .references(() => photos.id, { onDelete: "cascade" }),
+    s3UploadId: text("s3_upload_id").notNull(),
+    bucket: text("bucket").notNull(),
+    objectKey: text("object_key").notNull(),
+    partSizeBytes: integer("part_size_bytes").notNull(),
+    totalParts: integer("total_parts").notNull(),
+    declaredSizeBytes: bigint("declared_size_bytes", { mode: "number" }).notNull(),
+    declaredMimeType: text("declared_mime_type").notNull(),
+    state: uploadSessionStateEnum("state").default("initiated").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("upload_sessions_photo_unique").on(table.photoId),
+    index("upload_sessions_project_id_idx").on(table.projectId),
+    index("upload_sessions_state_expires_idx").on(table.state, table.expiresAt),
+    check(
+      "upload_sessions_parts_positive",
+      sql`${table.partSizeBytes} > 0 AND ${table.totalParts} > 0`,
+    ),
+    check("upload_sessions_size_nonnegative", sql`${table.declaredSizeBytes} >= 0`),
+  ],
+);
+
+export const featureFlags = pgTable("feature_flags", {
+  key: text("key").primaryKey(),
+  enabled: boolean("enabled").default(false).notNull(),
+  description: text("description"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}).notNull(),
+  updatedAt: updatedAt(),
+});
 
 export const files = pgTable(
   "files",
@@ -342,6 +497,11 @@ export const schema = {
   templateGroups,
   siteSettings,
   projects,
+  projectProductConfigs,
+  photos,
+  photoDerivatives,
+  uploadSessions,
+  featureFlags,
   files,
   idempotencyKeys,
   auditLog,
@@ -355,3 +515,9 @@ export type CatalogGroup = typeof catalogGroups.$inferSelect;
 export type Series = typeof series.$inferSelect;
 export type Template = typeof templates.$inferSelect;
 export type SiteSetting = typeof siteSettings.$inferSelect;
+export type Project = typeof projects.$inferSelect;
+export type ProjectProductConfig = typeof projectProductConfigs.$inferSelect;
+export type Photo = typeof photos.$inferSelect;
+export type PhotoDerivative = typeof photoDerivatives.$inferSelect;
+export type UploadSession = typeof uploadSessions.$inferSelect;
+export type FeatureFlag = typeof featureFlags.$inferSelect;
