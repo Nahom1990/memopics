@@ -169,7 +169,7 @@ Routes:
   price-from. Detail pages are ISR with `generateStaticParams`.
 - `/faq` and `/about` — API-sourced copy, native accessible accordion and JSON-LD.
 - `/legal/*` — visible drafts marked “Draft, not yet legally reviewed”.
-- `/start?template=…` — Phase 3 stub reached from every “Start my design” CTA.
+- `/start?template=…` — product configurator reached from every “Start my design” CTA.
 
 Storefront details:
 
@@ -194,6 +194,60 @@ Storefront details:
   LCP **1.6 s**, CLS **0**, initial JS **162,987 B**; all budgets pass.
 - `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm
 test:coverage`, `pnpm api:check` and `pnpm build` pass.
+
+## Phase 3 projects and uploads
+
+Routes:
+
+- `/start?template=…` — size, binding, cover and page count with data-driven
+  validation and plain-language reasons for impossible combinations.
+- `/projects/[id]/upload` — incremental batches, drag/drop, picker, mobile
+  camera roll, paste, per-file progress, pause/resume, cancel, retry and remove.
+  Continue unlocks at 20 `ready`/`warning` photos.
+- `/projects/[id]/mode` — manual path plus a visible, disabled Smart path marked
+  “Coming soon”.
+- `/projects/[id]/editor` — Phase 4 placeholder listing the project photos.
+- `/projects` — guest/user drafts with thumbnail, template, photo count, last
+  edit, resume and delete.
+- `GET /v1/projects/:id/events` — authenticated SSE snapshots with client
+  polling fallback and reconnect.
+
+Uploads go directly from the browser to private S3-compatible storage with
+presigned multipart URLs. The API signs exact parts, verifies completion with
+`ListParts`, and enqueues an idempotent BullMQ image job. The worker verifies
+magic bytes, handles HEIC, orientation, EXIF/GPS capture (GPS never exposed),
+image-bomb limits, sRGB derivatives, pHash/duplicate flags, blur/exposure and
+per-size DPI. Architecture details are in ADRs
+[0008](docs/adr/0008-signed-storage-urls.md)–[0011](docs/adr/0011-photo-queue.md);
+the abuse model is in
+[`docs/security/upload-threat-model.md`](docs/security/upload-threat-model.md).
+
+Local storage uses MinIO. Point `S3_PUBLIC_ENDPOINT` at the browser-reachable
+origin (`http://localhost:9000` outside Docker) while containers use
+`http://minio:9000`. Bucket creation is in
+`infra/minio/create-buckets.sh`; buckets stay private.
+
+Phase 3 evidence:
+
+- full `pnpm test`: **172 passed, 3 skipped**; the skips are Docker-only integration suites that run with `pnpm test:postgres`.
+- storefront Playwright against the production build: **45 passed, 1 skipped**.
+- Phase 3 Playwright: **7 passed** — 5+15 batches and counter, failed upload/retry,
+  refresh resume, offline/online, 360 px keyboard flow, guest claim and delete
+  cleanup, and axe checks.
+- Browser flow: 20 real JPEGs reached `warning`/ready, thumbnails and worker
+  derivatives generated, no console errors.
+- Postgres + MinIO + Valkey testcontainers: DB migrations **1 passed**, API
+  upload/IDOR integration **2 passed**.
+- 50 concurrent local small uploads: end-to-end upload p95 **1.55 s**, all 50
+  processed in **7.7 s** (`scripts/upload-load.mjs`).
+- `pnpm api:check`, typecheck, lint and the full test suite pass; storefront
+  Lighthouse budgets are unchanged and pass: Home **0.99** performance, LCP
+  **1.6 s**, CLS **0**, initial JS **163,650 B**; accessibility and SEO **1.0**
+  on all storefront pages. DevTools throttling is the gate; Lantern/simulate
+  reports a noisier simulated LCP (**3.5–4.1 s** on Home and detail) and is
+  recorded only for comparison.
+- Screenshots at 360/768/1280 px:
+  [`docs/screenshots/phase-3/`](docs/screenshots/phase-3/).
 
 ## Environment and owner placeholders
 
