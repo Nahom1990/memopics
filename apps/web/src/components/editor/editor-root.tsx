@@ -1,0 +1,36 @@
+"use client";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
+import { useState } from "react";
+
+import { EditorLoading } from "./editor-loading";
+
+const EditorWorkspace = dynamic(
+  () => import("./editor-workspace").then((module) => module.EditorWorkspace),
+  {
+    ssr: false,
+    loading: () => <EditorLoading />,
+  },
+);
+
+export function EditorRoot({ projectId }: { projectId: string }) {
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 30_000,
+            refetchOnWindowFocus: false,
+            retry: 1,
+          },
+        },
+      }),
+  );
+
+  return (
+    <QueryClientProvider client={client}>
+      <EditorWorkspace projectId={projectId} />
+    </QueryClientProvider>
+  );
+}
