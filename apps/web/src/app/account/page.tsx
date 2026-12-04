@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
+import { ButtonLink } from "@/components/button-link";
 import { auth, signOut } from "@/auth";
 
 export const metadata: Metadata = {
@@ -47,11 +48,14 @@ export default async function AccountPage() {
         </div>
       </dl>
 
-      <form action={signOutAction} className="mt-8">
-        <Button type="submit" variant="secondary">
-          {t("signOut")}
-        </Button>
-      </form>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <ButtonLink href="/projects">{t("projects")}</ButtonLink>
+        <form action={signOutAction}>
+          <Button type="submit" variant="secondary">
+            {t("signOut")}
+          </Button>
+        </form>
+      </div>
     </div>
   );
 }
