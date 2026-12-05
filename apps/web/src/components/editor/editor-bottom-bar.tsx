@@ -291,7 +291,7 @@ export function EditorBottomBar({ project }: { project: ProjectDetail }) {
           <button
             type="button"
             className="hidden min-w-12 rounded px-1 text-center text-[11px] font-semibold text-ink-700 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 lg:block"
-            aria-label={t("zoomFit")}
+            aria-label={`${Math.round(zoom * 100)}% — ${t("zoomFit")}`}
             title={t("zoomFit")}
             onClick={() => setZoom(1)}
           >
