@@ -580,7 +580,8 @@ the document routes are used.
 - Playwright: default storefront/a11y suite **46 tests, 1 intentionally
   skipped**; Phase 3 **7/7 passed**; Phase 4 **4/4 passed** (photo add/move,
   text edit, layout apply, undo/redo, autosave reload, offline sync, conflict
-  keep-mine, phone notice). The Phase 3 upload test now opens the real editor.
+  keep-mine, phone notice). The Phase 3 upload test now opens the real editor;
+  the desktop editor chrome is axe-scanned with the canvas excluded.
 - `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and production
   `pnpm build` pass for all 14 packages.
 - Lighthouse (production build, mobile): Home **0.98** performance, LCP
@@ -615,12 +616,15 @@ the document routes are used.
   strip and keyboard shortcuts are accessible; the canvas itself is a visual
   surface with an ARIA description. A richer non-visual editing model is a
   later enhancement.
+- **Physical-device frame timing is a Phase 5 hardware check.** The Phase 4
+  gate uses the 40-photo canvas spike plus interaction E2E and Lighthouse; no
+  target mid-range tablet was available in this environment.
 
 ---
 
 ## Changelog
 
-- **2026-12-05** — Phase 4 complete: Stage 4B elements, panels, layout/theme libraries, binding-aware pages, end papers, revisioned document API, patch autosave, offline/conflict handling, Phase 4 Playwright suite, ADRs 0015–0016 and the full quality gate. Commits `37e0336..884bf6d`.
+- **2026-12-05** — Phase 4 complete: Stage 4B elements, panels, layout/theme libraries, binding-aware pages, end papers, revisioned document API, patch autosave, offline/conflict handling, Phase 4 Playwright suite, ADRs 0015–0016 and the full quality gate. Commits `37e0336..974bc4e`.
 - **2026-12-04** — Phase 4 Stage 4A: document schema/commands/history package, Konva canvas decision and spike, lazy editor shell, manual canvas, responsive phone notice, screenshots, ADRs 0013–0014 and quality gate.
 - **2026-12-04** — Recorded owner privacy/data answers in ADR 0012 and the Phase 3 resolved decisions.
 - **2026-12-04** — Phase 3 complete: project configurator, guest/user drafts, direct-to-S3 resumable uploads, image worker pipeline, SSE progress, mode choice, cleanup, IDOR/security tests, MinIO integration, Phase 3 CI and screenshots.
