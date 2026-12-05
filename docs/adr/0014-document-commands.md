@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-04
 - **Deciders:** Platform engineering
-- **Related:** ADR 0013, a Phase 4B autosave/conflict ADR, `spec.md` §10, `plan.md` Phase 4 tasks 4.2–4.3
+- **Related:** ADR 0013, ADR 0015, ADR 0016, `spec.md` §10, `plan.md` Phase 4 tasks 4.2–4.3
 
 ## Context
 
@@ -45,8 +45,8 @@ directly would make undo, validation and persistence impossible to reason about.
 - Patches expose internal paths such as `spreads.0.elements.1.x`. They are an
   internal persistence format for now; any remote replay must carry the
   document revision and reject stale bases.
-- A remote conflict cannot be resolved by blindly applying patches. Stage 4B
-  will use the revision and an explicit conflict policy in ADR 0016.
+- A remote conflict cannot be resolved by blindly applying patches. Stage 4B uses the revision and the explicit conflict policy in ADR 0016; regular
+  autosaves send the patch stream to the server.
 - Documents stay small because deltas are small. The 5 MB guard is still
   necessary for pathological documents with thousands of elements.
 - Commands are testable without a browser. The Phase 4A tests cover arbitrary
