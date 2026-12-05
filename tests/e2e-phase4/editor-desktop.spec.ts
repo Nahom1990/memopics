@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
 
@@ -52,6 +53,17 @@ async function openEditorWithPhoto(page: Page): Promise<string> {
   return projectId;
 }
 
+async function expectNoSeriousAxeViolations(page: Page): Promise<void> {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])
+    .exclude('[role="application"]')
+    .analyze();
+  const blocking = results.violations.filter(
+    (violation) => violation.impact === "serious" || violation.impact === "critical",
+  );
+  expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
+}
+
 async function readSnapshot(page: Page, projectId: string): Promise<Snapshot | null> {
   return page.evaluate((key) => {
     const raw = window.localStorage.getItem(key);
@@ -97,6 +109,7 @@ async function forceSave(
 test.describe("Phase 4 manual editor", () => {
   test("edits, lays out, undoes and restores a server-saved book", async ({ page }) => {
     const projectId = await openEditorWithPhoto(page);
+    await expectNoSeriousAxeViolations(page);
     const initial = await waitForSaved(page, projectId);
     const initialFrameCount = initial.document.spreads.flatMap((spread) => spread.pages).length;
     expect(initialFrameCount).toBeGreaterThan(0);
