@@ -21,6 +21,7 @@ coverage/
 # Test output
 playwright-report/
 playwright-report-phase3/
+playwright-report-phase4/
 test-results/
 blob-report/
 
