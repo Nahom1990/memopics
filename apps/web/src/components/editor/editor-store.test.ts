@@ -1,4 +1,5 @@
-import { createStarterDocument, type PhotoBookDocument } from "@photobook/document";
+import { createStarterDocument, defaultThemes, type PhotoBookDocument } from "@photobook/document";
+import { layouts } from "@photobook/layout";
 import type { ProductConfig } from "@photobook/projects";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -192,5 +193,114 @@ describe("editor store navigation", () => {
 
     useEditorStore.getState().goPrevious();
     expect(useEditorStore.getState().view).toEqual({ kind: "cover" });
+  });
+});
+
+describe("editor store stage 4b actions", () => {
+  it("adds and edits stickers and QR codes", () => {
+    useEditorStore.getState().addSticker("sticker-sun", "#b24f2d");
+    let state = useEditorStore.getState();
+    const sticker = state.document!.spreads[0]!.elements.find(
+      (element) => element.type === "sticker",
+    );
+    expect(sticker).toMatchObject({ type: "sticker", assetId: "sticker-sun", tint: "#b24f2d" });
+    expect(state.selectedIds).toEqual([sticker!.id]);
+
+    state.updateSticker(sticker!.id, { tint: "#1d4ed8" });
+    state = useEditorStore.getState();
+    expect(
+      state.document!.spreads[0]!.elements.find((element) => element.id === sticker!.id),
+    ).toMatchObject({ tint: "#1d4ed8" });
+
+    state.addQr("https://example.com/story");
+    state = useEditorStore.getState();
+    const qr = state.document!.spreads[0]!.elements.find((element) => element.type === "qr-code");
+    expect(qr).toMatchObject({ type: "qr-code", url: "https://example.com/story" });
+    state.updateQr(qr!.id, { foreground: "#111827" });
+    expect(
+      useEditorStore
+        .getState()
+        .document!.spreads[0]!.elements.find((element) => element.id === qr!.id),
+    ).toMatchObject({ foreground: "#111827" });
+  });
+
+  it("applies a whole-book theme and a layout", () => {
+    const theme = defaultThemes[1]!;
+    useEditorStore.getState().applyTheme(theme);
+    let state = useEditorStore.getState();
+    expect(state.document!.theme.id).toBe(theme.id);
+
+    const layout = layouts.find((entry) => entry.kind === "one-page" && entry.photoCount === 2)!;
+    state.setActivePage(1);
+    state.applyLayout(layout);
+    state = useEditorStore.getState();
+    expect(state.document!.spreads[0]!.layoutId).toBe(layout.id);
+    expect(
+      state.document!.spreads[0]!.elements.filter((element) => element.type === "photo-frame"),
+    ).toHaveLength(2);
+  });
+
+  it("reorders spreads and preserves history when adopting a server revision", () => {
+    const state = useEditorStore.getState();
+    const secondId = state.document!.spreads[1]!.id;
+    state.setView({ kind: "interior", index: 1 });
+    state.moveSpread(0);
+    let next = useEditorStore.getState();
+    expect(next.document!.spreads[0]!.id).toBe(secondId);
+    expect(next.view).toEqual({ kind: "interior", index: 0 });
+
+    const historyBefore = next.historyItems.length;
+    const saved = { ...next.document!, revision: 7 };
+    next.markSavedDocument(saved);
+    next = useEditorStore.getState();
+    expect(next.document!.revision).toBe(7);
+    expect(next.saveStatus).toBe("saved");
+    expect(next.historyItems).toHaveLength(historyBefore);
+    const firstId = next.document!.spreads[0]!.id;
+    next.undo();
+    next = useEditorStore.getState();
+    expect(next.document!.spreads[0]!.id).not.toBe(firstId);
+    expect(next.document!.revision).toBe(7);
+  });
+
+  it("replaces the document from the server and clears selection", () => {
+    const state = useEditorStore.getState();
+    const remote = { ...state.document!, revision: 12, updatedAt: "2026-12-04T02:00:00.000Z" };
+    state.select(state.document!.spreads[0]!.elements[0]!.id);
+    state.replaceDocumentFromServer(remote);
+    const next = useEditorStore.getState();
+    expect(next.document!.revision).toBe(12);
+    expect(next.selectedIds).toEqual([]);
+    expect(next.view).toEqual({ kind: "interior", index: 0 });
+    expect(next.saveStatus).toBe("saved");
+  });
+});
+
+describe("photo assets", () => {
+  it("registers a new photo in the document asset manifest", () => {
+    useEditorStore.getState().setActivePage(1);
+    useEditorStore.getState().addPhoto("photo-new", {
+      widthPx: 3200,
+      heightPx: 2400,
+      dpi: 300,
+    });
+    const state = useEditorStore.getState();
+    expect(state.document!.assets["photo-new"]).toMatchObject({
+      photoId: "photo-new",
+      widthPx: 3200,
+      heightPx: 2400,
+      dpi: 300,
+    });
+    expect(state.selectedIds).toHaveLength(1);
+  });
+
+  it("refuses to place elements on end papers", () => {
+    const state = useEditorStore.getState();
+    const before = state.document!.spreads[0]!.elements.length;
+    state.setPageMode(true);
+    state.setActivePage(0);
+    state.addText("Nope");
+    expect(useEditorStore.getState().document!.spreads[0]!.elements).toHaveLength(before);
+    expect(useEditorStore.getState().notice).toContain("End papers");
   });
 });

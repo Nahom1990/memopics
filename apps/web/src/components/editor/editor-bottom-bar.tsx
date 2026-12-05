@@ -83,6 +83,7 @@ export function EditorBottomBar({ project }: { project: ProjectDetail }) {
   const addSpread = useEditorStore((state) => state.addSpread);
   const duplicateSpread = useEditorStore((state) => state.duplicateSpread);
   const removeSpread = useEditorStore((state) => state.removeSpread);
+  const moveSpread = useEditorStore((state) => state.moveSpread);
   const [overviewOpen, setOverviewOpen] = useState(false);
 
   const photoUrls = new Map(
@@ -188,11 +189,25 @@ export function EditorBottomBar({ project }: { project: ProjectDetail }) {
               <button
                 key={spread.id}
                 type="button"
+                draggable
                 aria-current={selected ? "page" : undefined}
                 className={`flex w-24 shrink-0 flex-col items-center gap-1 rounded-md p-1 text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
                   selected ? "bg-brand-50 text-brand-800" : "text-ink-600 hover:bg-surface-muted"
                 }`}
                 onClick={() => setView({ kind: "interior", index })}
+                onDragStart={(event) => {
+                  event.dataTransfer.setData("application/x-luma-spread", String(index));
+                  event.dataTransfer.effectAllowed = "move";
+                }}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const from = Number(event.dataTransfer.getData("application/x-luma-spread"));
+                  if (Number.isInteger(from) && from !== index) {
+                    setView({ kind: "interior", index: from });
+                    moveSpread(index);
+                  }
+                }}
               >
                 <SpreadThumb spread={spread} photoUrls={photoUrls} className="w-16" />
                 <span>{t("pagesRange", { from: String(from), to: String(to) })}</span>
@@ -236,6 +251,30 @@ export function EditorBottomBar({ project }: { project: ProjectDetail }) {
             disabled={!activeSpread || document.spreads.length <= 1}
           >
             <TrashIcon className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="hidden h-10 w-10 sm:inline-flex"
+            aria-label={t("moveSpreadBack")}
+            title={t("moveSpreadBack")}
+            onClick={() => view.kind === "interior" && moveSpread(view.index - 1)}
+            disabled={view.kind !== "interior" || view.index <= 0}
+          >
+            <ChevronLeftIcon className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="hidden h-10 w-10 sm:inline-flex"
+            aria-label={t("moveSpreadForward")}
+            title={t("moveSpreadForward")}
+            onClick={() => view.kind === "interior" && moveSpread(view.index + 1)}
+            disabled={view.kind !== "interior" || view.index >= document.spreads.length - 1}
+          >
+            <ChevronRightIcon className="h-4 w-4" />
           </Button>
           <span className="mx-1 hidden h-6 w-px bg-line sm:block" aria-hidden />
           <Button

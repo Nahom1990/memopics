@@ -44,6 +44,7 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
   const setHistoryOpen = useEditorStore((state) => state.setHistoryOpen);
   const historyItems = useEditorStore((state) => state.historyItems);
   const jumpToHistory = useEditorStore((state) => state.jumpToHistory);
+  const requestSave = useEditorStore((state) => state.requestSave);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
 
@@ -58,12 +59,14 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
 
   const saveLabel =
     saveStatus === "saving"
-      ? t("savingLocally")
+      ? t("saving")
       : saveStatus === "unsaved"
         ? t("unsaved")
-        : saveStatus === "error"
-          ? (saveMessage ?? t("saveError"))
-          : t("savedLocally");
+        : saveStatus === "offline"
+          ? t("savedOffline")
+          : saveStatus === "error"
+            ? (saveMessage ?? t("saveError"))
+            : t("saved");
 
   return (
     <header className="relative z-20 flex min-h-14 min-w-0 items-center gap-1 overflow-hidden border-b border-line bg-surface-raised/95 px-2 py-1.5 shadow-soft backdrop-blur sm:gap-2 sm:px-3">
@@ -149,6 +152,19 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
         )}
         <span className="max-w-32 truncate">{saveLabel}</span>
       </div>
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="h-9 w-9"
+        aria-label={t("save")}
+        title={t("save")}
+        disabled={saveStatus === "saving"}
+        onClick={requestSave}
+      >
+        <SaveIcon className="h-4 w-4" />
+      </Button>
 
       <Button
         type="button"

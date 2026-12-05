@@ -8,15 +8,32 @@ import {
   type PhotoBookDocument,
 } from "@photobook/document";
 import type { ProductConfig } from "@photobook/projects";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@photobook/ui";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useCopy } from "@/components/client-copy";
-import { fetchProject, problemMessage } from "@/lib/project-client";
+import {
+  DocumentConflictError,
+  fetchDocument,
+  fetchProject,
+  problemMessage,
+  saveDocument,
+  type ProjectDetail,
+  type SavedDocument,
+} from "@/lib/project-client";
 
 import { EditorBottomBar } from "./editor-bottom-bar";
 import { EditorCanvas } from "./editor-canvas";
-import { CheckCircleIcon, SaveIcon } from "./editor-icons";
+import { EditorInspector } from "./editor-inspector";
 import { EditorLeftRail } from "./editor-left-rail";
 import { EditorLoading } from "./editor-loading";
 import { useEditorStore } from "./editor-store";
@@ -32,87 +49,252 @@ const fallbackConfig: ProductConfig = {
   pageCount: 24,
 };
 
+interface LocalSnapshot {
+  document: PhotoBookDocument;
+  revision: number;
+  pending: boolean;
+  savedAt: string;
+}
+
 function localKey(projectId: string): string {
   return `luma:editor:${projectId}`;
 }
 
-function readLocalDocument(projectId: string): PhotoBookDocument | null {
+function readLocalSnapshot(projectId: string): LocalSnapshot | null {
+  if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(localKey(projectId));
     if (!raw) return null;
-    const document = migrateDocument(JSON.parse(raw) as unknown);
-    return document.projectId === projectId ? document : null;
+    const parsed = JSON.parse(raw) as unknown;
+    const envelope =
+      parsed && typeof parsed === "object" && "document" in parsed
+        ? (parsed as {
+            document?: unknown;
+            revision?: unknown;
+            pending?: unknown;
+            savedAt?: unknown;
+          })
+        : { document: parsed };
+    const document = migrateDocument(envelope.document);
+    if (document.projectId !== projectId) return null;
+    return {
+      document,
+      revision: typeof envelope.revision === "number" ? envelope.revision : document.revision,
+      pending: envelope.pending !== false,
+      savedAt: typeof envelope.savedAt === "string" ? envelope.savedAt : new Date().toISOString(),
+    };
   } catch {
     return null;
   }
 }
 
+function writeLocalSnapshot(
+  projectId: string,
+  document: PhotoBookDocument,
+  pending: boolean,
+): void {
+  try {
+    window.localStorage.setItem(
+      localKey(projectId),
+      JSON.stringify({
+        document,
+        revision: document.revision,
+        pending,
+        savedAt: new Date().toISOString(),
+      } satisfies LocalSnapshot),
+    );
+  } catch {
+    // A full or blocked storage area must not stop the editor.
+  }
+}
+
+function starterDocument(project: ProjectDetail, projectId: string): PhotoBookDocument {
+  const photos = project.photos
+    .filter((photo) => photo.state === "ready" || photo.state === "warning")
+    .map((photo) => ({
+      id: photo.id,
+      width: photo.width ?? 1600,
+      height: photo.height ?? 1200,
+    }));
+  try {
+    return createStarterDocument({
+      projectId,
+      title: project.title,
+      config: project.productConfig ?? fallbackConfig,
+      photos,
+    });
+  } catch {
+    return createStarterDocument({
+      projectId,
+      title: project.title,
+      config: fallbackConfig,
+      photos,
+    });
+  }
+}
+
 export function EditorWorkspace({ projectId }: { projectId: string }) {
   const t = useCopy("editor");
+  const tRef = useRef(t);
   const initialized = useRef<string | null>(null);
+  const needsSaveRef = useRef(false);
+  const baseRevisionRef = useRef(0);
+  const savingRef = useRef(false);
   const isPhone = useMediaQuery("(max-width: 767px)");
   const bookDocument = useEditorStore((state) => state.document);
   const saveStatus = useEditorStore((state) => state.saveStatus);
-  const saveMessage = useEditorStore((state) => state.saveMessage);
   const notice = useEditorStore((state) => state.notice);
   const setSaveStatus = useEditorStore((state) => state.setSaveStatus);
+  const saveRequest = useEditorStore((state) => state.saveRequest);
+  const [conflict, setConflict] = useState<{
+    remote: SavedDocument | null;
+    currentRevision: number;
+  } | null>(null);
 
-  const query = useQuery({
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+
+  const projectQuery = useQuery({
     queryKey: ["project", projectId, "editor"],
     queryFn: () => fetchProject(projectId),
     retry: 1,
+    refetchOnWindowFocus: true,
+    refetchInterval: 4 * 60 * 1000,
+  });
+
+  const documentQuery = useQuery({
+    queryKey: ["document", projectId],
+    queryFn: () => fetchDocument(projectId),
+    retry: 1,
+    staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
 
   useEffect(() => {
-    if (!query.data || initialized.current === projectId) return;
+    if (!projectQuery.data || documentQuery.isLoading) return;
+    if (initialized.current === projectId) return;
     initialized.current = projectId;
-    const project = query.data;
-    let document = readLocalDocument(projectId);
-    if (!document) {
-      const photos = project.photos
-        .filter((photo) => photo.state === "ready" || photo.state === "warning")
-        .map((photo) => ({
-          id: photo.id,
-          width: photo.width ?? 1600,
-          height: photo.height ?? 1200,
-        }));
-      try {
-        document = createStarterDocument({
-          projectId,
-          title: project.title,
-          config: project.productConfig ?? fallbackConfig,
-          photos,
-        });
-      } catch {
-        document = createStarterDocument({
-          projectId,
-          title: project.title,
-          config: fallbackConfig,
-          photos,
-        });
-      }
+    const project = projectQuery.data;
+    const server = documentQuery.data ?? null;
+    const local = readLocalSnapshot(projectId);
+    let chosen: PhotoBookDocument;
+    let pending = false;
+    let baseRevision = server?.revision ?? 0;
+
+    if (server) {
+      const localWins =
+        local &&
+        (local.document.revision > server.revision ||
+          (local.pending && local.document.revision >= server.revision));
+      chosen = localWins && local ? local.document : server.document;
+      pending = Boolean(localWins);
+      baseRevision = server.revision;
+    } else if (local) {
+      chosen = local.document;
+      pending = true;
+    } else {
+      chosen = starterDocument(project, projectId);
+      pending = true;
     }
-    useEditorStore.getState().initialize(projectId, document);
-  }, [projectId, query.data]);
+
+    baseRevisionRef.current = baseRevision;
+    needsSaveRef.current = pending;
+    useEditorStore.getState().initialize(projectId, chosen);
+    writeLocalSnapshot(projectId, chosen, pending);
+    if (!pending) setSaveStatus("saved");
+    else setSaveStatus(navigator.onLine ? "unsaved" : "offline");
+  }, [documentQuery.data, documentQuery.isLoading, projectId, projectQuery.data, setSaveStatus]);
+
+  const flushSave = useCallback(
+    async (force = false) => {
+      if (savingRef.current) return;
+      const state = useEditorStore.getState();
+      if (!state.document || state.projectId !== projectId) return;
+      if (!force && !needsSaveRef.current && !state.history?.isDirty) return;
+      if (!navigator.onLine) {
+        needsSaveRef.current = true;
+        writeLocalSnapshot(projectId, state.document, true);
+        setSaveStatus("offline");
+        return;
+      }
+
+      savingRef.current = true;
+      const snapshot = state.document;
+      setSaveStatus("saving");
+      try {
+        assertDocumentSize(snapshot);
+        const patches =
+          !needsSaveRef.current && state.history?.isDirty ? state.history.autosavePatches() : [];
+        const saved = await saveDocument({
+          projectId,
+          document: snapshot,
+          baseRevision: baseRevisionRef.current,
+          patches,
+        });
+        baseRevisionRef.current = saved.revision;
+        needsSaveRef.current = false;
+        useEditorStore.getState().markSavedDocument(saved.document);
+        writeLocalSnapshot(projectId, saved.document, false);
+        setSaveStatus("saved");
+      } catch (cause) {
+        if (cause instanceof DocumentConflictError) {
+          setConflict({ remote: cause.remote, currentRevision: cause.currentRevision });
+          setSaveStatus("error", tRef.current("conflictMessage"));
+        } else {
+          needsSaveRef.current = true;
+          writeLocalSnapshot(projectId, useEditorStore.getState().document ?? snapshot, true);
+          setSaveStatus(
+            "error",
+            cause instanceof Error ? cause.message : tRef.current("saveError"),
+          );
+        }
+      } finally {
+        savingRef.current = false;
+      }
+    },
+    [projectId, setSaveStatus],
+  );
 
   useEffect(() => {
     if (!bookDocument) return;
-    setSaveStatus("saving");
-    const timer = window.setTimeout(() => {
-      try {
-        assertDocumentSize(bookDocument);
-        window.localStorage.setItem(localKey(projectId), JSON.stringify(bookDocument));
-        setSaveStatus("saved");
-      } catch (cause) {
-        setSaveStatus(
-          "error",
-          cause instanceof Error ? cause.message : "Could not save this draft in this browser.",
-        );
-      }
-    }, 450);
+    const state = useEditorStore.getState();
+    if (!needsSaveRef.current && !state.history?.isDirty) return;
+    writeLocalSnapshot(projectId, bookDocument, true);
+    setSaveStatus(navigator.onLine ? "unsaved" : "offline");
+    if (!navigator.onLine) return;
+    const timer = window.setTimeout(() => void flushSave(), 800);
     return () => window.clearTimeout(timer);
-  }, [bookDocument, projectId, setSaveStatus]);
+  }, [bookDocument, flushSave, projectId, setSaveStatus]);
+
+  useEffect(() => {
+    // The request counter is an event from the editor store; flushSave owns save status changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (saveRequest > 0) void flushSave(true);
+  }, [flushSave, saveRequest]);
+
+  useEffect(() => {
+    function onOnline() {
+      if (needsSaveRef.current || useEditorStore.getState().history?.isDirty) {
+        void flushSave(true);
+      }
+    }
+    function onOffline() {
+      setSaveStatus("offline");
+    }
+    function onBeforeUnload() {
+      const state = useEditorStore.getState();
+      if (state.document) writeLocalSnapshot(projectId, state.document, needsSaveRef.current);
+    }
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+  }, [flushSave, projectId, setSaveStatus]);
 
   useEffect(() => {
     const previousOverflow = window.document.body.style.overflow;
@@ -225,9 +407,9 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  if (query.isLoading) return <EditorLoading label={t("preparing")} />;
+  if (projectQuery.isLoading) return <EditorLoading label={t("preparing")} />;
 
-  if (query.isError || !query.data) {
+  if (projectQuery.isError || !projectQuery.data) {
     return (
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-surface-warm px-5">
         <div className="w-full max-w-md rounded-2xl border border-line bg-surface-raised p-7 text-center shadow-book">
@@ -236,13 +418,15 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
             {t("notFoundTitle")}
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-ink-700">
-            {query.error ? problemMessage(query.error, t("loadError")) : t("loadError")}
+            {projectQuery.error
+              ? problemMessage(projectQuery.error, t("loadError"))
+              : t("loadError")}
           </p>
           <div className="mt-6 flex flex-col gap-2">
             <button
               type="button"
               className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-              onClick={() => void query.refetch()}
+              onClick={() => void projectQuery.refetch()}
             >
               {t("retry")}
             </button>
@@ -259,16 +443,7 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
   }
 
   if (!bookDocument) return <EditorLoading label={t("preparing")} />;
-  if (isPhone) return <PhoneEditorNotice project={query.data} />;
-
-  const saveLabel =
-    saveStatus === "saving"
-      ? t("savingLocally")
-      : saveStatus === "unsaved"
-        ? t("unsaved")
-        : saveStatus === "error"
-          ? (saveMessage ?? t("saveError"))
-          : t("savedLocally");
+  if (isPhone) return <PhoneEditorNotice project={projectQuery.data} />;
 
   return (
     <div
@@ -281,28 +456,21 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
       >
         Skip to canvas
       </a>
-      <EditorTopBar project={query.data} />
+      <EditorTopBar project={projectQuery.data} />
       <div className="grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)]">
-        <EditorLeftRail project={query.data} />
+        <EditorLeftRail project={projectQuery.data} />
         <main
           id="editor-canvas-host"
           className="relative min-h-0 min-w-0 overflow-hidden bg-[radial-gradient(circle_at_50%_0%,#fffaf4_0%,#f4ede3_45%,#e9ddce_100%)]"
           tabIndex={-1}
         >
           <EditorTools />
-          <EditorCanvas project={query.data} />
-          <div className="pointer-events-none absolute right-3 top-3 z-10 hidden items-center gap-2 rounded-md border border-line bg-surface-raised/90 px-2.5 py-1.5 text-[11px] font-medium text-ink-700 shadow-soft backdrop-blur sm:flex">
-            {saveStatus === "saved" ? (
-              <CheckCircleIcon className="h-3.5 w-3.5 text-success" />
-            ) : (
-              <SaveIcon className="h-3.5 w-3.5 text-ink-500" />
-            )}
-            <span>{saveLabel}</span>
-          </div>
+          <EditorCanvas project={projectQuery.data} />
+          <EditorInspector />
           {notice ? (
             <div
               role="alert"
-              className="absolute left-1/2 top-3 z-20 max-w-md -translate-x-1/2 rounded-lg border border-danger/30 bg-surface-raised px-4 py-2 text-center text-xs font-medium text-danger shadow-lift"
+              className="absolute left-1/2 top-3 z-30 max-w-md -translate-x-1/2 rounded-lg border border-danger/30 bg-surface-raised px-4 py-2 text-center text-xs font-medium text-danger shadow-lift"
               aria-live="assertive"
             >
               {notice}
@@ -310,10 +478,49 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
           ) : null}
         </main>
       </div>
-      <EditorBottomBar project={query.data} />
+      <EditorBottomBar project={projectQuery.data} />
       <p className="sr-only" aria-live="polite">
-        {saveLabel}
+        {saveStatus === "saved" ? t("saved") : saveStatus === "saving" ? t("saving") : t("unsaved")}
       </p>
+
+      <Dialog open={Boolean(conflict)} onOpenChange={(open) => !open && setConflict(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("conflictTitle")}</DialogTitle>
+            <DialogDescription>{t("conflictBody")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!conflict?.remote}
+              onClick={() => {
+                if (!conflict?.remote) return;
+                baseRevisionRef.current = conflict.remote.revision;
+                needsSaveRef.current = false;
+                useEditorStore.getState().replaceDocumentFromServer(conflict.remote.document);
+                writeLocalSnapshot(projectId, conflict.remote.document, false);
+                setConflict(null);
+                setSaveStatus("saved");
+              }}
+            >
+              {t("reloadRemote")}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                if (!conflict) return;
+                baseRevisionRef.current = conflict.currentRevision;
+                needsSaveRef.current = true;
+                setConflict(null);
+                void flushSave(true);
+              }}
+            >
+              {t("keepMine")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,0 +1,919 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { defaultThemes } from "@photobook/document";
+import {
+  backgroundPatterns,
+  layoutPhotoCounts,
+  layoutsFor,
+  patternDataUrl,
+  stickerCategories,
+  stickerDataUrl,
+  stickers,
+  type CoverTarget,
+  type LayoutDefinition,
+  type LayoutKind,
+} from "@photobook/layout";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@photobook/ui";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+
+import { useCopy } from "@/components/client-copy";
+import { deletePhoto, type ProjectDetail, type ProjectPhoto } from "@/lib/project-client";
+
+import { CheckCircleIcon, PlusIcon, TrashIcon } from "./editor-icons";
+import { useEditorStore } from "./editor-store";
+
+const FAVOURITES_KEY = "luma:background-favourites";
+const FEEDBACK_KEY = "luma:layout-feedback";
+
+function readStoredList(key: string): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((entry): entry is string => typeof entry === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function photoAssetInput(photo: ProjectPhoto) {
+  const dpis = Object.values(photo.dpi)
+    .map((entry) => entry.dpi)
+    .filter((value) => Number.isFinite(value) && value > 0);
+  return {
+    id: photo.id,
+    ...(photo.width ? { widthPx: photo.width } : {}),
+    ...(photo.height ? { heightPx: photo.height } : {}),
+    ...(dpis.length > 0 ? { dpi: Math.max(...dpis) } : {}),
+  };
+}
+
+function PanelHeader({
+  title,
+  description,
+  meta,
+}: {
+  title: string;
+  description?: string;
+  meta?: string;
+}) {
+  return (
+    <div className="border-b border-line px-4 py-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-serif text-lg font-semibold text-ink-950">{title}</h2>
+        {meta ? <p className="text-[11px] font-medium text-ink-500">{meta}</p> : null}
+      </div>
+      {description ? (
+        <p className="mt-1 text-xs leading-relaxed text-ink-600">{description}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export function ImagesPanel({ project }: { project: ProjectDetail }) {
+  const t = useCopy("editor");
+  const queryClient = useQueryClient();
+  const document = useEditorStore((state) => state.document);
+  const addPhoto = useEditorStore((state) => state.addPhoto);
+  const detachPhoto = useEditorStore((state) => state.detachPhoto);
+  const setNotice = useEditorStore((state) => state.setNotice);
+  const [sort, setSort] = useState<"added" | "name" | "taken">("added");
+  const [hideUsed, setHideUsed] = useState(false);
+  const [dense, setDense] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<ProjectPhoto | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const usage = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (document) {
+      for (const spread of [document.cover, ...document.spreads]) {
+        for (const element of spread.elements) {
+          if (element.type === "photo-frame" && element.photoId) {
+            counts.set(element.photoId, (counts.get(element.photoId) ?? 0) + 1);
+          }
+        }
+      }
+    }
+    return counts;
+  }, [document]);
+
+  const photos = useMemo(() => {
+    const list = project.photos.filter((photo) => photo.state !== "failed");
+    if (sort === "name") {
+      return list.sort((left, right) => left.filename.localeCompare(right.filename));
+    }
+    if (sort === "taken") {
+      return list.sort((left, right) => {
+        if (!left.capturedAt && !right.capturedAt) return 0;
+        if (!left.capturedAt) return 1;
+        if (!right.capturedAt) return -1;
+        return right.capturedAt.localeCompare(left.capturedAt);
+      });
+    }
+    return list;
+  }, [project.photos, sort]);
+
+  const visiblePhotos = hideUsed
+    ? photos.filter((photo) => (usage.get(photo.id) ?? 0) === 0)
+    : photos;
+  const usedPhotos = photos.filter((photo) => (usage.get(photo.id) ?? 0) > 0).length;
+  const deleteUsage = pendingDelete ? (usage.get(pendingDelete.id) ?? 0) : 0;
+
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await deletePhoto(pendingDelete.id);
+      detachPhoto(pendingDelete.id);
+      await queryClient.invalidateQueries({ queryKey: ["project", project.id, "editor"] });
+      setNotice(t("photoDeleted"));
+      setPendingDelete(null);
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : t("photoDeleteFailed"));
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PanelHeader
+        title={t("imagesTitle")}
+        description={t("tapToAdd")}
+        meta={t("usedCount", { used: usedPhotos, all: photos.length })}
+      />
+
+      <div className="space-y-2 border-b border-line px-3 py-2">
+        <label className="flex items-center justify-between gap-2 text-[11px] font-medium text-ink-600">
+          <span>{t("sortPhotos")}</span>
+          <select
+            value={sort}
+            onChange={(event) => setSort(event.target.value as typeof sort)}
+            className="min-h-8 rounded-md border border-line bg-surface-raised px-2 text-xs text-ink-900"
+          >
+            <option value="added">{t("sortAdded")}</option>
+            <option value="name">{t("sortName")}</option>
+            <option value="taken">{t("sortTaken")}</option>
+          </select>
+        </label>
+        <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-ink-600">
+          <label className="inline-flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={hideUsed}
+              onChange={(event) => setHideUsed(event.target.checked)}
+              className="h-3.5 w-3.5 accent-brand-700"
+            />
+            {t("hideUsed")}
+          </label>
+          <button
+            type="button"
+            className="rounded-md border border-line px-2 py-1 text-[11px] text-ink-700 hover:bg-surface-muted"
+            onClick={() => setDense((value) => !value)}
+          >
+            {dense ? t("largerThumbs") : t("smallerThumbs")}
+          </button>
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        {visiblePhotos.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-line bg-surface-muted p-4 text-sm text-ink-600">
+            {photos.length === 0 ? t("noPhotos") : t("allPhotosUsed")}
+          </div>
+        ) : (
+          <ul className={`grid gap-2 ${dense ? "grid-cols-3" : "grid-cols-2"}`}>
+            {visiblePhotos.map((photo) => {
+              const count = usage.get(photo.id) ?? 0;
+              return (
+                <li key={photo.id} className="relative">
+                  <button
+                    type="button"
+                    draggable
+                    className="group relative block w-full overflow-hidden rounded-lg border border-line bg-surface-muted text-left shadow-soft transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                    onClick={() => addPhoto(photo.id, photoAssetInput(photo))}
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData("application/x-luma-photo", photo.id);
+                      event.dataTransfer.effectAllowed = "copy";
+                    }}
+                    title={count > 0 ? t("timesUsed", { count }) : photo.filename}
+                  >
+                    <span className="block aspect-square">
+                      {photo.thumbUrl || photo.previewUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={photo.thumbUrl ?? photo.previewUrl ?? ""}
+                          alt=""
+                          className="h-full w-full object-cover"
+                          loading="lazy"
+                          draggable={false}
+                        />
+                      ) : (
+                        <span className="flex h-full items-center justify-center text-[10px] text-ink-500">
+                          {photo.state}
+                        </span>
+                      )}
+                    </span>
+                    {count > 0 ? (
+                      <span className="absolute right-1 top-1 min-w-5 rounded-full bg-ink-950/80 px-1.5 py-0.5 text-center text-[10px] font-semibold text-white">
+                        {count}
+                      </span>
+                    ) : null}
+                    {photo.state === "warning" ? (
+                      <span className="bg-amber-500 absolute bottom-1 left-1 rounded-full px-1.5 py-0.5 text-[9px] font-semibold text-ink-950">
+                        {t("lowResolution")}
+                      </span>
+                    ) : null}
+                    <span className="sr-only">{photo.filename}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="absolute left-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-ink-950/75 text-white opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 group-hover:opacity-100"
+                    onClick={() => setPendingDelete(photo)}
+                    aria-label={t("deletePhoto")}
+                  >
+                    <TrashIcon className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      <div className="space-y-2 border-t border-line p-3">
+        <Link
+          href={`/projects/${project.id}/upload`}
+          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border border-line bg-surface-raised px-3 text-sm font-medium text-ink-900 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+        >
+          <PlusIcon className="h-4 w-4" />
+          {t("addPhotos")}
+        </Link>
+        <Button
+          type="button"
+          variant="secondary"
+          className="w-full"
+          disabled
+          title={t("smartSoon")}
+        >
+          {t("smart")} · {t("smartSoon")}
+        </Button>
+      </div>
+
+      <Dialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("deletePhotoTitle")}</DialogTitle>
+            <DialogDescription>
+              {deleteUsage > 0
+                ? t("deletePhotoUsedWarning", { count: deleteUsage })
+                : t("deletePhotoWarning")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={() => setPendingDelete(null)}>
+              {t("cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              disabled={deleting}
+              onClick={() => void confirmDelete()}
+            >
+              {deleting ? t("deleting") : t("deletePhoto")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+export function TemplatesPanel() {
+  const t = useCopy("editor");
+  const document = useEditorStore((state) => state.document);
+  const applyTheme = useEditorStore((state) => state.applyTheme);
+  const setNotice = useEditorStore((state) => state.setNotice);
+  const [pendingTheme, setPendingTheme] = useState<(typeof defaultThemes)[number] | null>(null);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PanelHeader title={t("templatesTitle")} description={t("templatesBody")} />
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+        {defaultThemes.map((theme) => {
+          const active = document?.theme.id === theme.id;
+          const background = theme.background;
+          const backgroundStyle =
+            background?.type === "pattern"
+              ? {
+                  backgroundImage: `url("${patternDataUrl(background.patternId, background.color)}")`,
+                  backgroundColor: "#fffaf4",
+                }
+              : { backgroundColor: background?.type === "color" ? background.color : "#fffaf4" };
+          return (
+            <button
+              key={theme.id}
+              type="button"
+              className={`block w-full rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+                active
+                  ? "border-brand-700 bg-brand-50"
+                  : "border-line bg-surface-raised hover:bg-surface-muted"
+              }`}
+              onClick={() => setPendingTheme(theme)}
+            >
+              <span className="flex items-start justify-between gap-2">
+                <span>
+                  <span className="block text-sm font-semibold text-ink-950">
+                    {t(`theme_${theme.id}`)}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-ink-600">
+                    {theme.fontPairing.display} · {theme.fontPairing.body}
+                  </span>
+                </span>
+                {active ? <CheckCircleIcon className="h-5 w-5 shrink-0 text-brand-700" /> : null}
+              </span>
+              <span
+                className="mt-3 flex h-16 overflow-hidden rounded-md border border-ink-950/10"
+                style={backgroundStyle}
+              >
+                <span className="flex flex-1 flex-col justify-end gap-1 p-2">
+                  <span
+                    className="h-1.5 w-12 rounded-full"
+                    style={{ backgroundColor: theme.accentColors[0] }}
+                  />
+                  <span
+                    className="h-1.5 w-8 rounded-full opacity-70"
+                    style={{ backgroundColor: theme.accentColors[1] }}
+                  />
+                </span>
+                <span className="flex w-10 flex-col gap-1 p-1.5">
+                  {theme.accentColors.map((color) => (
+                    <span
+                      key={color}
+                      className="flex-1 rounded-sm"
+                      style={{ backgroundColor: color }}
+                    />
+                  ))}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="border-t border-line p-3">
+        <p className="rounded-lg bg-surface-muted p-3 text-[11px] leading-relaxed text-ink-600">
+          {t("themesApplyNote")}
+        </p>
+      </div>
+
+      <Dialog open={Boolean(pendingTheme)} onOpenChange={(open) => !open && setPendingTheme(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("applyThemeTitle")}</DialogTitle>
+            <DialogDescription>{t("applyThemeWarning")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={() => setPendingTheme(null)}>
+              {t("cancel")}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                if (!pendingTheme) return;
+                applyTheme(pendingTheme);
+                setNotice(t("themeApplied"));
+                setPendingTheme(null);
+              }}
+            >
+              {t("applyTheme")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function LayoutPreview({ layout }: { layout: LayoutDefinition }) {
+  const ratio =
+    layout.kind === "spread"
+      ? "aspect-[2/1]"
+      : layout.kind === "cover"
+        ? "aspect-[3/4]"
+        : "aspect-square";
+  return (
+    <span
+      className={`relative block overflow-hidden rounded-md border border-ink-950/10 bg-cream ${ratio}`}
+    >
+      {layout.frames.map((frame, index) => (
+        <span
+          key={`${layout.id}-${index}`}
+          className="absolute rounded-[2px] border border-brand-700/25 bg-brand-700/15"
+          style={{
+            left: `${frame.x * 100}%`,
+            top: `${frame.y * 100}%`,
+            width: `${frame.w * 100}%`,
+            height: `${frame.h * 100}%`,
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
+export function LayoutsPanel({ project }: { project: ProjectDetail }) {
+  const t = useCopy("editor");
+  const view = useEditorStore((state) => state.view);
+  const applyLayout = useEditorStore((state) => state.applyLayout);
+  const setNotice = useEditorStore((state) => state.setNotice);
+  const [kind, setKind] = useState<LayoutKind>(view.kind === "cover" ? "cover" : "one-page");
+  const [photoCount, setPhotoCount] = useState<number | "all">("all");
+  const [orientation, setOrientation] = useState<
+    "all" | "portrait" | "landscape" | "mixed" | "any"
+  >("all");
+  const [target, setTarget] = useState<CoverTarget | "all">("all");
+  const [rated, setRated] = useState<string | null>(null);
+
+  const filtered = useMemo(
+    () =>
+      layoutsFor({
+        kind,
+        ...(photoCount === "all" ? {} : { photoCount }),
+        orientation,
+        ...(kind === "cover" ? { target } : {}),
+      }),
+    [kind, photoCount, orientation, target],
+  );
+  const counts = layoutPhotoCounts(kind);
+  const availablePhotos = project.photos
+    .filter((photo) => photo.state === "ready" || photo.state === "warning")
+    .map(photoAssetInput);
+
+  function rate(layout: LayoutDefinition, value: "up" | "down") {
+    const entry = `${layout.id}:${value}`;
+    try {
+      const previous = readStoredList(FEEDBACK_KEY);
+      window.localStorage.setItem(FEEDBACK_KEY, JSON.stringify([...previous.slice(-40), entry]));
+    } catch {
+      // Local feedback is best-effort.
+    }
+    setRated(entry);
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PanelHeader title={t("layoutsTitle")} description={t("layoutsBody")} />
+      <div className="space-y-2 border-b border-line px-3 py-2">
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-surface-muted p-1">
+          {(
+            [
+              ["one-page", t("layoutOnePage")],
+              ["spread", t("layoutSpread")],
+              ["cover", t("layoutCover")],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={`rounded-md px-2 py-1.5 text-[11px] font-semibold ${
+                kind === value ? "bg-surface-raised text-ink-950 shadow-soft" : "text-ink-600"
+              }`}
+              onClick={() => setKind(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <select
+            aria-label={t("photoCountFilter")}
+            value={photoCount}
+            onChange={(event) =>
+              setPhotoCount(event.target.value === "all" ? "all" : Number(event.target.value))
+            }
+            className="min-h-8 flex-1 rounded-md border border-line bg-surface-raised px-2 text-xs text-ink-900"
+          >
+            <option value="all">{t("anyPhotoCount")}</option>
+            {counts.map((count) => (
+              <option key={count} value={count}>
+                {t("photoCount", { count })}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label={t("orientationFilter")}
+            value={orientation}
+            onChange={(event) => setOrientation(event.target.value as typeof orientation)}
+            className="min-h-8 flex-1 rounded-md border border-line bg-surface-raised px-2 text-xs text-ink-900"
+          >
+            <option value="all">{t("anyOrientation")}</option>
+            <option value="portrait">{t("portrait")}</option>
+            <option value="landscape">{t("landscape")}</option>
+            <option value="mixed">{t("mixed")}</option>
+          </select>
+        </div>
+        {kind === "cover" ? (
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-surface-muted p-1">
+            {(
+              [
+                ["all", t("bothCovers")],
+                ["front", t("frontCover")],
+                ["back", t("backCover")],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`rounded-md px-2 py-1.5 text-[11px] font-semibold ${
+                  target === value ? "bg-surface-raised text-ink-950 shadow-soft" : "text-ink-600"
+                }`}
+                onClick={() => setTarget(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        {filtered.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-line bg-surface-muted p-4 text-sm text-ink-600">
+            {t("noLayouts")}
+          </p>
+        ) : (
+          <ul className="grid grid-cols-2 gap-2">
+            {filtered.map((layout) => (
+              <li key={layout.id}>
+                <button
+                  type="button"
+                  className="block w-full rounded-lg border border-line bg-surface-raised p-2 text-left hover:border-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                  onClick={() => {
+                    applyLayout(
+                      layout,
+                      kind === "cover" && target !== "all" ? target : undefined,
+                      availablePhotos,
+                    );
+                    setNotice(t("layoutApplied"));
+                  }}
+                >
+                  <LayoutPreview layout={layout} />
+                  <span className="mt-1.5 block text-[11px] font-semibold leading-tight text-ink-900">
+                    {layout.name}
+                  </span>
+                  <span className="mt-0.5 block text-[10px] text-ink-500">
+                    {t("photoCount", { count: layout.photoCount })}
+                  </span>
+                </button>
+                <span className="mt-1 flex items-center justify-between gap-1">
+                  <span className="text-[10px] text-ink-500">{t("wasThisUseful")}</span>
+                  <span className="flex gap-1">
+                    <button
+                      type="button"
+                      className={`rounded px-1.5 py-0.5 text-[10px] ${
+                        rated === `${layout.id}:up`
+                          ? "bg-brand-700 text-white"
+                          : "bg-surface-muted text-ink-600"
+                      }`}
+                      onClick={() => rate(layout, "up")}
+                      aria-label={t("layoutHelpful")}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className={`rounded px-1.5 py-0.5 text-[10px] ${
+                        rated === `${layout.id}:down`
+                          ? "bg-brand-700 text-white"
+                          : "bg-surface-muted text-ink-600"
+                      }`}
+                      onClick={() => rate(layout, "down")}
+                      aria-label={t("layoutNotHelpful")}
+                    >
+                      ↓
+                    </button>
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {rated ? (
+        <p className="border-t border-line px-3 py-2 text-[11px] text-ink-600">
+          {t("layoutFeedbackThanks")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function BackgroundsPanel() {
+  const t = useCopy("editor");
+  const document = useEditorStore((state) => state.document);
+  const view = useEditorStore((state) => state.view);
+  const setBackground = useEditorStore((state) => state.setBackground);
+  const spread = useEditorStore((state) =>
+    state.document
+      ? state.view.kind === "cover"
+        ? state.document.cover
+        : state.document.spreads[state.view.index]
+      : null,
+  );
+  const [favourites, setFavourites] = useState<string[]>(() => readStoredList(FAVOURITES_KEY));
+
+  const colours = useMemo(
+    () => [
+      ...new Set([
+        ...(document?.theme.accentColors ?? []),
+        "#fffaf4",
+        "#f5e8dd",
+        "#f3d9c9",
+        "#dbe7df",
+        "#e8e3f0",
+        "#101827",
+        "#1f2937",
+      ]),
+    ],
+    [document?.theme.accentColors],
+  );
+  const background = spread?.background;
+  const activeColor =
+    background?.type === "color" || background?.type === "pattern" ? background.color : "#fffaf4";
+  const activeOpacity =
+    background?.type === "color" || background?.type === "pattern" ? background.opacity : 1;
+  const activeScale = background?.type === "pattern" ? background.scale : 1;
+
+  function toggleFavourite(color: string) {
+    const next = favourites.includes(color)
+      ? favourites.filter((entry) => entry !== color)
+      : [...favourites, color];
+    setFavourites(next);
+    try {
+      window.localStorage.setItem(FAVOURITES_KEY, JSON.stringify(next));
+    } catch {
+      // Favourites are best-effort.
+    }
+  }
+
+  function updateColour(color: string) {
+    if (background?.type === "pattern") {
+      setBackground({ ...background, color });
+    } else {
+      setBackground({ type: "color", color, opacity: activeOpacity });
+    }
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PanelHeader
+        title={t("backgroundsTitle")}
+        description={t("backgroundsBody")}
+        meta={view.kind === "cover" ? t("cover") : t("spread")}
+      />
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+        <section>
+          <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
+            {t("colours")}
+          </h3>
+          <div className="mt-2 grid grid-cols-5 gap-1.5">
+            {colours.map((color) => (
+              <span key={color} className="relative">
+                <button
+                  type="button"
+                  className="block aspect-square w-full rounded-md border border-ink-950/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                  style={{ backgroundColor: color }}
+                  onClick={() => updateColour(color)}
+                  aria-label={t("useColour", { color })}
+                />
+                <button
+                  type="button"
+                  className="absolute -right-1 -top-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-surface-raised text-[9px] text-ink-700 shadow-soft"
+                  onClick={() => toggleFavourite(color)}
+                  aria-label={favourites.includes(color) ? t("removeFavourite") : t("addFavourite")}
+                >
+                  {favourites.includes(color) ? "★" : "☆"}
+                </button>
+              </span>
+            ))}
+          </div>
+          {favourites.length > 0 ? (
+            <div className="mt-2">
+              <p className="text-[10px] font-medium text-ink-500">{t("favourites")}</p>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {favourites.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    className="h-6 w-6 rounded-full border border-ink-950/10"
+                    style={{ backgroundColor: color }}
+                    onClick={() => updateColour(color)}
+                    aria-label={t("useColour", { color })}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <label className="mt-3 flex items-center justify-between gap-2 text-[11px] text-ink-600">
+            <span>{t("customColour")}</span>
+            <input
+              type="color"
+              value={activeColor}
+              onChange={(event) => updateColour(event.target.value)}
+              className="h-8 w-12 cursor-pointer rounded border border-line bg-surface-raised p-0.5"
+            />
+          </label>
+        </section>
+
+        <section>
+          <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
+            {t("patterns")}
+          </h3>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {backgroundPatterns.map((pattern) => (
+              <button
+                key={pattern.id}
+                type="button"
+                className={`overflow-hidden rounded-lg border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
+                  background?.type === "pattern" && background.patternId === pattern.id
+                    ? "border-brand-700"
+                    : "border-line"
+                }`}
+                onClick={() =>
+                  setBackground({
+                    type: "pattern",
+                    patternId: pattern.id,
+                    color: activeColor,
+                    opacity: 0.4,
+                    scale: 1,
+                  })
+                }
+              >
+                <span
+                  className="block h-12 bg-cream"
+                  style={{
+                    backgroundImage: `url("${patternDataUrl(pattern.id, activeColor)}")`,
+                    backgroundSize: "36px 36px",
+                  }}
+                />
+                <span className="block px-2 py-1 text-[10px] font-medium text-ink-700">
+                  {pattern.label}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="space-y-2 rounded-lg bg-surface-muted p-3">
+          <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
+            {t("editBackground")}
+          </h3>
+          <label className="flex items-center justify-between gap-2 text-[11px] text-ink-700">
+            <span>{t("opacity")}</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={activeOpacity}
+              onChange={(event) => {
+                const opacity = Number(event.target.value);
+                if (background?.type === "pattern") setBackground({ ...background, opacity });
+                else setBackground({ type: "color", color: activeColor, opacity });
+              }}
+              className="w-24 accent-brand-700"
+            />
+          </label>
+          {background?.type === "pattern" ? (
+            <label className="flex items-center justify-between gap-2 text-[11px] text-ink-700">
+              <span>{t("scale")}</span>
+              <input
+                type="range"
+                min={0.4}
+                max={3}
+                step={0.1}
+                value={activeScale}
+                onChange={(event) =>
+                  setBackground({ ...background, scale: Number(event.target.value) })
+                }
+                className="w-24 accent-brand-700"
+              />
+            </label>
+          ) : null}
+          <button
+            type="button"
+            className="text-[11px] font-medium text-brand-700 underline-offset-2 hover:underline"
+            onClick={() => setBackground({ type: "none" })}
+          >
+            {t("noBackground")}
+          </button>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export function StickersPanel() {
+  const t = useCopy("editor");
+  const addSticker = useEditorStore((state) => state.addSticker);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<(typeof stickerCategories)[number]>("all");
+  const [tint, setTint] = useState("#be185d");
+
+  const filtered = stickers.filter((sticker) => {
+    if (category !== "all" && sticker.category !== category) return false;
+    if (!query.trim()) return true;
+    return sticker.label.toLowerCase().includes(query.trim().toLowerCase());
+  });
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PanelHeader title={t("stickersTitle")} description={t("stickersBody")} />
+      <div className="space-y-2 border-b border-line px-3 py-2">
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t("searchStickers")}
+          className="min-h-8 w-full rounded-md border border-line bg-surface-raised px-2 text-xs text-ink-900"
+        />
+        <div className="flex flex-wrap gap-1">
+          {stickerCategories.map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={`rounded-full px-2 py-1 text-[10px] font-medium ${
+                category === value ? "bg-brand-700 text-white" : "bg-surface-muted text-ink-600"
+              }`}
+              onClick={() => setCategory(value)}
+            >
+              {t(`stickerCategory_${value}`)}
+            </button>
+          ))}
+        </div>
+        <label className="flex items-center justify-between gap-2 text-[11px] text-ink-600">
+          <span>{t("stickerTint")}</span>
+          <input
+            type="color"
+            value={tint}
+            onChange={(event) => setTint(event.target.value)}
+            className="h-7 w-12 cursor-pointer rounded border border-line bg-surface-raised p-0.5"
+          />
+        </label>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        {filtered.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-line bg-surface-muted p-4 text-sm text-ink-600">
+            {t("noStickers")}
+          </p>
+        ) : (
+          <ul className="grid grid-cols-3 gap-2">
+            {filtered.map((sticker) => (
+              <li key={sticker.id}>
+                <button
+                  type="button"
+                  draggable
+                  className="block w-full rounded-lg border border-line bg-surface-raised p-1.5 hover:border-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                  onClick={() => addSticker(sticker.id, tint)}
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData("application/x-luma-sticker", sticker.id);
+                    event.dataTransfer.effectAllowed = "copy";
+                  }}
+                  title={sticker.label}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={stickerDataUrl(sticker.id, tint)}
+                    alt=""
+                    className="mx-auto h-12 w-12"
+                    draggable={false}
+                  />
+                  <span className="sr-only">{sticker.label}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <p className="border-t border-line p-3 text-[11px] leading-relaxed text-ink-600">
+        {t("stickerDragHint")}
+      </p>
+    </div>
+  );
+}

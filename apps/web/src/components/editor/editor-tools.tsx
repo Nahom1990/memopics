@@ -6,8 +6,10 @@ import {
   CopyIcon,
   LayoutIcon,
   LockIcon,
+  MinusIcon,
   QrIcon,
   SquareIcon,
+  StickerIcon,
   TextIcon,
   TrashIcon,
   UnlockIcon,
@@ -54,6 +56,7 @@ export function EditorTools() {
   const setPanel = useEditorStore((state) => state.setPanel);
   const addText = useEditorStore((state) => state.addText);
   const addShape = useEditorStore((state) => state.addShape);
+  const addQr = useEditorStore((state) => state.addQr);
   const duplicateSelected = useEditorStore((state) => state.duplicateSelected);
   const removeSelected = useEditorStore((state) => state.removeSelected);
   const toggleLockSelected = useEditorStore((state) => state.toggleLockSelected);
@@ -75,7 +78,7 @@ export function EditorTools() {
       role="toolbar"
       aria-orientation="vertical"
       aria-label={t("toolsLabel")}
-      className="absolute left-3 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-0.5 rounded-xl border border-line bg-surface-raised/95 p-1.5 shadow-lift backdrop-blur"
+      className="absolute left-3 top-1/2 z-10 flex max-h-[calc(100%-1.5rem)] -translate-y-1/2 flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface-raised/95 p-1.5 shadow-lift backdrop-blur"
     >
       <ToolButton label={t("addText")} onClick={() => addText()}>
         <TextIcon className="h-4 w-4" />
@@ -87,8 +90,15 @@ export function EditorTools() {
       >
         <ImagesIcon className="h-4 w-4" />
       </ToolButton>
-      <ToolButton label={t("addQr")} onClick={() => undefined} disabled>
+      <ToolButton label={t("addQr")} onClick={() => addQr()}>
         <QrIcon className="h-4 w-4" />
+      </ToolButton>
+      <ToolButton
+        label={t("addSticker")}
+        active={panel === "stickers"}
+        onClick={() => setPanel("stickers")}
+      >
+        <StickerIcon className="h-4 w-4" />
       </ToolButton>
       <ToolButton label={t("addLayout")} onClick={() => setPanel("layouts")}>
         <LayoutIcon className="h-4 w-4" />
@@ -99,6 +109,9 @@ export function EditorTools() {
       </ToolButton>
       <ToolButton label={t("addEllipse")} onClick={() => addShape("ellipse")}>
         <CircleIcon className="h-4 w-4" />
+      </ToolButton>
+      <ToolButton label={t("addLine")} onClick={() => addShape("line")}>
+        <MinusIcon className="h-4 w-4" />
       </ToolButton>
       <span className="my-1 h-px bg-line" aria-hidden />
       <ToolButton
