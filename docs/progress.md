@@ -620,6 +620,7 @@ the document routes are used.
 
 ## Changelog
 
+- **2026-12-05** — Phase 4 complete: Stage 4B elements, panels, layout/theme libraries, binding-aware pages, end papers, revisioned document API, patch autosave, offline/conflict handling, Phase 4 Playwright suite, ADRs 0015–0016 and the full quality gate. Commits `37e0336..884bf6d`.
 - **2026-12-04** — Phase 4 Stage 4A: document schema/commands/history package, Konva canvas decision and spike, lazy editor shell, manual canvas, responsive phone notice, screenshots, ADRs 0013–0014 and quality gate.
 - **2026-12-04** — Recorded owner privacy/data answers in ADR 0012 and the Phase 3 resolved decisions.
 - **2026-12-04** — Phase 3 complete: project configurator, guest/user drafts, direct-to-S3 resumable uploads, image worker pipeline, SSE progress, mode choice, cleanup, IDOR/security tests, MinIO integration, Phase 3 CI and screenshots.
