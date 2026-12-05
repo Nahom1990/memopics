@@ -1,0 +1,58 @@
+{
+  "generatedAt": "2026-12-04T07:08:05.565Z",
+  "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.0.0 Safari/537.36",
+  "fixture": "40-photo spread, 1200 × 800 CSS px, 40 image nodes + 40 labels",
+  "setup": {
+    "nodes": 40,
+    "svgNodes": 40
+  },
+  "konva": {
+    "drag": {
+      "frames": 122,
+      "seconds": 2.00560000000298,
+      "fps": 60.829676904576544,
+      "p95FrameMs": 16.700000000000273
+    },
+    "zoom": {
+      "frames": 121,
+      "seconds": 2.009,
+      "fps": 60.22896963663514,
+      "p95FrameMs": 16.800000000000182
+    },
+    "hitTestMsFor3000": 10.200000002980232,
+    "hitTestHits": 2188,
+    "bundleGzipBytes": 73067,
+    "bundleRawBytes": 258692,
+    "pointerEvents": true,
+    "maxTouchPoints": 1
+  },
+  "svg": {
+    "drag": {
+      "frames": 121,
+      "seconds": 2.0107000000089412,
+      "fps": 60.17804744589543,
+      "p95FrameMs": 16.700000000000728
+    },
+    "zoom": {
+      "frames": 121,
+      "seconds": 2.0137000000059597,
+      "fps": 60.08839449751298,
+      "p95FrameMs": 16.800000000000182
+    },
+    "hitTestMsFor3000": 18.600000008940697,
+    "hitTestHits": 3000,
+    "bundleGzipBytes": 0,
+    "bundleRawBytes": 0
+  },
+  "text": {
+    "canvasWidthPx": 457.6,
+    "canvasPaintedPixels": 3809,
+    "svgWidthPx": 438.16,
+    "svgHeightPx": 43
+  },
+  "notes": [
+    "Konva measured with the UMD build plus the react-konva package; SVG measured with zero framework bytes.",
+    "FPS is requestAnimationFrame throughput during a continuous drag or zoom, not a synthetic CPU score.",
+    "The SVG hit test uses elementFromPoint in a second viewport column."
+  ]
+}

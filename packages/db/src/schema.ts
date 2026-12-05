@@ -380,6 +380,43 @@ export const photoDerivatives = pgTable(
   ],
 );
 
+export const documents = pgTable(
+  "documents",
+  {
+    id: id(),
+    projectId: uuid("project_id")
+      .notNull()
+      .unique()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    revision: integer("revision").default(0).notNull(),
+    document: jsonb("document").$type<Record<string, unknown>>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    index("documents_project_id_idx").on(table.projectId),
+    check("documents_revision_nonnegative", sql`${table.revision} >= 0`),
+  ],
+);
+
+export const documentVersions = pgTable(
+  "document_versions",
+  {
+    id: id(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    revision: integer("revision").notNull(),
+    document: jsonb("document").$type<Record<string, unknown>>().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("document_versions_document_revision_unique").on(table.documentId, table.revision),
+    index("document_versions_document_id_idx").on(table.documentId),
+    check("document_versions_revision_positive", sql`${table.revision} > 0`),
+  ],
+);
+
 export const uploadSessions = pgTable(
   "upload_sessions",
   {
@@ -500,6 +537,8 @@ export const schema = {
   projectProductConfigs,
   photos,
   photoDerivatives,
+  documents,
+  documentVersions,
   uploadSessions,
   featureFlags,
   files,
@@ -519,5 +558,7 @@ export type Project = typeof projects.$inferSelect;
 export type ProjectProductConfig = typeof projectProductConfigs.$inferSelect;
 export type Photo = typeof photos.$inferSelect;
 export type PhotoDerivative = typeof photoDerivatives.$inferSelect;
+export type Document = typeof documents.$inferSelect;
+export type DocumentVersion = typeof documentVersions.$inferSelect;
 export type UploadSession = typeof uploadSessions.$inferSelect;
 export type FeatureFlag = typeof featureFlags.$inferSelect;

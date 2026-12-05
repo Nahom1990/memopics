@@ -1,4 +1,7 @@
+import { migrateDocument, type DocumentPatch, type PhotoBookDocument } from "@photobook/document";
 import type { BindingKey, CoverKey, ProductConfig, SizeKey } from "@photobook/projects";
+
+import { publicEnv } from "@/env.public";
 
 import { browserApi } from "./api-client";
 
@@ -18,6 +21,7 @@ export interface ProjectPhoto {
   thumbUrl: string | null;
   previewUrl: string | null;
   createdAt: string;
+  capturedAt: string | null;
   dpi: Record<string, { dpi: number; status: string }>;
 }
 
@@ -123,6 +127,93 @@ export async function fetchProject(projectId: string): Promise<ProjectDetail> {
     throw new Error(problemMessage(error, "We could not load this project."));
   }
   return data as ProjectDetail;
+}
+
+export interface SavedDocument {
+  document: PhotoBookDocument;
+  revision: number;
+  updatedAt: string;
+}
+
+export class DocumentConflictError extends Error {
+  readonly currentRevision: number;
+  readonly remote: SavedDocument | null;
+
+  constructor(currentRevision: number, remote: SavedDocument | null) {
+    super("This document changed in another tab or device.");
+    this.name = "DocumentConflictError";
+    this.currentRevision = currentRevision;
+    this.remote = remote;
+  }
+}
+
+function apiUrl(path: string): string {
+  return `${publicEnv.NEXT_PUBLIC_API_URL.replace(/\/$/, "")}${path}`;
+}
+
+async function readDocumentResponse(response: Response): Promise<SavedDocument> {
+  const body = (await response.json()) as {
+    document?: unknown;
+    revision?: number;
+    updatedAt?: string;
+  };
+  if (!body.document || typeof body.revision !== "number") {
+    throw new Error("The server returned an incomplete document.");
+  }
+  return {
+    document: migrateDocument(body.document),
+    revision: body.revision,
+    updatedAt: body.updatedAt ?? new Date().toISOString(),
+  };
+}
+
+export async function fetchDocument(projectId: string): Promise<SavedDocument | null> {
+  const response = await fetch(apiUrl(`/v1/projects/${projectId}/document`), {
+    credentials: "include",
+    headers: { accept: "application/json" },
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => null)) as Problem | null;
+    throw new Error(problemMessage(problem, "We could not load the saved design."));
+  }
+  return readDocumentResponse(response);
+}
+
+export async function saveDocument(input: {
+  projectId: string;
+  document: PhotoBookDocument;
+  baseRevision: number;
+  patches?: DocumentPatch[];
+}): Promise<SavedDocument> {
+  const usePatches = Boolean(input.patches && input.patches.length > 0);
+  const response = await fetch(apiUrl(`/v1/projects/${input.projectId}/document`), {
+    method: usePatches ? "PATCH" : "PUT",
+    credentials: "include",
+    headers: {
+      accept: "application/json",
+      "content-type": "application/json",
+      "if-match": String(input.baseRevision),
+    },
+    body: JSON.stringify(usePatches ? { patches: input.patches } : { document: input.document }),
+  });
+  if (response.status === 409) {
+    const body = (await response.json().catch(() => null)) as
+      (Problem & { currentRevision?: number; document?: unknown }) | null;
+    const remote = body?.document
+      ? {
+          document: migrateDocument(body.document),
+          revision: body.currentRevision ?? 0,
+          updatedAt: new Date().toISOString(),
+        }
+      : null;
+    throw new DocumentConflictError(body?.currentRevision ?? 0, remote);
+  }
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => null)) as Problem | null;
+    throw new Error(problemMessage(problem, "We could not save this design."));
+  }
+  return readDocumentResponse(response);
 }
 
 export async function fetchProjectPhotos(projectId: string): Promise<ProjectPhoto[]> {

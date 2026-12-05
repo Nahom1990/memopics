@@ -149,7 +149,7 @@ export const defaultProductRules: ProductRules = {
       description: "Everyday spiral binding. Single pages with a hole margin.",
       minPages: 20,
       maxPages: 120,
-      pageStep: 2,
+      pageStep: 1,
       allowedSizes: ["20x20", "8x10", "a5"],
       pageModel: "single",
     },

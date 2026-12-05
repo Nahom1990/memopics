@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
 const children = [];
 
 function run(command, args, options = {}) {
   const child = spawn(command, args, {
-    cwd: process.cwd(),
+    cwd: options.cwd ?? process.cwd(),
     stdio: ["ignore", "inherit", "inherit"],
     env: { ...process.env, ...options.env },
   });
@@ -40,7 +41,28 @@ process.on("SIGINT", () => {
   process.exit(130);
 });
 
+function readEnvFile(file = ".env") {
+  const env = {};
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const split = trimmed.indexOf("=");
+    if (split < 0) continue;
+    const key = trimmed.slice(0, split).trim();
+    let value = trimmed.slice(split + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    env[key] = value;
+  }
+  return env;
+}
+
 const serviceEnv = {
+  ...readEnvFile(),
   NODE_ENV: "production",
   NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
   NEXT_PUBLIC_API_URL: "http://localhost:4000",
@@ -49,14 +71,15 @@ const serviceEnv = {
 };
 
 try {
+  run(process.execPath, ["dist/index.js"], { cwd: "apps/api", env: serviceEnv });
   run(
-    "pnpm",
-    ["exec", "dotenv", "-e", ".env", "--", "pnpm", "--filter", "@photobook/api", "start"],
+    process.execPath,
+    ["node_modules/next/dist/bin/next", "start", "--hostname", "0.0.0.0", "--port", "3000"],
     {
+      cwd: "apps/web",
       env: serviceEnv,
     },
   );
-  run("pnpm", ["--filter", "@photobook/web", "start"], { env: serviceEnv });
 
   await waitFor("http://localhost:4000/health", "API");
   await waitFor("http://localhost:3000/api/health", "web");

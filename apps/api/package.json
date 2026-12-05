@@ -22,6 +22,7 @@
     "@photobook/auth": "workspace:*",
     "@photobook/config": "workspace:*",
     "@photobook/db": "workspace:*",
+    "@photobook/document": "workspace:*",
     "@photobook/pricing": "workspace:*",
     "@photobook/projects": "workspace:*",
     "@photobook/storage": "workspace:*",

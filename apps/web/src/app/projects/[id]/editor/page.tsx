@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { EditorPlaceholder } from "@/components/projects/editor-placeholder";
+import { EditorRoot } from "@/components/editor/editor-root";
 
 export const metadata: Metadata = {
   title: "Editor",
@@ -9,5 +9,5 @@ export const metadata: Metadata = {
 
 export default async function EditorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <EditorPlaceholder projectId={id} />;
+  return <EditorRoot projectId={id} />;
 }

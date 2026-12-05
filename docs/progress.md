@@ -11,7 +11,7 @@
 | 1     | Data model, auth & catalog backend | ✅ done | 2026-12-01 |
 | 2     | Public storefront                  | ✅ done | 2026-12-02 |
 | 3     | Project creation & upload pipeline | ✅ done | 2026-12-04 |
-| 4     | Editor core                        | ⬜      | —          |
+| 4     | Editor core                        | ✅ done | 2026-12-05 |
 | 5     | Editor advanced features & mobile  | ⬜      | —          |
 | 6     | Smart creation (AI service)        | ⬜      | —          |
 | 7     | Rendering & print-ready output     | ⬜      | —          |
@@ -407,25 +407,226 @@ with a browser fetch error, verify that value and the MinIO CORS env.
 ### Known issues / follow-ups
 
 - **SSE database polling.** Two-second snapshots are simple and correct across API instances, but a high-traffic launch should move to a Valkey fan-out.
-- **CDN signing is deferred.** Derivatives use direct short-lived signed storage URLs; choose a CDN signed-cookie/URL scheme before adding a CDN.
-- **ClamAV remains optional.** The feature flag is seeded off; scanner integration and the malware-response runbook must land before enabling it.
-- **GPS retention needs owner/legal input.** GPS is stored privately and never exposed, but the retention period and deletion policy are not final.
+- **CDN signing is deferred to Phase 10.** Derivatives use direct short-lived signed storage URLs for now; Cloudflare will front R2 and the production signing scheme is a Phase 10 decision.
+- **ClamAV remains opt-in.** The feature flag stays off; scanner integration, capacity and the malware-response runbook are revisited in Phase 10.
+- **GPS cleanup is not implemented yet.** Retention defaults to 30 days after delivery with a per-project opt-out; the cleanup job and API ergonomics land with Smart creation.
 - **Face boxes are always null.** The nullable column is ready; the AI service does not yet emit boxes.
 - **Load test is local and small.** It measures API/storage/queue overhead, not mobile radio conditions. Run a throttled browser test on production-like infrastructure later.
 - **Local MinIO only.** Production R2/S3 credentials, lifecycle rules and bucket policy still require deployment verification.
 
+### Resolved decisions
+
+Owner answers recorded 2026-12-04 in ADR 0012:
+
+1. **GPS** — stored privately, used only for Smart creation place grouping, never exposed in any API response. Deleted with the project and **N days after delivery** (configurable, default **30**). Per-project opt-out.
+2. **CDN** — Cloudflare in front of R2. Keep direct short-lived signed URLs for now; decide the signing scheme in Phase 10.
+3. **ClamAV** — opt-in after launch; the flag stays off and the policy is revisited in Phase 10.
+4. **AI data** — Smart creation uses derivatives only (never originals), in-house models only, no third-party calls, and LLM suggestions stay off.
+5. **Upload limits** — keep 50 MB/file, 600 photos/project and the 20-photo minimum.
+
 ### Open questions for owner
 
-1. **GPS retention** — retain privately for future features, retain briefly, or discard after processing?
-2. **CDN** — which provider/signing mode should production derivatives use?
-3. **ClamAV** — required for launch or opt-in after launch?
-4. **AI data** — will Smart creation receive originals or derivatives, and under what data-processing terms?
-5. **Upload limits** — are 50 MB/file, 600 photos/project and 20 photos minimum the launch values?
+None outstanding from Phase 3.
+
+---
+
+## Phase 4 — Editor core
+
+**Goal:** a solid manual photo book editor with the layout from `spec.md` §6,
+including a revisioned document model, full canvas interactions, libraries,
+page management, autosave/conflict handling and a complete quality gate.
+
+**Status:** ✅ Complete, 2026-12-05. Smart creation remains intentionally
+disabled until its later phase.
+
+### Checklist
+
+- [x] Task 4.1 — Canvas spike against SVG on a 40-photo spread; measured FPS,
+      hit testing, touch, Ethiopic text and bundle size; recorded ADR 0013.
+- [x] Task 4.2 — `@photobook/document`: Zod schema in millimetres, Immer command
+      patches, bounded undo/redo history, migrations, fixtures, validation
+      invariants, JSON Schema export and property-based tests.
+- [x] Task 4.3 — Editor shell: top bar, left rail tabs, contextual tool rail,
+      canvas area, bottom page strip, one-page/spread toggle, overview, zoom and
+      page navigation; phone notice below 768 px.
+- [x] Task 4.4 — Canvas engine: cover/spread/page rendering, bleed/safe/spine
+      guides, selection/multi-select, move/resize/rotate, snapping and smart
+      guides, z-order, lock/duplicate/delete, copy/paste, keyboard shortcuts,
+      zoom/pan and tablet touch.
+- [x] Task 4.5 — Elements: photo crop/pan, text styles/auto-fit, shapes, QR and
+      stickers, including asset registration and missing-photo states.
+- [x] Task 4.6 — Left panels: image sort/hide used/used counts/delete warning,
+      backgrounds, layouts, templates/themes and stickers.
+- [x] Task 4.7 — Page management: add/duplicate/remove/reorder, binding rules,
+      computed spine, non-editable end papers and page/spread insertion guards.
+- [x] Task 4.8 — Persistence: document API with revisions and `If-Match`,
+      patch autosave, debounced saves, offline queue, conflicts, local recovery,
+      snapshots and the 5 MB document limit.
+- [x] Task 4.9 — Layout library v1: 40 one-page, 40 spread and 12 cover layouts
+      with filters and generated previews.
+- [x] Task 4.10 — Three complete themes with backgrounds, text styles and
+      sticker sets, applied atomically with confirmation.
+- [x] Task 4.11 — Component, API, document, layout and Playwright tests plus
+      typecheck, lint, build, accessibility and Lighthouse gate.
+
+### Summary
+
+- Added `@photobook/document` with millimetre geometry, product rules, asset
+  manifests, cover/spine geometry, migrations, validation and a generated JSON
+  Schema. Every edit is a typed command applied through Immer
+  `produceWithPatches`; history stores forward and inverse patches.
+- History keeps 200 steps by default with a hard minimum of 100. Undo, redo and
+  history scrubbing share the same entries. Autosave patches are now granular
+  deltas from the last saved document rather than a root replacement.
+- Added the lazy-loaded editor workspace. The storefront never imports Konva,
+  Zustand, TanStack Query or editor document code, keeping the initial JS under
+  the 174,080 B budget.
+- Built the top bar (back, undo, redo, history, settings, save status, manual
+  save, preview stub, price estimate, disabled Order with tooltip), left rail,
+  contextual tool rail, canvas, bottom page strip, overview, history/settings
+  dialogs and phone notice with read-only page browser.
+- Added cover, spread and single-page rendering with trim/bleed/safe/spine
+  guides, centre fold, selection handles, rotation, snapping, z-order, lock,
+  duplicate/delete, clipboard, arrow-key nudging and touch pinch/pan.
+- Added photo frames with drop/swap/crop/pan/zoom, text with style and auto-fit
+  controls, shapes, QR codes, stickers, background colours/patterns/favourites/
+  opacity and photo border/shadow controls.
+- Added dedicated Images, Templates, Layouts, Backgrounds and Stickers panels.
+  Templates apply whole-book themes with confirmation; Layouts filter by kind,
+  photo count, orientation and cover target.
+- Added binding-aware page management: add, duplicate, remove and reorder pages
+  or spreads, computed spine width, wire-o single-page rules and non-editable
+  end papers for hardcover/lay-flat.
+- Added a revisioned document API with project authorization, `PUT` full saves,
+  `PATCH` autosave deltas, `If-Match` concurrency, `409` responses containing
+  the current document, snapshots every 10 revisions and a 5 MB document limit.
+- Replaced local-only autosave with server load/save, 800 ms debounce, one
+  in-flight save, offline queue and local snapshot recovery. Conflicts offer
+  “Reload newer version” or “Keep my changes”.
+- Added generated original SVG patterns/stickers and end-paper backgrounds; no
+  bitmap assets were introduced for editor decoration.
+- Smart creation remains disabled; no ordering or preview flow was enabled.
+
+### Decisions & deviations
+
+- **Canvas:** ADR 0013 selects Konva through `react-konva` over the SVG spike.
+  Both reached the 60 fps cap; Konva won on hit testing (10.2 ms vs 18.6 ms for
+  3,000 probes), transform/gesture support and scene-graph z-order.
+- **Commands/history:** ADR 0014 records the command union, Immer patch history,
+  validation boundary and autosave delta design.
+- **Layouts/themes:** ADR 0015 records the generated normalised-frame JSON
+  library, theme data, recolourable SVG assets and why previews are geometry
+  rather than screenshots.
+- **Autosave/conflicts:** ADR 0016 records patch autosaves, full-save recovery,
+  `If-Match`, conflict policy, local snapshot envelope and snapshot cadence.
+- **End papers:** the first page of the first spread and last page of the last
+  spread are non-editable for hardcover/lay-flat; wire-o has none. Normalisation
+  runs after add/remove/move/set-product so end papers stay at the edges.
+- **Wire-o pages:** `pageStep` was changed from 2 to 1 because the document model
+  represents wire-o as single pages rather than spreads.
+- **API body limit:** raised to 6 MB globally so the document route can enforce
+  its own 5 MB limit and return a useful validation error.
+- **Local recovery:** the editor stores `{document, revision, pending, savedAt}`
+  under the existing `luma:editor:<projectId>` key. Legacy raw documents migrate
+  as pending local edits.
+- **Screenshots use real media through the real upload pipeline.** The Stage 4A
+  screenshot project uses 30 low-DPI template images, so the warning path is
+  exercised rather than pretending they are print-ready.
+- **Phone:** below 768 px the editor is replaced by a translated notice and a
+  read-only page browser; the phone editor is Phase 5 scope.
+
+### How to run / verify
+
+```bash
+pnpm install
+pnpm infra:up
+pnpm db:migrate
+pnpm db:seed
+pnpm dev                      # web :3000, API :4000, worker :4100
+pnpm --filter @photobook/document test
+pnpm --filter @photobook/layout test
+pnpm --filter @photobook/web test
+pnpm typecheck
+pnpm lint
+pnpm build                    # run with the API up for template metadata
+pnpm test:e2e
+pnpm exec playwright test -c playwright.phase3.config.ts
+pnpm exec playwright test -c playwright.phase4.config.ts
+pnpm lighthouse
+node scripts/canvas-spike.mjs # regenerates the canvas spike JSON
+pnpm api:openapi && pnpm api:check
+```
+
+Open a project's editor at `/projects/<id>/editor`. The editor uses a guest or
+signed-in session exactly like the rest of the app. Run `pnpm db:migrate` before
+the document routes are used.
+
+### Test & quality results
+
+- Full `pnpm test`: **226 passed, 3 skipped** across 14 packages. API 39,
+  config 14, auth 18, storage 10, AI 4, db 6, worker 11, projects 21, UI 22,
+  pricing 15, document 24, layout 5 and web 37.
+- `@photobook/document`: **24 passed**, including `fast-check` round-trip
+  properties for move/rotate, 120-step undo/redo, history scrubbing, granular
+  autosave deltas, validation failures, migration fixtures, end papers and the
+  5 MB guard.
+- `@photobook/layout`: **5 passed** for the 92-layout library, filters, frame
+  bounds, pattern and sticker generation.
+- `@photobook/web`: **37 passed**, including snapping, store actions, layout/
+  theme application, end-paper guards, photo assets and the text inspector.
+- `@photobook/api`: **39 passed, 2 skipped**, including document create/read,
+  authorization, full saves, patch autosaves, stale `409`, invalid patches and
+  version snapshots.
+- Playwright: default storefront/a11y suite **46 tests, 1 intentionally
+  skipped**; Phase 3 **7/7 passed**; Phase 4 **4/4 passed** (photo add/move,
+  text edit, layout apply, undo/redo, autosave reload, offline sync, conflict
+  keep-mine, phone notice). The Phase 3 upload test now opens the real editor;
+  the desktop editor chrome is axe-scanned with the canvas excluded.
+- `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and production
+  `pnpm build` pass for all 14 packages.
+- Lighthouse (production build, mobile): Home **0.98** performance, LCP
+  **1.64 s**, CLS **0**, TBT **109 ms**, initial JS **164,056 B** against the
+  **174,080 B** budget; template detail **0.99 / 1.59 s / 0 / 107 ms /
+  163,593 B**; FAQ **0.98 / 1.61 s / 0.011 / 99 ms / 158,154 B**; About
+  **0.97 / 1.73 s / 0.043 / 149 ms / 158,154 B**. Accessibility and SEO are
+  **1.0** on every page and all assertions pass.
+- Canvas spike: Konva drag **60.8 fps** (p95 16.7 ms), zoom **60.2 fps**
+  (p95 16.8 ms); SVG drag **60.2 fps**, zoom **60.1 fps**; 3,000 hit tests
+  **10.2 ms** vs **18.6 ms**; Ethiopic canvas text measured at **457.6 px** and
+  **3,809 painted pixels**; Konva runtime **73,067 B gzip / 258,692 B raw**.
+- Editor screenshots from Stage 4A: `docs/screenshots/phase-4a/editor-1280.png`,
+  `editor-768.png` and `editor-390.png` (phone notice). No horizontal overflow
+  at 768 or 1280.
+
+### Known issues / follow-ups
+
+- **Phone editing is Phase 5.** Below 768 px the read-only browser is
+  intentional; there is no phone editing surface yet.
+- **Preview and ordering remain stubs.** Preview opens the planned flip-book
+  surface in a later phase; Order is disabled until Phase 8 and the price is a
+  quote placeholder rather than a live quote engine result.
+- **Smart creation is disabled** and must remain disabled until its own phase.
+- **Local storage is recovery, not sync.** Cross-device continuation depends on
+  the server document/revision path, which is implemented; localStorage only
+  covers the same browser after crashes or offline edits.
+- **Rich text is deliberately scoped.** Text supports content, fonts, size,
+  weight, colour, alignment, line height and auto-fit, but not a full word
+  processor or per-character styling.
+- **Canvas accessibility is control-first.** Toolbars, panels, dialogs, page
+  strip and keyboard shortcuts are accessible; the canvas itself is a visual
+  surface with an ARIA description. A richer non-visual editing model is a
+  later enhancement.
+- **Physical-device frame timing is a Phase 5 hardware check.** The Phase 4
+  gate uses the 40-photo canvas spike plus interaction E2E and Lighthouse; no
+  target mid-range tablet was available in this environment.
 
 ---
 
 ## Changelog
 
+- **2026-12-05** — Phase 4 complete: Stage 4B elements, panels, layout/theme libraries, binding-aware pages, end papers, revisioned document API, patch autosave, offline/conflict handling, Phase 4 Playwright suite, ADRs 0015–0016 and the full quality gate. Commits `37e0336..974bc4e`.
+- **2026-12-04** — Phase 4 Stage 4A: document schema/commands/history package, Konva canvas decision and spike, lazy editor shell, manual canvas, responsive phone notice, screenshots, ADRs 0013–0014 and quality gate.
+- **2026-12-04** — Recorded owner privacy/data answers in ADR 0012 and the Phase 3 resolved decisions.
 - **2026-12-04** — Phase 3 complete: project configurator, guest/user drafts, direct-to-S3 resumable uploads, image worker pipeline, SSE progress, mode choice, cleanup, IDOR/security tests, MinIO integration, Phase 3 CI and screenshots.
 - **2026-12-02** — Phase 2 complete: API-driven storefront, URL-synced filters, legal drafts, SEO, OFL fonts, Lighthouse budgets and CI e2e/Lighthouse jobs.
 - **2026-12-02** — Phase 2 commits `ca04ba0..2032216` tagged `phase-2-complete`.

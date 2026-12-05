@@ -74,9 +74,7 @@ async function expectNoSeriousAxeViolations(page: Page): Promise<void> {
 }
 
 test.describe("Phase 3 projects and uploads", () => {
-  test("uploads 5 then 15 photos, counts ready photos and reaches the editor placeholder", async ({
-    page,
-  }) => {
+  test("uploads 5 then 15 photos, counts ready photos and opens the editor", async ({ page }) => {
     await openProject(page);
     await expect(page.getByText("0 of 20 added").first()).toBeVisible();
 
@@ -98,10 +96,8 @@ test.describe("Phase 3 projects and uploads", () => {
     await expectNoSeriousAxeViolations(page);
     await expect(page.getByRole("button", { name: "Coming soon" })).toBeDisabled();
     await page.getByRole("link", { name: "Open the editor" }).click();
-    await expect(
-      page.getByRole("heading", { name: "The editor arrives in the next phase" }),
-    ).toBeVisible();
-    await expect(page.getByText("Photos in this project")).toBeVisible();
+    await expect(page.locator("[data-editor]")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("heading", { name: "Your photos" })).toBeVisible();
   });
 
   test("shows a failed upload and recovers when retried", async ({ page }) => {

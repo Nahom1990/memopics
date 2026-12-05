@@ -1,0 +1,492 @@
+"use client";
+
+import { useMemo, useState, type ReactNode } from "react";
+
+import type { PhotoFrameElement, TextElement, TextStyle } from "@photobook/document";
+
+import { useCopy } from "@/components/client-copy";
+
+import { CopyIcon, LockIcon, TrashIcon, UnlockIcon } from "./editor-icons";
+import { useEditorStore } from "./editor-store";
+
+const fontOptions = ["Fraunces", "Manrope", "Noto Sans Ethiopic", "Noto Serif Ethiopic"];
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex items-center justify-between gap-3 text-[11px] font-medium text-ink-600">
+      <span className="shrink-0">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function TextInspector({ element }: { element: TextElement }) {
+  const t = useCopy("editor");
+  const updateText = useEditorStore((state) => state.updateText);
+  const applyTextPreset = useEditorStore((state) => state.applyTextPreset);
+  const style = element.style;
+
+  function patchStyle(patch: Partial<TextStyle>) {
+    updateText(element.id, { style: patch });
+  }
+
+  return (
+    <div className="space-y-2.5">
+      <textarea
+        value={element.content}
+        onChange={(event) => updateText(element.id, { content: event.target.value })}
+        rows={3}
+        className="w-full rounded-md border border-line bg-surface-raised px-2 py-1.5 text-xs text-ink-900"
+        aria-label={t("textContent")}
+      />
+      <Field label={t("textPreset")}>
+        <select
+          value={style.textStyle}
+          onChange={(event) =>
+            applyTextPreset(element.id, event.target.value as TextStyle["textStyle"])
+          }
+          className="min-h-8 w-32 rounded-md border border-line bg-surface-raised px-1.5 text-xs"
+        >
+          <option value="title">{t("textTitle")}</option>
+          <option value="subtitle">{t("textSubtitle")}</option>
+          <option value="body">{t("textBody")}</option>
+          <option value="caption">{t("textCaption")}</option>
+        </select>
+      </Field>
+      <Field label={t("font")}>
+        <select
+          value={style.fontFamily}
+          onChange={(event) => patchStyle({ fontFamily: event.target.value })}
+          className="min-h-8 w-32 rounded-md border border-line bg-surface-raised px-1.5 text-xs"
+        >
+          {fontOptions.map((font) => (
+            <option key={font} value={font}>
+              {font}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label={t("size")}>
+          <input
+            type="number"
+            min={4}
+            max={240}
+            value={style.fontSizePt}
+            onChange={(event) => patchStyle({ fontSizePt: Number(event.target.value) })}
+            className="h-8 w-16 rounded-md border border-line bg-surface-raised px-1.5 text-xs"
+          />
+        </Field>
+        <Field label={t("weight")}>
+          <select
+            value={style.weight}
+            onChange={(event) => patchStyle({ weight: Number(event.target.value) })}
+            className="h-8 w-20 rounded-md border border-line bg-surface-raised px-1.5 text-xs"
+          >
+            {[300, 400, 500, 600, 700, 800, 900].map((weight) => (
+              <option key={weight} value={weight}>
+                {weight}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <Field label={t("colour")}>
+          <input
+            type="color"
+            value={style.color}
+            onChange={(event) => patchStyle({ color: event.target.value })}
+            className="h-8 w-12 rounded border border-line bg-surface-raised p-0.5"
+          />
+        </Field>
+        <label className="inline-flex items-center gap-1.5 text-[11px] text-ink-600">
+          <input
+            type="checkbox"
+            checked={style.italic}
+            onChange={(event) => patchStyle({ italic: event.target.checked })}
+            className="h-3.5 w-3.5 accent-brand-700"
+          />
+          {t("italic")}
+        </label>
+      </div>
+      <div className="flex gap-1">
+        {(["left", "center", "right", "justify"] as const).map((align) => (
+          <button
+            key={align}
+            type="button"
+            className={`flex-1 rounded-md border px-1 py-1 text-[10px] font-medium ${
+              style.align === align
+                ? "border-brand-700 bg-brand-50 text-brand-800"
+                : "border-line text-ink-600"
+            }`}
+            onClick={() => patchStyle({ align })}
+          >
+            {t(`align_${align}`)}
+          </button>
+        ))}
+      </div>
+      <Field label={t("lineHeight")}>
+        <input
+          type="range"
+          min={0.8}
+          max={2.4}
+          step={0.05}
+          value={style.lineHeight}
+          onChange={(event) => patchStyle({ lineHeight: Number(event.target.value) })}
+          className="w-28 accent-brand-700"
+        />
+      </Field>
+      <Field label={t("letterSpacing")}>
+        <input
+          type="range"
+          min={-2}
+          max={12}
+          step={0.2}
+          value={style.letterSpacingPt}
+          onChange={(event) => patchStyle({ letterSpacingPt: Number(event.target.value) })}
+          className="w-28 accent-brand-700"
+        />
+      </Field>
+      <Field label={t("verticalAlign")}>
+        <select
+          value={style.verticalAlign}
+          onChange={(event) =>
+            patchStyle({ verticalAlign: event.target.value as TextStyle["verticalAlign"] })
+          }
+          className="min-h-8 w-24 rounded-md border border-line bg-surface-raised px-1.5 text-xs"
+        >
+          <option value="top">{t("alignTop")}</option>
+          <option value="middle">{t("alignMiddle")}</option>
+          <option value="bottom">{t("alignBottom")}</option>
+        </select>
+      </Field>
+      <div className="flex flex-wrap gap-3 text-[11px] text-ink-600">
+        <label className="inline-flex items-center gap-1.5">
+          <input
+            type="checkbox"
+            checked={style.shadow}
+            onChange={(event) => patchStyle({ shadow: event.target.checked })}
+            className="h-3.5 w-3.5 accent-brand-700"
+          />
+          {t("shadow")}
+        </label>
+        <label className="inline-flex items-center gap-1.5">
+          <input
+            type="checkbox"
+            checked={style.autoFit}
+            onChange={(event) => patchStyle({ autoFit: event.target.checked })}
+            className="h-3.5 w-3.5 accent-brand-700"
+          />
+          {t("autoFit")}
+        </label>
+      </div>
+    </div>
+  );
+}
+
+function PhotoInspector({ element }: { element: PhotoFrameElement }) {
+  const t = useCopy("editor");
+  const updatePhoto = useEditorStore((state) => state.updatePhoto);
+  const setPanel = useEditorStore((state) => state.setPanel);
+  return (
+    <div className="space-y-2.5">
+      <button
+        type="button"
+        className="w-full rounded-md border border-line px-2 py-1.5 text-[11px] font-medium text-ink-700 hover:bg-surface-muted"
+        onClick={() => setPanel("images")}
+      >
+        {t("replacePhoto")}
+      </button>
+      <Field label={t("panX")}>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.01}
+          value={element.crop.x}
+          onChange={(event) => updatePhoto(element.id, { crop: { x: Number(event.target.value) } })}
+          className="w-28 accent-brand-700"
+        />
+      </Field>
+      <Field label={t("panY")}>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.01}
+          value={element.crop.y}
+          onChange={(event) => updatePhoto(element.id, { crop: { y: Number(event.target.value) } })}
+          className="w-28 accent-brand-700"
+        />
+      </Field>
+      <Field label={t("zoom")}>
+        <input
+          type="range"
+          min={0.5}
+          max={4}
+          step={0.05}
+          value={element.crop.zoom}
+          onChange={(event) =>
+            updatePhoto(element.id, { crop: { zoom: Number(event.target.value) } })
+          }
+          className="w-28 accent-brand-700"
+        />
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label={t("border")}>
+          <input
+            type="number"
+            min={0}
+            max={20}
+            step={0.5}
+            value={element.border.widthMm}
+            onChange={(event) =>
+              updatePhoto(element.id, { border: { widthMm: Number(event.target.value) } })
+            }
+            className="h-8 w-16 rounded-md border border-line bg-surface-raised px-1.5 text-xs"
+          />
+        </Field>
+        <Field label={t("colour")}>
+          <input
+            type="color"
+            value={element.border.color}
+            onChange={(event) => updatePhoto(element.id, { border: { color: event.target.value } })}
+            className="h-8 w-12 rounded border border-line bg-surface-raised p-0.5"
+          />
+        </Field>
+      </div>
+      <label className="inline-flex items-center gap-1.5 text-[11px] text-ink-600">
+        <input
+          type="checkbox"
+          checked={element.shadow}
+          onChange={(event) => updatePhoto(element.id, { shadow: event.target.checked })}
+          className="h-3.5 w-3.5 accent-brand-700"
+        />
+        {t("shadow")}
+      </label>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className="flex-1 rounded-md border border-line px-2 py-1.5 text-[11px] font-medium text-ink-700 hover:bg-surface-muted"
+          onClick={() => updatePhoto(element.id, { crop: { x: 0.5, y: 0.5, zoom: 1 } })}
+        >
+          {t("resetCrop")}
+        </button>
+        <button
+          type="button"
+          className="rounded-md border border-line px-2 py-1.5 text-[11px] font-medium text-ink-700 hover:bg-surface-muted"
+          onClick={() => updatePhoto(element.id, { photoId: null })}
+        >
+          {t("removePhoto")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function QrUrlInput({ element }: { element: { id: string; url: string } }) {
+  const t = useCopy("editor");
+  const updateQr = useEditorStore((state) => state.updateQr);
+  const [value, setValue] = useState(element.url);
+  return (
+    <input
+      type="url"
+      value={value}
+      onChange={(event) => setValue(event.target.value)}
+      onBlur={() => {
+        if (/^https?:\/\/\S+$/i.test(value.trim())) updateQr(element.id, { url: value.trim() });
+        else setValue(element.url);
+      }}
+      className="w-full rounded-md border border-line bg-surface-raised px-2 py-1.5 text-xs text-ink-900"
+      aria-label={t("qrUrl")}
+    />
+  );
+}
+
+export function EditorInspector() {
+  const t = useCopy("editor");
+  const document = useEditorStore((state) => state.document);
+  const selectedIds = useEditorStore((state) => state.selectedIds);
+  const clearSelection = useEditorStore((state) => state.clearSelection);
+  const removeSelected = useEditorStore((state) => state.removeSelected);
+  const duplicateSelected = useEditorStore((state) => state.duplicateSelected);
+  const toggleLockSelected = useEditorStore((state) => state.toggleLockSelected);
+  const setOpacity = useEditorStore((state) => state.setOpacity);
+  const updateShape = useEditorStore((state) => state.updateShape);
+  const updateSticker = useEditorStore((state) => state.updateSticker);
+  const updateQr = useEditorStore((state) => state.updateQr);
+
+  const element = useMemo(() => {
+    if (!document || selectedIds.length !== 1) return null;
+    const id = selectedIds[0];
+    return [document.cover, ...document.spreads]
+      .flatMap((spread) => spread.elements)
+      .find((entry) => entry.id === id);
+  }, [document, selectedIds]);
+
+  if (!element) return null;
+  const typeLabel =
+    element.type === "photo-frame"
+      ? t("photo")
+      : element.type === "text"
+        ? t("text")
+        : element.type === "shape"
+          ? t("shape")
+          : element.type === "sticker"
+            ? t("sticker")
+            : t("qrCode");
+
+  return (
+    <aside
+      className="absolute right-3 top-3 z-20 max-h-[calc(100%-6rem)] w-64 overflow-y-auto rounded-xl border border-line bg-surface-raised/95 p-3 shadow-lift backdrop-blur"
+      aria-label={t("selectionTools")}
+    >
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-500">
+          {typeLabel}
+        </h2>
+        <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-600 hover:bg-surface-muted"
+            onClick={duplicateSelected}
+            aria-label={t("duplicate")}
+          >
+            <CopyIcon className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-600 hover:bg-surface-muted"
+            onClick={toggleLockSelected}
+            aria-label={element.locked ? t("unlock") : t("lock")}
+          >
+            {element.locked ? <UnlockIcon className="h-4 w-4" /> : <LockIcon className="h-4 w-4" />}
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-600 hover:bg-surface-muted"
+            onClick={removeSelected}
+            aria-label={t("delete")}
+          >
+            <TrashIcon className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            className="ml-1 rounded px-1.5 py-0.5 text-xs text-ink-500 hover:bg-surface-muted"
+            onClick={clearSelection}
+            aria-label={t("closeInspector")}
+          >
+            ×
+          </button>
+        </div>
+      </div>
+
+      {element.type === "text" ? <TextInspector element={element} /> : null}
+      {element.type === "photo-frame" ? <PhotoInspector element={element} /> : null}
+      {element.type === "shape" ? (
+        <div className="space-y-2.5">
+          <Field label={t("fill")}>
+            <input
+              type="color"
+              value={element.fill}
+              onChange={(event) => updateShape(element.id, { fill: event.target.value })}
+              className="h-8 w-12 rounded border border-line bg-surface-raised p-0.5"
+            />
+          </Field>
+          <Field label={t("stroke")}>
+            <input
+              type="color"
+              value={element.stroke}
+              onChange={(event) => updateShape(element.id, { stroke: event.target.value })}
+              className="h-8 w-12 rounded border border-line bg-surface-raised p-0.5"
+            />
+          </Field>
+          <Field label={t("strokeWidth")}>
+            <input
+              type="number"
+              min={0}
+              max={20}
+              step={0.5}
+              value={element.strokeWidthMm}
+              onChange={(event) =>
+                updateShape(element.id, { strokeWidthMm: Number(event.target.value) })
+              }
+              className="h-8 w-16 rounded-md border border-line bg-surface-raised px-1.5 text-xs"
+            />
+          </Field>
+          {element.shape === "rectangle" ? (
+            <Field label={t("cornerRadius")}>
+              <input
+                type="number"
+                min={0}
+                max={80}
+                step={1}
+                value={element.radiusMm}
+                onChange={(event) =>
+                  updateShape(element.id, { radiusMm: Number(event.target.value) })
+                }
+                className="h-8 w-16 rounded-md border border-line bg-surface-raised px-1.5 text-xs"
+              />
+            </Field>
+          ) : null}
+        </div>
+      ) : null}
+      {element.type === "sticker" ? (
+        <div className="space-y-2.5">
+          <Field label={t("stickerTint")}>
+            <input
+              type="color"
+              value={element.tint ?? "#be185d"}
+              onChange={(event) => updateSticker(element.id, { tint: event.target.value })}
+              className="h-8 w-12 rounded border border-line bg-surface-raised p-0.5"
+            />
+          </Field>
+          <button
+            type="button"
+            className="text-[11px] font-medium text-brand-700 underline-offset-2 hover:underline"
+            onClick={() => updateSticker(element.id, { tint: null })}
+          >
+            {t("resetTint")}
+          </button>
+        </div>
+      ) : null}
+      {element.type === "qr-code" ? (
+        <div className="space-y-2.5">
+          <QrUrlInput key={`${element.id}:${element.url}`} element={element} />
+          <Field label={t("foreground")}>
+            <input
+              type="color"
+              value={element.foreground}
+              onChange={(event) => updateQr(element.id, { foreground: event.target.value })}
+              className="h-8 w-12 rounded border border-line bg-surface-raised p-0.5"
+            />
+          </Field>
+          <Field label={t("background")}>
+            <input
+              type="color"
+              value={element.background}
+              onChange={(event) => updateQr(element.id, { background: event.target.value })}
+              className="h-8 w-12 rounded border border-line bg-surface-raised p-0.5"
+            />
+          </Field>
+        </div>
+      ) : null}
+
+      <div className="mt-3 border-t border-line pt-2.5">
+        <Field label={t("opacity")}>
+          <input
+            type="range"
+            min={0.1}
+            max={1}
+            step={0.05}
+            value={element.opacity}
+            onChange={(event) => setOpacity([element.id], Number(event.target.value))}
+            className="w-28 accent-brand-700"
+          />
+        </Field>
+        <p className="mt-1 text-[10px] text-ink-500">{t("lockedHint")}</p>
+      </div>
+    </aside>
+  );
+}

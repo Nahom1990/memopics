@@ -1,0 +1,58 @@
+{
+  "generatedAt": "2026-12-04T08:20:00.000Z",
+  "profile": "Lighthouse mobile, DevTools throttling, headless Chrome",
+  "budget": {
+    "performance": 0.9,
+    "accessibility": 0.95,
+    "seo": 0.95,
+    "lcpMs": 2500,
+    "cls": 0.1,
+    "initialScriptBytes": 174080
+  },
+  "pages": [
+    {
+      "url": "/",
+      "performance": 0.98,
+      "accessibility": 1,
+      "seo": 1,
+      "lcpMs": 1661,
+      "cls": 0.0004,
+      "tbtMs": 108,
+      "initialScriptBytes": 164057
+    },
+    {
+      "url": "/templates/baby-first-year",
+      "performance": 0.98,
+      "accessibility": 1,
+      "seo": 1,
+      "lcpMs": 1596,
+      "cls": 0,
+      "tbtMs": 92,
+      "initialScriptBytes": 163593
+    },
+    {
+      "url": "/faq",
+      "performance": 0.98,
+      "accessibility": 1,
+      "seo": 1,
+      "lcpMs": 1601,
+      "cls": 0.0106,
+      "tbtMs": 94,
+      "initialScriptBytes": 158154
+    },
+    {
+      "url": "/about",
+      "performance": 0.98,
+      "accessibility": 1,
+      "seo": 1,
+      "lcpMs": 1625,
+      "cls": 0.0433,
+      "tbtMs": 96,
+      "initialScriptBytes": 158154
+    }
+  ],
+  "notes": [
+    "The editor route is dynamic and lazy-loads its Konva workspace, so its runtime bundle is absent from these storefront initial-script totals.",
+    "Home initial JS is 164,057 B against the 174,080 B budget, 407 B above the Phase 3 result."
+  ]
+}
