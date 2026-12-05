@@ -11,6 +11,7 @@ import { coverWrapMm, getBinding } from "@photobook/projects";
 
 import { clampAdjustments } from "./adjustments";
 import { clampCrop } from "./crop";
+import { normaliseDocument } from "./normalise";
 import type {
   Asset,
   Background,
@@ -628,7 +629,7 @@ export function applyCommand(
 
 export function applyPatches(document: PhotoBookDocument, patches: Patch[]): PhotoBookDocument {
   if (patches.length === 0) return document;
-  return documentSchema.parse(immerApplyPatches(document, patches));
+  return documentSchema.parse(normaliseDocument(immerApplyPatches(document, patches)));
 }
 
 export const commandLabels: Record<DocumentCommand["type"], string> = {

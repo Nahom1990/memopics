@@ -1,16 +1,10 @@
 import { resolveApiSession } from "@photobook/auth";
 import { documentVersions, documents, projects } from "@photobook/db/schema";
-import {
-  applyPatches,
-  assertDocumentSize,
-  documentSchema,
-  validateDocument,
-  type DocumentPatch,
-  type PhotoBookDocument,
-} from "@photobook/document";
+import { applyPatches, type DocumentPatch, type PhotoBookDocument } from "@photobook/document";
 import { desc, eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 
+import { validateIncomingDocument as validateIncoming } from "../lib/document-validation";
 import { HttpError, requireDatabase } from "../lib/http";
 import { loadProject, requireProjectAccess } from "../lib/project-service";
 import {
@@ -33,32 +27,6 @@ function parseIfMatch(value: string | string[] | undefined): number | null {
   if (cleaned === "*") return 0;
   const parsed = Number(cleaned);
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
-}
-
-function validateIncoming(input: unknown, projectId: string): PhotoBookDocument {
-  const parsed = documentSchema.safeParse(input);
-  if (!parsed.success) {
-    throw new HttpError(
-      400,
-      `The document is invalid: ${parsed.error.issues
-        .slice(0, 4)
-        .map((issue) => `${issue.path.join(".") || "document"}: ${issue.message}`)
-        .join("; ")}`,
-    );
-  }
-  if (parsed.data.projectId !== projectId) {
-    throw new HttpError(400, "The document belongs to a different project.");
-  }
-  const issues = validateDocument(parsed.data);
-  if (issues.length > 0) {
-    throw new HttpError(400, issues.map((issue) => issue.message).join(" "));
-  }
-  try {
-    assertDocumentSize(parsed.data);
-  } catch (cause) {
-    throw new HttpError(400, cause instanceof Error ? cause.message : "The document is too large.");
-  }
-  return parsed.data;
 }
 
 export const documentRoutes: FastifyPluginAsyncZod = async (app) => {

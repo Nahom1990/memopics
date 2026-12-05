@@ -41,6 +41,13 @@ export const envSchema = baseServerEnvSchema.extend({
     .enum(["true", "false"])
     .default("true")
     .transform((value) => value === "true"),
+  PUBLIC_WEB_URL: optionalUrl,
+  SHARE_LINKS_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  SHARE_LINK_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  EVENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(365),
 });
 
 export type Env = z.infer<typeof envSchema>;

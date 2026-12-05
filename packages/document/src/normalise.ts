@@ -29,8 +29,6 @@ function normaliseAsset(value: unknown): void {
       })
       .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
       .slice(0, 64);
-  } else if (asset.faceBoxes === undefined) {
-    asset.faceBoxes = null;
   }
 }
 
@@ -40,7 +38,6 @@ function normaliseElement(value: unknown): void {
   element.opacity = clampNumber(element.opacity, 0, 1, 1);
   element.rotation = clampNumber(element.rotation, -360, 360, 0);
   element.z = Math.max(0, Math.trunc(clampNumber(element.z, 0, 100_000, 0)));
-  if (element.accentSlot === undefined) element.accentSlot = null;
   if (element.type === "photo-frame") {
     if (element.photoId === "") element.photoId = null;
     element.crop = clampCrop((asRecord(element.crop) ?? {}) as Partial<Crop>);
@@ -64,7 +61,6 @@ function normaliseBackground(value: unknown): void {
   const background = asRecord(value);
   if (!background) return;
   if (background.type === "color" || background.type === "pattern") {
-    if (background.accentSlot === undefined) background.accentSlot = null;
     background.opacity = clampNumber(background.opacity, 0, 1, 1);
   }
 }

@@ -5,6 +5,12 @@ export default defineConfig({
     environment: "node",
     testTimeout: 30_000,
     hookTimeout: 30_000,
+    env: {
+      SHARE_LINKS_ENABLED: "true",
+      SHARE_LINK_TTL_DAYS: "30",
+      PUBLIC_WEB_URL: "http://localhost:3000",
+      EVENT_RETENTION_DAYS: "365",
+    },
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],
