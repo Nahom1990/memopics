@@ -7,7 +7,10 @@ import {
   type Patch,
 } from "immer";
 
+import { coverWrapMm, getBinding } from "@photobook/projects";
+
 import type {
+  Asset,
   Background,
   Crop,
   DocumentElement,
@@ -15,20 +18,29 @@ import type {
   PhotoBookDocument,
   PhotoFrameElement,
   Product,
+  QrCodeElement,
   ShapeElement,
   Spread,
+  StickerElement,
   TextElement,
   TextStyle,
+  Theme,
 } from "./types";
 import { documentSchema } from "./types";
 
 enablePatches();
 
 export type ZDirection = "front" | "back" | "forward" | "backward";
+export type DocumentPatch = Patch;
 
 export type DocumentCommand =
-  | { type: "add-element"; spreadId: string; element: DocumentElement }
-  | { type: "add-elements"; spreadId: string; elements: DocumentElement[] }
+  | { type: "add-element"; spreadId: string; element: DocumentElement; asset?: Asset }
+  | {
+      type: "add-elements";
+      spreadId: string;
+      elements: DocumentElement[];
+      assets?: Record<string, Asset>;
+    }
   | { type: "move-elements"; elementIds: string[]; dxMm: number; dyMm: number }
   | {
       type: "set-element-rect";
@@ -81,8 +93,33 @@ export type DocumentCommand =
       photoId?: string | null;
       crop?: Partial<Crop>;
       adjustments?: Partial<PhotoAdjustments>;
+      border?: Partial<PhotoFrameElement["border"]>;
+      shadow?: boolean;
+      asset?: Asset;
     }
   | { type: "update-shape"; elementId: string; patch: Partial<ShapeElement> }
+  | {
+      type: "update-sticker";
+      elementId: string;
+      patch: Partial<Pick<StickerElement, "tint" | "opacity" | "rotation">>;
+    }
+  | {
+      type: "update-qr";
+      elementId: string;
+      patch: Partial<Pick<QrCodeElement, "url" | "foreground" | "background" | "opacity">>;
+    }
+  | { type: "set-element-opacity"; elementIds: string[]; opacity: number }
+  | { type: "swap-photo-ids"; firstElementId: string; secondElementId: string }
+  | { type: "detach-photo"; photoId: string }
+  | {
+      type: "replace-photo-frames";
+      spreadId: string;
+      removeElementIds: string[];
+      elements: PhotoFrameElement[];
+      layoutId?: string;
+      assets?: Record<string, Asset>;
+    }
+  | { type: "apply-theme"; theme: Theme }
   | { type: "set-cover"; cover: Spread };
 
 export interface CommandResult {
@@ -132,9 +169,36 @@ function findElement(
   throw new CommandError(`Element ${elementId} does not exist.`);
 }
 
+function normaliseEndPapers(document: MutableDocument): void {
+  const binding = getBinding(document.product.binding);
+  const hasEndPapers = binding.key !== "wireo";
+  for (const spread of document.spreads) {
+    for (const page of spread.pages) page.endPaper = false;
+  }
+  if (!hasEndPapers) return;
+  const first = document.spreads[0]?.pages[0];
+  if (first) {
+    first.endPaper = true;
+    first.label = "End paper";
+  }
+  const lastSpread = document.spreads.at(-1);
+  const last = lastSpread?.pages.at(-1);
+  if (last && last.id !== first?.id) {
+    last.endPaper = true;
+    last.label = "End paper";
+  }
+}
+
 function syncPageCount(document: MutableDocument): void {
   const count = document.spreads.reduce((sum, spread) => sum + spread.pages.length, 0);
   document.product.pageCount = count;
+  const wrap = coverWrapMm({
+    size: document.product.size,
+    binding: document.product.binding,
+    pageCount: count,
+  });
+  document.cover.spineWidthMm = wrap.spineMm;
+  normaliseEndPapers(document);
 }
 
 function normaliseZ(spread: MutableSpread): void {
@@ -153,6 +217,32 @@ function sanitiseTextContent(content: string): string {
   return content.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").slice(0, 2000);
 }
 
+function ensurePhotoAsset(
+  document: MutableDocument,
+  photoId: string | null | undefined,
+  asset?: Asset,
+): void {
+  if (!photoId) return;
+  if (asset) {
+    const existing = document.assets[photoId];
+    document.assets[photoId] = {
+      ...structuredClone(asset),
+      originalKey: asset.originalKey || existing?.originalKey || "",
+      editKey: asset.editKey || existing?.editKey || "",
+    } as MutableDocument["assets"][string];
+    return;
+  }
+  if (!document.assets[photoId]) {
+    document.assets[photoId] = {
+      photoId,
+      originalKey: "",
+      editKey: "",
+      widthPx: 2000,
+      heightPx: 1500,
+    };
+  }
+}
+
 function applyCommandToDraft(document: MutableDocument, command: DocumentCommand): void {
   switch (command.type) {
     case "add-element": {
@@ -164,6 +254,7 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       const next = structuredClone(command.element);
       next.z = spread.elements.length;
       spread.elements.push(next);
+      if (next.type === "photo-frame") ensurePhotoAsset(document, next.photoId, command.asset);
       return;
     }
     case "add-elements": {
@@ -176,6 +267,9 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
         const next = structuredClone(element);
         next.z = spread.elements.length;
         spread.elements.push(next);
+        if (next.type === "photo-frame") {
+          ensurePhotoAsset(document, next.photoId, command.assets?.[next.photoId ?? ""]);
+        }
       }
       return;
     }
@@ -330,10 +424,12 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       if (target === index) return;
       list.splice(index, 1);
       list.splice(target, 0, spread);
+      normaliseEndPapers(document);
       return;
     }
     case "set-product": {
       document.product = structuredClone(command.product);
+      normaliseEndPapers(document);
       return;
     }
     case "set-cover-spine": {
@@ -350,11 +446,17 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
     case "update-photo": {
       const { element } = findElement(document, command.elementId);
       if (element.type !== "photo-frame") throw new CommandError("That element is not a photo.");
-      if (command.photoId !== undefined) element.photoId = command.photoId;
+      if (command.photoId !== undefined) {
+        element.photoId = command.photoId;
+        ensurePhotoAsset(document, command.photoId, command.asset);
+      }
       if (command.crop) element.crop = { ...element.crop, ...structuredClone(command.crop) };
       if (command.adjustments) {
         element.adjustments = { ...element.adjustments, ...structuredClone(command.adjustments) };
       }
+      if (command.border)
+        element.border = { ...element.border, ...structuredClone(command.border) };
+      if (command.shadow !== undefined) element.shadow = command.shadow;
       return;
     }
     case "update-shape": {
@@ -362,6 +464,86 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       if (element.type !== "shape") throw new CommandError("That element is not a shape.");
       const { id: _id, type: _type, ...patch } = command.patch;
       Object.assign(element, structuredClone(patch));
+      return;
+    }
+    case "update-sticker": {
+      const { element } = findElement(document, command.elementId);
+      if (element.type !== "sticker") throw new CommandError("That element is not a sticker.");
+      Object.assign(element, structuredClone(command.patch));
+      return;
+    }
+    case "update-qr": {
+      const { element } = findElement(document, command.elementId);
+      if (element.type !== "qr-code") throw new CommandError("That element is not a QR code.");
+      Object.assign(element, structuredClone(command.patch));
+      return;
+    }
+    case "set-element-opacity": {
+      const opacity = Math.max(0, Math.min(1, cleanNumber(command.opacity, 1)));
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        if (!element.locked) element.opacity = opacity;
+      }
+      return;
+    }
+    case "swap-photo-ids": {
+      const first = findElement(document, command.firstElementId).element;
+      const second = findElement(document, command.secondElementId).element;
+      if (first.type !== "photo-frame" || second.type !== "photo-frame") {
+        throw new CommandError("Only photo frames can swap photos.");
+      }
+      const firstPhoto = first.photoId;
+      first.photoId = second.photoId;
+      second.photoId = firstPhoto;
+      return;
+    }
+    case "detach-photo": {
+      for (const spread of [document.cover, ...document.spreads]) {
+        for (const element of spread.elements) {
+          if (element.type === "photo-frame" && element.photoId === command.photoId) {
+            element.photoId = null;
+          }
+        }
+      }
+      delete document.assets[command.photoId];
+      return;
+    }
+    case "replace-photo-frames": {
+      const { spread } = findSpread(document, command.spreadId);
+      if (spread.locked) throw new CommandError("This spread is locked.");
+      const remove = new Set(command.removeElementIds);
+      spread.elements = spread.elements.filter((element) => !remove.has(element.id));
+      for (const element of command.elements) {
+        if (spread.elements.some((entry) => entry.id === element.id)) {
+          throw new CommandError(`Element ${element.id} already exists.`);
+        }
+        const next = structuredClone(element);
+        next.z = spread.elements.length;
+        spread.elements.push(next);
+        ensurePhotoAsset(document, next.photoId, command.assets?.[next.photoId ?? ""]);
+      }
+      if (command.layoutId) spread.layoutId = command.layoutId;
+      normaliseZ(spread);
+      return;
+    }
+    case "apply-theme": {
+      const theme = structuredClone(command.theme);
+      document.theme = theme;
+      for (const spread of [document.cover, ...document.spreads]) {
+        if (theme.background) spread.background = structuredClone(theme.background);
+        for (const element of spread.elements) {
+          if (element.type !== "text") continue;
+          const preset = theme.textStyles?.[element.style.textStyle];
+          if (preset) Object.assign(element.style, structuredClone(preset));
+          const isDisplay =
+            element.style.textStyle === "title" || element.style.textStyle === "subtitle";
+          element.style.fontFamily =
+            preset?.fontFamily ?? (isDisplay ? theme.fontPairing.display : theme.fontPairing.body);
+          if (preset?.color === undefined && element.style.textStyle === "title") {
+            element.style.color = theme.accentColors[0] ?? element.style.color;
+          }
+        }
+      }
       return;
     }
     case "set-cover": {
@@ -422,6 +604,13 @@ export const commandLabels: Record<DocumentCommand["type"], string> = {
   "update-text": "Edit text",
   "update-photo": "Edit photo",
   "update-shape": "Edit shape",
+  "update-sticker": "Edit sticker",
+  "update-qr": "Edit QR code",
+  "set-element-opacity": "Opacity",
+  "swap-photo-ids": "Swap photos",
+  "detach-photo": "Remove photo",
+  "replace-photo-frames": "Apply layout",
+  "apply-theme": "Apply theme",
   "set-cover": "Cover",
 };
 
@@ -457,6 +646,8 @@ export function textElement(input: Partial<TextElement> & { id?: string }): Text
       letterSpacingPt: 0,
       verticalAlign: "top",
       textStyle: "body",
+      shadow: false,
+      autoFit: false,
       ...input.style,
     },
   };
@@ -521,7 +712,48 @@ export function shapeElement(
     opacity: input.opacity ?? 1,
     fill: input.fill ?? "#e7d8c9",
     stroke: input.stroke ?? "#4b4038",
-    strokeWidthMm: input.strokeWidthMm ?? 0,
+    strokeWidthMm: input.strokeWidthMm ?? (shape === "line" ? 1 : 0),
     radiusMm: input.radiusMm ?? 0,
+  };
+}
+
+export function stickerElement(
+  assetId: string,
+  input: Partial<StickerElement> & { id?: string } = {},
+): StickerElement {
+  return {
+    id: input.id ?? createId("sticker"),
+    type: "sticker",
+    assetId,
+    tint: input.tint ?? null,
+    x: input.x ?? 20,
+    y: input.y ?? 20,
+    w: input.w ?? 40,
+    h: input.h ?? 40,
+    rotation: input.rotation ?? 0,
+    z: input.z ?? 0,
+    locked: input.locked ?? false,
+    opacity: input.opacity ?? 1,
+  };
+}
+
+export function qrCodeElement(
+  url: string,
+  input: Partial<QrCodeElement> & { id?: string } = {},
+): QrCodeElement {
+  return {
+    id: input.id ?? createId("qr"),
+    type: "qr-code",
+    url,
+    foreground: input.foreground ?? "#1f2937",
+    background: input.background ?? "#ffffff",
+    x: input.x ?? 20,
+    y: input.y ?? 20,
+    w: input.w ?? 40,
+    h: input.h ?? 40,
+    rotation: input.rotation ?? 0,
+    z: input.z ?? 0,
+    locked: input.locked ?? false,
+    opacity: input.opacity ?? 1,
   };
 }

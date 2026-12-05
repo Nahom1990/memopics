@@ -6,6 +6,7 @@ import {
   applyCommand,
   applyPatches,
   createStarterDocument,
+  defaultThemes,
   documentJsonSchema,
   documentSchema,
   documentSizeBytes,
@@ -13,7 +14,9 @@ import {
   pagesPerSpread,
   photoElement,
   productFromConfig,
+  qrCodeElement,
   shapeElement,
+  stickerElement,
   textElement,
   validateDocument,
   type PhotoBookDocument,
@@ -140,9 +143,13 @@ describe("commands and history", () => {
 
   it("produces autosave deltas and clears them when saved", () => {
     const history = new DocumentHistory(starter());
+    const base = history.document;
     const id = firstPhotoId(history.document);
     history.execute({ type: "move-elements", elementIds: [id], dxMm: 3, dyMm: 0 });
-    expect(history.autosavePatches().length).toBeGreaterThan(0);
+    const patches = history.autosavePatches();
+    expect(patches.length).toBeGreaterThan(0);
+    expect(patches.every((patch) => patch.path.length > 0)).toBe(true);
+    expect(applyPatches(base, patches)).toEqual(history.document);
     history.markSaved();
     expect(history.autosavePatches()).toEqual([]);
   });
@@ -263,5 +270,146 @@ describe("element factories", () => {
     expect(shape.type).toBe("shape");
     expect(text.content).toBe("ሰላም");
     expect(element.photoId).toBe("photo-0");
+  });
+});
+
+describe("stage 4b document features", () => {
+  it("applies whole-book themes and keeps the computed spine in sync with page count", () => {
+    const document = starter();
+    const beforeSpine = document.cover.spineWidthMm;
+    const withSpread = applyCommand(document, {
+      type: "add-spread",
+      spread: {
+        ...document.spreads[0]!,
+        id: "spread-added",
+        pages: document.spreads[0]!.pages.map((page) => ({ ...page, id: `${page.id}-added` })),
+      },
+    }).document;
+    expect(withSpread.product.pageCount).toBe((document.product.pageCount ?? 0) + 2);
+    expect(withSpread.cover.spineWidthMm).toBeGreaterThan(beforeSpine ?? 0);
+
+    const theme = defaultThemes[1]!;
+    const themed = applyCommand(withSpread, { type: "apply-theme", theme }).document;
+    expect(themed.theme.id).toBe(theme.id);
+    expect(themed.cover.background).toEqual(theme.background);
+    const title = themed.cover.elements.find(
+      (element) => element.type === "text" && element.style.textStyle === "title",
+    );
+    expect(title?.type).toBe("text");
+    if (title?.type === "text") expect(title.style.fontFamily).toBe(theme.fontPairing.display);
+  });
+
+  it("adds stickers and QR codes, replaces photo frames and detaches photos", () => {
+    const document = starter();
+    const spreadId = document.spreads[0]!.id;
+    const sticker = stickerElement("sticker-sun", { x: 10, y: 10, tint: "#b24f2d" });
+    const qr = qrCodeElement("https://example.com", { x: 20, y: 20 });
+    const added = applyCommand(
+      applyCommand(document, { type: "add-element", spreadId, element: sticker }).document,
+      { type: "add-element", spreadId, element: qr },
+    ).document;
+    const updated = applyCommand(added, {
+      type: "update-sticker",
+      elementId: sticker.id,
+      patch: { tint: "#1d4ed8" },
+    }).document;
+    expect(updated.spreads[0]!.elements.find((entry) => entry.id === sticker.id)).toMatchObject({
+      tint: "#1d4ed8",
+    });
+    expect(updated.spreads[0]!.elements.find((entry) => entry.id === qr.id)).toMatchObject({
+      type: "qr-code",
+      url: "https://example.com",
+    });
+
+    const frame = photoElement({ photoId: "photo-1" });
+    const replaced = applyCommand(updated, {
+      type: "replace-photo-frames",
+      spreadId,
+      removeElementIds: updated.spreads[0]!.elements.filter(
+        (entry) => entry.type === "photo-frame",
+      ).map((entry) => entry.id),
+      elements: [frame],
+      layoutId: "one-1",
+    }).document;
+    expect(replaced.spreads[0]!.layoutId).toBe("one-1");
+    expect(
+      replaced.spreads[0]!.elements.filter((entry) => entry.type === "photo-frame"),
+    ).toHaveLength(1);
+
+    const detached = applyCommand(replaced, { type: "detach-photo", photoId: "photo-1" }).document;
+    expect(detached.assets["photo-1"]).toBeUndefined();
+    expect(
+      detached.spreads[0]!.elements.find(
+        (entry) => entry.type === "photo-frame" && entry.photoId === "photo-1",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("adopts a server revision without losing undo history", () => {
+    const history = new DocumentHistory(starter());
+    const id = firstPhotoId(history.document);
+    history.execute({ type: "move-elements", elementIds: [id], dxMm: 2, dyMm: 0 });
+    const saved = { ...history.document, revision: 4 };
+    history.markSavedDocument(saved);
+    expect(history.document.revision).toBe(4);
+    expect(history.isDirty).toBe(false);
+    expect(history.canUndo).toBe(true);
+    expect(history.undo()).toBe(true);
+    expect(history.document.revision).toBe(4);
+  });
+});
+
+describe("end papers", () => {
+  it("marks first and last pages non-editable for hardcover and layflat", () => {
+    for (const binding of ["hardcover", "layflat"] as const) {
+      const document = createStarterDocument({
+        projectId: "project-test",
+        title: "End papers",
+        config: { ...config, binding, cover: binding === "layflat" ? "photo-wrap" : "linen" },
+        photos,
+        now: "2026-12-04T00:00:00.000Z",
+      });
+      expect(document.spreads[0]!.pages[0]!.endPaper).toBe(true);
+      expect(document.spreads.at(-1)!.pages.at(-1)!.endPaper).toBe(true);
+      expect(
+        document.spreads.flatMap((spread) => spread.pages).filter((page) => page.endPaper),
+      ).toHaveLength(2);
+    }
+  });
+
+  it("keeps end papers at the outer edges when spreads are added, removed or reordered", () => {
+    const document = starter();
+    const first = document.spreads[0]!;
+    const added = applyCommand(document, {
+      type: "add-spread",
+      spread: {
+        ...first,
+        id: "spread-end",
+        pages: first.pages.map((page) => ({ ...page, id: `${page.id}-end`, endPaper: false })),
+      },
+      afterSpreadId: document.spreads.at(-1)!.id,
+    }).document;
+    expect(added.spreads.at(-1)!.pages.at(-1)!.endPaper).toBe(true);
+    expect(added.spreads[0]!.pages[0]!.endPaper).toBe(true);
+    const moved = applyCommand(added, {
+      type: "move-spread",
+      spreadId: added.spreads.at(-1)!.id,
+      toIndex: 0,
+    }).document;
+    expect(moved.spreads[0]!.pages[0]!.endPaper).toBe(true);
+    expect(moved.spreads.at(-1)!.pages.at(-1)!.endPaper).toBe(true);
+  });
+
+  it("does not add end papers to Wire-O books", () => {
+    const document = createStarterDocument({
+      projectId: "project-test",
+      title: "Wire-O",
+      config: { size: "a5", binding: "wireo", cover: "softcover", pageCount: 20 },
+      photos,
+      now: "2026-12-04T00:00:00.000Z",
+    });
+    expect(document.spreads.flatMap((spread) => spread.pages).some((page) => page.endPaper)).toBe(
+      false,
+    );
   });
 });

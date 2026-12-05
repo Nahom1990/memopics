@@ -32,6 +32,35 @@ function historyId(): string {
   return `history-${Date.now()}-${sequence}`;
 }
 
+type JsonObject = Record<string, unknown> | unknown[];
+
+function isJsonObject(value: unknown): value is JsonObject {
+  return typeof value === "object" && value !== null;
+}
+
+function syncDraft(target: JsonObject, source: JsonObject): void {
+  if (Array.isArray(target) && Array.isArray(source)) {
+    if (target.length !== source.length) target.length = source.length;
+    for (let index = 0; index < source.length; index += 1) {
+      const current = target[index];
+      const next = source[index];
+      if (isJsonObject(current) && isJsonObject(next)) syncDraft(current, next);
+      else if (!Object.is(current, next)) target[index] = next;
+    }
+    return;
+  }
+  if (Array.isArray(target) || Array.isArray(source)) return;
+
+  for (const key of Object.keys(target)) {
+    if (!(key in source)) delete target[key];
+  }
+  for (const [key, next] of Object.entries(source)) {
+    const current = target[key];
+    if (isJsonObject(current) && isJsonObject(next)) syncDraft(current, next);
+    else if (!Object.is(current, next)) target[key] = next;
+  }
+}
+
 export class DocumentHistory {
   private current: PhotoBookDocument;
   private past: HistoryEntry[] = [];
@@ -154,9 +183,18 @@ export class DocumentHistory {
     this.lastSavedAt = at;
   }
 
+  /** Adopt the server's revision without discarding local undo/redo history. */
+  markSavedDocument(document: PhotoBookDocument, at = new Date().toISOString()): void {
+    this.current = document;
+    this.lastSaved = document;
+    this.lastSavedAt = at;
+  }
+
   autosavePatches(): Patch[] {
     if (!this.isDirty) return [];
-    const [, patches] = produceWithPatches(this.lastSaved, () => this.current);
+    const [, patches] = produceWithPatches(this.lastSaved, (draft) => {
+      syncDraft(draft as unknown as JsonObject, this.current as unknown as JsonObject);
+    });
     return patches;
   }
 

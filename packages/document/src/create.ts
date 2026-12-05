@@ -33,16 +33,46 @@ export const defaultThemes: Theme[] = [
     id: "minimal",
     accentColors: ["#b85c38", "#2f4b3f", "#e7d8c9"],
     fontPairing: { display: "Fraunces", body: "Manrope" },
+    background: { type: "color", color: "#fffaf4", opacity: 1 },
+    textStyles: {
+      title: { fontSizePt: 30, weight: 600, color: "#2f2a27", lineHeight: 1.05 },
+      subtitle: { fontSizePt: 15, weight: 500, color: "#6b5f56", letterSpacingPt: 1.2 },
+      body: { fontSizePt: 11, weight: 400, color: "#3c3530", lineHeight: 1.45 },
+      caption: { fontSizePt: 8, weight: 500, color: "#7a6d63", letterSpacingPt: 0.8 },
+    },
+    stickerIds: ["sun", "leaf", "heart"],
   },
   {
     id: "bold",
     accentColors: ["#1d4ed8", "#f59e0b", "#111827"],
     fontPairing: { display: "Fraunces", body: "Manrope" },
+    background: { type: "color", color: "#101827", opacity: 1 },
+    textStyles: {
+      title: { fontSizePt: 34, weight: 800, color: "#fff7ed", lineHeight: 0.98 },
+      subtitle: { fontSizePt: 14, weight: 700, color: "#fbbf24", letterSpacingPt: 2.4 },
+      body: { fontSizePt: 11, weight: 500, color: "#e5e7eb", lineHeight: 1.4 },
+      caption: { fontSizePt: 8, weight: 700, color: "#93c5fd", letterSpacingPt: 1.2 },
+    },
+    stickerIds: ["star", "bolt", "wave"],
   },
   {
     id: "creative",
     accentColors: ["#be185d", "#0f766e", "#f5d0a9"],
     fontPairing: { display: "Fraunces", body: "Manrope" },
+    background: {
+      type: "pattern",
+      patternId: "confetti",
+      color: "#f8d9c8",
+      opacity: 0.35,
+      scale: 1,
+    },
+    textStyles: {
+      title: { fontSizePt: 28, weight: 700, color: "#831843", lineHeight: 1.02 },
+      subtitle: { fontSizePt: 14, weight: 600, color: "#0f766e", letterSpacingPt: 1.6 },
+      body: { fontSizePt: 11, weight: 400, color: "#3f3a36", lineHeight: 1.5 },
+      caption: { fontSizePt: 8, weight: 600, color: "#9d174d", letterSpacingPt: 0.6 },
+    },
+    stickerIds: ["camera", "mountain", "flower"],
   },
 ];
 
@@ -55,7 +85,7 @@ export function createSpread(pageCount = 2): Spread {
     id: createId("spread"),
     kind: "interior",
     pages: Array.from({ length: pageCount }, (_, index) => createPage(`Page ${index + 1}`)),
-    background: { type: "color", color: "#fffaf4" },
+    background: { type: "color", color: "#fffaf4", opacity: 1 },
     elements: [],
     locked: false,
   };
@@ -87,15 +117,27 @@ export function createStarterDocument(input: CreateDocumentInput): PhotoBookDocu
   }
 
   const spreads: Spread[] = [];
+  const hasEndPapers = product.binding !== "wireo";
   let photoIndex = 0;
   for (let spreadIndex = 0; spreadIndex < spreadCount; spreadIndex += 1) {
     const pageTotal = Math.min(pagesPer, Math.max(1, product.pageCount - spreadIndex * pagesPer));
     const spread = createSpread(pageTotal);
     spread.id = createId("spread");
+    if (theme.background) spread.background = structuredClone(theme.background);
     const safe = size.safeMm;
     const gutter = size.gutterMm / 2;
 
     for (let pageIndex = 0; pageIndex < pageTotal; pageIndex += 1) {
+      const page = spread.pages[pageIndex]!;
+      const isEndPaper =
+        hasEndPapers &&
+        ((spreadIndex === 0 && pageIndex === 0) ||
+          (spreadIndex === spreadCount - 1 && pageIndex === pageTotal - 1));
+      if (isEndPaper) {
+        page.endPaper = true;
+        page.label = "End paper";
+        continue;
+      }
       const photo = photos[photoIndex];
       if (!photo) continue;
       photoIndex += 1;
@@ -129,6 +171,7 @@ export function createStarterDocument(input: CreateDocumentInput): PhotoBookDocu
     background: {
       type: "color",
       color: theme.accentColors[1] ?? theme.accentColors[0] ?? "#2f4b3f",
+      opacity: 1,
     },
     elements: [],
     locked: false,
@@ -198,6 +241,8 @@ export function createStarterDocument(input: CreateDocumentInput): PhotoBookDocu
           letterSpacingPt: 0,
           verticalAlign: "bottom",
           textStyle: "title",
+          shadow: false,
+          autoFit: false,
         },
         z: 1,
       }),
@@ -216,7 +261,7 @@ export function blankSpreadFor(document: PhotoBookDocument, afterSpreadId?: stri
   const pages = pagesPerSpread(document);
   const spread = createSpread(pages);
   const binding = getBinding(document.product.binding);
-  spread.background = { type: "color", color: "#fffaf4" };
+  spread.background = { type: "color", color: "#fffaf4", opacity: 1 };
   if (binding.pageModel === "single") {
     spread.pages = [createPage("Page")];
   }

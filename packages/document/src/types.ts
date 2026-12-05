@@ -66,6 +66,8 @@ export const textStyleSchema = z.object({
   letterSpacingPt: z.number().min(-10).max(40).default(0),
   verticalAlign: z.enum(["top", "middle", "bottom"]).default("top"),
   textStyle: z.enum(["title", "subtitle", "body", "caption"]).default("body"),
+  shadow: z.boolean().default(false),
+  autoFit: z.boolean().default(false),
 });
 
 export const textElementSchema = elementBaseSchema.extend({
@@ -105,7 +107,11 @@ export const documentElementSchema = z.discriminatedUnion("type", [
 ]);
 
 export const backgroundSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("color"), color: hexColorSchema.default("#fffaf4") }),
+  z.object({
+    type: z.literal("color"),
+    color: hexColorSchema.default("#fffaf4"),
+    opacity: z.number().min(0).max(1).default(1),
+  }),
   z.object({
     type: z.literal("pattern"),
     patternId: z.string().min(1).max(120),
@@ -127,10 +133,11 @@ export const spreadSchema = z.object({
   id: z.string().min(1).max(120),
   kind: z.enum(["interior", "cover"]).default("interior"),
   pages: z.array(pageSchema).min(1).max(3),
-  background: backgroundSchema.default({ type: "color", color: "#fffaf4" }),
+  background: backgroundSchema.default({ type: "color", color: "#fffaf4", opacity: 1 }),
   elements: z.array(documentElementSchema).default([]),
   locked: z.boolean().default(false),
   spineWidthMm: z.number().min(0).max(100).optional(),
+  layoutId: z.string().min(1).max(120).optional(),
 });
 
 export const productSchema = z.object({
@@ -146,6 +153,20 @@ export const productSchema = z.object({
   gutterMm: z.number().min(0).max(40),
 });
 
+export const textStyleOverridesSchema = z.object({
+  fontFamily: z.string().min(1).max(120).optional(),
+  fontSizePt: z.number().min(4).max(240).optional(),
+  weight: z.number().int().min(100).max(900).optional(),
+  italic: z.boolean().optional(),
+  color: hexColorSchema.optional(),
+  align: z.enum(["left", "center", "right", "justify"]).optional(),
+  lineHeight: z.number().min(0.6).max(3).optional(),
+  letterSpacingPt: z.number().min(-10).max(40).optional(),
+  verticalAlign: z.enum(["top", "middle", "bottom"]).optional(),
+  shadow: z.boolean().optional(),
+  autoFit: z.boolean().optional(),
+});
+
 export const themeSchema = z.object({
   id: z.string().min(1).max(120),
   accentColors: z.array(hexColorSchema).min(2).max(3),
@@ -153,6 +174,16 @@ export const themeSchema = z.object({
     display: z.string().min(1).max(120),
     body: z.string().min(1).max(120),
   }),
+  background: backgroundSchema.optional(),
+  textStyles: z
+    .object({
+      title: textStyleOverridesSchema.optional(),
+      subtitle: textStyleOverridesSchema.optional(),
+      body: textStyleOverridesSchema.optional(),
+      caption: textStyleOverridesSchema.optional(),
+    })
+    .optional(),
+  stickerIds: z.array(z.string().min(1).max(120)).max(40).optional(),
 });
 
 export const assetSchema = z.object({
