@@ -218,6 +218,7 @@ export const photoSummarySchema = z.object({
   thumbUrl: z.string().nullable(),
   previewUrl: z.string().nullable(),
   createdAt: z.string(),
+  capturedAt: z.string().nullable(),
   dpi: z.record(z.string(), z.unknown()),
 });
 
@@ -245,6 +246,40 @@ export const projectSummarySchema = z.object({
 
 export const projectDetailSchema = projectSummarySchema.extend({
   photos: z.array(photoSummarySchema),
+});
+
+export const documentBodySchema = z.object({
+  document: z.unknown(),
+});
+
+export const documentPatchSchema = z.object({
+  op: z.enum(["replace", "add", "remove"]),
+  path: z.array(z.union([z.string(), z.number().int().min(0)])).min(1),
+  value: z.unknown().optional(),
+});
+
+export const documentPatchBodySchema = z.object({
+  patches: z.array(documentPatchSchema).min(1).max(10_000),
+});
+
+export const documentResponseSchema = z.object({
+  document: z.record(z.string(), z.unknown()),
+  revision: z.number().int().min(1),
+  updatedAt: z.string(),
+});
+
+export const documentConflictSchema = problemSchema.extend({
+  currentRevision: z.number().int().min(0),
+  document: z.record(z.string(), z.unknown()).nullable(),
+});
+
+export const documentVersionsResponseSchema = z.object({
+  items: z.array(
+    z.object({
+      revision: z.number().int().min(1),
+      createdAt: z.string(),
+    }),
+  ),
 });
 
 export const projectsResponseSchema = z.object({

@@ -19,6 +19,7 @@ import { adminRoutes } from "./routes/admin";
 import { authRoutes } from "./routes/auth";
 import { catalogRoutes } from "./routes/catalog";
 import { contentRoutes } from "./routes/content";
+import { documentRoutes } from "./routes/documents";
 import { healthRoutes } from "./routes/health";
 import { projectRoutes } from "./routes/projects";
 import { uploadRoutes } from "./routes/uploads";
@@ -55,7 +56,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     logger,
     genReqId: (request) => resolveRequestId(request.headers["x-request-id"]),
     trustProxy: env.TRUST_PROXY,
-    bodyLimit: 1_048_576,
+    bodyLimit: 6 * 1024 * 1024,
   });
 
   const database = resolveDatabase(options.db);
@@ -136,6 +137,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(catalogRoutes, { prefix: "/v1/catalog" });
   await app.register(contentRoutes, { prefix: "/v1" });
   await app.register(projectRoutes, { prefix: "/v1" });
+  await app.register(documentRoutes, { prefix: "/v1" });
   await app.register(uploadRoutes, { prefix: "/v1" });
   await app.register(authRoutes, { prefix: "/v1/auth" });
   await app.register(adminRoutes, { prefix: "/v1/admin" });

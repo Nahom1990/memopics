@@ -69,6 +69,7 @@ export interface PhotoSummary {
   thumbUrl: string | null;
   previewUrl: string | null;
   createdAt: string;
+  capturedAt: string | null;
   dpi: Record<string, unknown>;
 }
 
@@ -407,6 +408,7 @@ export async function photoSummary(db: Database, photo: Photo): Promise<PhotoSum
     thumbUrl: signed.get("thumb") ?? null,
     previewUrl: signed.get("preview") ?? null,
     createdAt: photo.createdAt.toISOString(),
+    capturedAt: photo.capturedAt?.toISOString() ?? null,
     dpi: photo.dpi,
   };
 }
