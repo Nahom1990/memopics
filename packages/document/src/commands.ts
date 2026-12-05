@@ -9,11 +9,14 @@ import {
 
 import { coverWrapMm, getBinding } from "@photobook/projects";
 
+import { clampAdjustments } from "./adjustments";
+import { clampCrop } from "./crop";
 import type {
   Asset,
   Background,
   Crop,
   DocumentElement,
+  Milestone,
   PhotoAdjustments,
   PhotoBookDocument,
   PhotoFrameElement,
@@ -120,6 +123,10 @@ export type DocumentCommand =
       assets?: Record<string, Asset>;
     }
   | { type: "apply-theme"; theme: Theme }
+  | { type: "set-accent-colors"; accentColors: string[] }
+  | { type: "set-element-accent"; elementIds: string[]; slot: 0 | 1 | 2 | null }
+  | { type: "add-milestone"; milestone: Milestone }
+  | { type: "remove-milestone"; milestoneId: string }
   | { type: "set-cover"; cover: Spread };
 
 export interface CommandResult {
@@ -450,9 +457,13 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
         element.photoId = command.photoId;
         ensurePhotoAsset(document, command.photoId, command.asset);
       }
-      if (command.crop) element.crop = { ...element.crop, ...structuredClone(command.crop) };
+      if (command.crop)
+        element.crop = clampCrop({ ...element.crop, ...structuredClone(command.crop) });
       if (command.adjustments) {
-        element.adjustments = { ...element.adjustments, ...structuredClone(command.adjustments) };
+        element.adjustments = clampAdjustments({
+          ...element.adjustments,
+          ...structuredClone(command.adjustments),
+        });
       }
       if (command.border)
         element.border = { ...element.border, ...structuredClone(command.border) };
@@ -540,10 +551,48 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
           element.style.fontFamily =
             preset?.fontFamily ?? (isDisplay ? theme.fontPairing.display : theme.fontPairing.body);
           if (preset?.color === undefined && element.style.textStyle === "title") {
+            element.accentSlot = 0;
             element.style.color = theme.accentColors[0] ?? element.style.color;
           }
         }
       }
+      return;
+    }
+    case "set-accent-colors": {
+      if (command.accentColors.length < 2 || command.accentColors.length > 3) {
+        throw new CommandError("Choose two or three accent colours.");
+      }
+      for (const colour of command.accentColors) {
+        if (!/^#[0-9a-f]{6}$/i.test(colour)) {
+          throw new CommandError("Accent colours must be six-digit hex values.");
+        }
+      }
+      document.theme.accentColors = command.accentColors.map((colour) => colour.toLowerCase());
+      return;
+    }
+    case "set-element-accent": {
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        element.accentSlot = command.slot;
+      }
+      return;
+    }
+    case "add-milestone": {
+      if (document.milestones.some((entry) => entry.id === command.milestone.id)) {
+        throw new CommandError(`Milestone ${command.milestone.id} already exists.`);
+      }
+      if (command.milestone.label.trim().length === 0) {
+        throw new CommandError("Milestones need a name.");
+      }
+      document.milestones.push({
+        ...structuredClone(command.milestone),
+        label: command.milestone.label.trim().slice(0, 120),
+      });
+      if (document.milestones.length > 100) document.milestones.shift();
+      return;
+    }
+    case "remove-milestone": {
+      document.milestones = document.milestones.filter((entry) => entry.id !== command.milestoneId);
       return;
     }
     case "set-cover": {
@@ -611,6 +660,10 @@ export const commandLabels: Record<DocumentCommand["type"], string> = {
   "detach-photo": "Remove photo",
   "replace-photo-frames": "Apply layout",
   "apply-theme": "Apply theme",
+  "set-accent-colors": "Accent colours",
+  "set-element-accent": "Theme accent",
+  "add-milestone": "Name milestone",
+  "remove-milestone": "Remove milestone",
   "set-cover": "Cover",
 };
 
@@ -634,6 +687,7 @@ export function textElement(input: Partial<TextElement> & { id?: string }): Text
     z: input.z ?? 0,
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
+    accentSlot: input.accentSlot ?? null,
     content: sanitiseTextContent(input.content ?? "Your words"),
     style: {
       fontFamily: "Manrope",
@@ -667,6 +721,7 @@ export function photoElement(
     z: input.z ?? 0,
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
+    accentSlot: input.accentSlot ?? null,
     photoId: input.photoId ?? null,
     crop: {
       x: 0,
@@ -674,6 +729,9 @@ export function photoElement(
       w: 1,
       h: 1,
       zoom: 1,
+      straighten: 0,
+      flipX: false,
+      flipY: false,
       ...input.crop,
     },
     adjustments: {
@@ -687,6 +745,7 @@ export function photoElement(
       sharpness: 0,
       vignette: 0,
       blackAndWhite: false,
+      presetId: null,
       ...input.adjustments,
     },
     border: { widthMm: 0, color: "#ffffff", ...input.border },
@@ -710,6 +769,7 @@ export function shapeElement(
     z: input.z ?? 0,
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
+    accentSlot: input.accentSlot ?? null,
     fill: input.fill ?? "#e7d8c9",
     stroke: input.stroke ?? "#4b4038",
     strokeWidthMm: input.strokeWidthMm ?? (shape === "line" ? 1 : 0),
@@ -724,6 +784,7 @@ export function stickerElement(
   return {
     id: input.id ?? createId("sticker"),
     type: "sticker",
+    accentSlot: input.accentSlot ?? null,
     assetId,
     tint: input.tint ?? null,
     x: input.x ?? 20,
@@ -744,6 +805,7 @@ export function qrCodeElement(
   return {
     id: input.id ?? createId("qr"),
     type: "qr-code",
+    accentSlot: input.accentSlot ?? null,
     url,
     foreground: input.foreground ?? "#1f2937",
     background: input.background ?? "#ffffff",

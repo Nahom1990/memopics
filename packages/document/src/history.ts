@@ -1,7 +1,13 @@
 import { produceWithPatches, type Patch } from "immer";
 
-import { applyCommand, applyPatches, commandLabels, type DocumentCommand } from "./commands";
-import type { PhotoBookDocument } from "./types";
+import {
+  applyCommand,
+  applyPatches,
+  commandLabels,
+  createId,
+  type DocumentCommand,
+} from "./commands";
+import type { Milestone, PhotoBookDocument } from "./types";
 
 export interface HistoryEntry {
   id: string;
@@ -17,6 +23,8 @@ export interface HistoryItem {
   label: string;
   at: string;
   current: boolean;
+  /** Set when this step is a named milestone. */
+  milestone?: string;
 }
 
 export interface ExecuteResult {
@@ -154,13 +162,44 @@ export class DocumentHistory {
   }
 
   items(): HistoryItem[] {
-    return this.past.map((entry, index) => ({
-      id: entry.id,
-      index: index + 1,
-      label: entry.label,
-      at: entry.at,
-      current: !this.canRedo && index === this.past.length - 1,
-    }));
+    return this.past.map((entry, index) => {
+      const milestone = this.current.milestones.find((value) => value.step === index + 1);
+      return {
+        id: entry.id,
+        index: index + 1,
+        label: entry.label,
+        at: entry.at,
+        current: !this.canRedo && index === this.past.length - 1,
+        ...(milestone ? { milestone: milestone.label } : {}),
+      };
+    });
+  }
+
+  /** Named milestones persisted inside the document. */
+  milestones(): Milestone[] {
+    return [...this.current.milestones].sort((left, right) => left.step - right.step);
+  }
+
+  /**
+   * Name the current state. The milestone marker is itself an undoable document
+   * command, so it survives autosave and reload with the document snapshots.
+   */
+  nameMilestone(label: string): ExecuteResult {
+    const trimmed = label.trim();
+    if (!trimmed) throw new Error("Milestones need a name.");
+    return this.execute({
+      type: "add-milestone",
+      milestone: {
+        id: createId("milestone"),
+        label: trimmed.slice(0, 120),
+        step: this.past.length + 1,
+        at: new Date().toISOString(),
+      },
+    });
+  }
+
+  removeMilestone(milestoneId: string): ExecuteResult {
+    return this.execute({ type: "remove-milestone", milestoneId });
   }
 
   clear(): void {

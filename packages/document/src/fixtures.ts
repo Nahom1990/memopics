@@ -90,3 +90,60 @@ export const documentV0Fixture = {
     },
   ],
 } as unknown as Record<string, unknown>;
+
+/**
+ * Version 1 document: adjustments/crop exist but the Phase 5 fields
+ * (presetId, straighten, flip, accent tokens, milestones) do not.
+ */
+export const documentV1Fixture = {
+  schemaVersion: 1,
+  id: "document-v1-fixture",
+  projectId: "project-fixture",
+  revision: 0,
+  product: {
+    size: "20x20",
+    binding: "hardcover",
+    coverType: "softcover",
+    pageCount: 4,
+    paper: "Matte 170 gsm",
+    trimWidthMm: 200,
+    trimHeightMm: 200,
+    bleedMm: 3,
+    safeMm: 5,
+    gutterMm: 10,
+  },
+  theme: {
+    id: "minimal",
+    accentColors: ["#b85c38", "#2f4b3f", "#e7d8c9"],
+    fontPairing: { display: "Fraunces", body: "Manrope" },
+  },
+  cover: {
+    id: "cover-v1",
+    kind: "cover",
+    pages: [page("cover-back-v1"), page("cover-spine-v1"), page("cover-front-v1")],
+    background: { type: "color", color: "#fffaf4" },
+    elements: [
+      { ...photoFrame("cover-photo-v1", "photo-v1", 30, 30), adjustments: { brightness: 0.1 } },
+    ],
+    locked: false,
+  },
+  spreads: [
+    {
+      id: "spread-v1",
+      kind: "interior",
+      pages: [page("page-v1-a"), page("page-v1-b")],
+      background: { type: "color", color: "#fffaf4" },
+      elements: [photoFrame("photo-element-v1", "photo-v1")],
+      locked: false,
+    },
+  ],
+  assets: {
+    "photo-v1": {
+      photoId: "photo-v1",
+      originalKey: "originals/project-fixture/photo-v1",
+      editKey: "derivatives/project-fixture/photo-v1/edit.webp",
+      widthPx: 1600,
+      heightPx: 1200,
+    },
+  },
+} as unknown as Record<string, unknown>;

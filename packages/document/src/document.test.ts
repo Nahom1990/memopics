@@ -244,7 +244,7 @@ describe("validation", () => {
 describe("migrations and schema", () => {
   it("migrates a v0 fixture into the current schema", () => {
     const migrated = migrateDocument(documentV0Fixture);
-    expect(migrated.schemaVersion).toBe(1);
+    expect(migrated.schemaVersion).toBe(2);
     expect(migrated.theme.id).toBe("minimal");
     expect(migrated.assets["photo-one"]).toBeDefined();
     expect(migrated.cover.spineWidthMm).toBeCloseTo(0.24);

@@ -59,7 +59,67 @@ const migrationZeroToOne: Migration = {
   },
 };
 
-export const DOCUMENT_MIGRATIONS: Migration[] = [migrationZeroToOne];
+const migrationOneToTwo: Migration = {
+  from: 1,
+  to: 2,
+  migrate(input) {
+    const next = structuredClone(input);
+    next.schemaVersion = 2;
+    next.milestones = Array.isArray(next.milestones) ? next.milestones : [];
+    const theme = asRecord(next.theme, "theme");
+    if (!Array.isArray(theme.accentColors) || theme.accentColors.length < 2) {
+      theme.accentColors = [...defaultThemes[0]!.accentColors];
+    }
+    next.theme = theme;
+    const assets =
+      next.assets && typeof next.assets === "object" ? asRecord(next.assets, "assets") : {};
+    for (const value of Object.values(assets)) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      const asset = value as Record<string, unknown>;
+      if (asset.faceBoxes === undefined) asset.faceBoxes = null;
+    }
+    next.assets = assets;
+
+    const spreads = [
+      asRecord(next.cover, "cover"),
+      ...(Array.isArray(next.spreads) ? next.spreads : []).map((spread) =>
+        asRecord(spread, "spread"),
+      ),
+    ];
+    for (const spread of spreads) {
+      const background = spread.background ? asRecord(spread.background, "background") : null;
+      if (background && (background.type === "color" || background.type === "pattern")) {
+        if (background.accentSlot === undefined) background.accentSlot = null;
+        spread.background = background;
+      }
+      const elements = Array.isArray(spread.elements) ? spread.elements : [];
+      for (const entry of elements) {
+        const element = asRecord(entry, "element");
+        if (element.accentSlot === undefined) element.accentSlot = null;
+        if (element.type === "photo-frame") {
+          const crop =
+            element.crop && typeof element.crop === "object" ? asRecord(element.crop, "crop") : {};
+          if (crop.straighten === undefined) crop.straighten = 0;
+          if (crop.flipX === undefined) crop.flipX = false;
+          if (crop.flipY === undefined) crop.flipY = false;
+          element.crop = crop;
+          const adjustments =
+            element.adjustments && typeof element.adjustments === "object"
+              ? asRecord(element.adjustments, "adjustments")
+              : {};
+          if (adjustments.presetId === undefined) adjustments.presetId = null;
+          element.adjustments = adjustments;
+        }
+      }
+      spread.elements = elements;
+    }
+    next.cover = spreads[0]!;
+    next.spreads = spreads.slice(1);
+    return next;
+  },
+};
+
+export const DOCUMENT_MIGRATIONS: Migration[] = [migrationZeroToOne, migrationOneToTwo];
 
 const versionProbe = z.object({ schemaVersion: z.number().int().min(0) }).passthrough();
 
