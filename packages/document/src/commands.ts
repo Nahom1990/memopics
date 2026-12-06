@@ -113,6 +113,12 @@ export type DocumentCommand =
       patch: Partial<Pick<QrCodeElement, "url" | "foreground" | "background" | "opacity">>;
     }
   | { type: "set-element-opacity"; elementIds: string[]; opacity: number }
+  | {
+      type: "set-adjustments";
+      elementIds: string[];
+      adjustments: Partial<PhotoAdjustments>;
+    }
+  | { type: "set-crop"; elementIds: string[]; crop: Partial<Crop> }
   | { type: "swap-photo-ids"; firstElementId: string; secondElementId: string }
   | { type: "detach-photo"; photoId: string }
   | {
@@ -498,6 +504,25 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       }
       return;
     }
+    case "set-adjustments": {
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        if (element.type !== "photo-frame" || element.locked) continue;
+        element.adjustments = clampAdjustments({
+          ...element.adjustments,
+          ...structuredClone(command.adjustments),
+        });
+      }
+      return;
+    }
+    case "set-crop": {
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        if (element.type !== "photo-frame" || element.locked) continue;
+        element.crop = clampCrop({ ...element.crop, ...structuredClone(command.crop) });
+      }
+      return;
+    }
     case "swap-photo-ids": {
       const first = findElement(document, command.firstElementId).element;
       const second = findElement(document, command.secondElementId).element;
@@ -657,6 +682,8 @@ export const commandLabels: Record<DocumentCommand["type"], string> = {
   "update-sticker": "Edit sticker",
   "update-qr": "Edit QR code",
   "set-element-opacity": "Opacity",
+  "set-adjustments": "Adjust photos",
+  "set-crop": "Crop photos",
   "swap-photo-ids": "Swap photos",
   "detach-photo": "Remove photo",
   "replace-photo-frames": "Apply layout",

@@ -174,6 +174,43 @@ describe("Phase 5 history milestones", () => {
     expect(history.document.milestones).toHaveLength(0);
   });
 
+  it("applies photo adjustments and crop through undoable commands", () => {
+    const history = new DocumentHistory(starter());
+    const frame = history.document.cover.elements.find((element) => element.type === "photo-frame");
+    if (!frame || frame.type !== "photo-frame") throw new Error("No cover frame");
+
+    const adjusted = history.execute({
+      type: "set-adjustments",
+      elementIds: [frame.id],
+      adjustments: { brightness: 4, presetId: "warm-film" },
+    });
+    const adjustedFrame = adjusted.document.cover.elements.find(
+      (element) => element.id === frame.id,
+    );
+    if (!adjustedFrame || adjustedFrame.type !== "photo-frame") throw new Error("Frame missing");
+    expect(adjustedFrame.adjustments.brightness).toBe(1);
+    expect(adjustedFrame.adjustments.presetId).toBe("warm-film");
+
+    const cropped = history.execute({
+      type: "set-crop",
+      elementIds: [frame.id],
+      crop: { straighten: 99, zoom: 0 },
+    });
+    const croppedFrame = cropped.document.cover.elements.find((element) => element.id === frame.id);
+    if (!croppedFrame || croppedFrame.type !== "photo-frame") throw new Error("Frame missing");
+    expect(croppedFrame.crop.straighten).toBe(15);
+    expect(croppedFrame.crop.zoom).toBe(1);
+    expect(history.undoLabel).toBe("Crop photos");
+    history.undo();
+    expect(
+      (
+        history.document.cover.elements.find((element) => element.id === frame.id) as {
+          crop: { straighten: number };
+        }
+      ).crop.straighten,
+    ).toBe(0);
+  });
+
   it("keeps adjustment commands clamped inside history", () => {
     const history = new DocumentHistory(starter());
     const frame = history.document.cover.elements.find((element) => element.type === "photo-frame");
