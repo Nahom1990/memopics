@@ -94,7 +94,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   await app.register(rateLimit, {
     global: true,
-    max: 120,
+    max: env.RATE_LIMIT_MAX,
     timeWindow: "1 minute",
     keyGenerator: (request) => request.ip,
   });

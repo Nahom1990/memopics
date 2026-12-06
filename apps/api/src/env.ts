@@ -48,6 +48,7 @@ export const envSchema = baseServerEnvSchema.extend({
     .transform((value) => value === "true"),
   SHARE_LINK_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
   EVENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(365),
+  RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100_000).default(120),
 });
 
 export type Env = z.infer<typeof envSchema>;
