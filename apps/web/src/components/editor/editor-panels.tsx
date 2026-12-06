@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { defaultThemes } from "@photobook/document";
+import { accentContrastGuidance, defaultThemes } from "@photobook/document";
 import {
   backgroundPatterns,
   layoutPhotoCounts,
@@ -27,7 +27,12 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { useCopy } from "@/components/client-copy";
-import { deletePhoto, type ProjectDetail, type ProjectPhoto } from "@/lib/project-client";
+import {
+  deletePhoto,
+  recordEvent,
+  type ProjectDetail,
+  type ProjectPhoto,
+} from "@/lib/project-client";
 
 import { CheckCircleIcon, PlusIcon, TrashIcon } from "./editor-icons";
 import { useEditorStore } from "./editor-store";
@@ -309,8 +314,13 @@ export function TemplatesPanel() {
   const t = useCopy("editor");
   const document = useEditorStore((state) => state.document);
   const applyTheme = useEditorStore((state) => state.applyTheme);
+  const setAccentColors = useEditorStore((state) => state.setAccentColors);
   const setNotice = useEditorStore((state) => state.setNotice);
   const [pendingTheme, setPendingTheme] = useState<(typeof defaultThemes)[number] | null>(null);
+  const accents = document?.theme.accentColors ?? defaultThemes[0]!.accentColors;
+  const [customSlot, setCustomSlot] = useState(0);
+  const [customColour, setCustomColour] = useState(accents[0] ?? "#b85c38");
+  const guidance = accentContrastGuidance(customColour);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -375,6 +385,83 @@ export function TemplatesPanel() {
             </button>
           );
         })}
+
+        <section className="rounded-xl border border-line bg-surface-raised p-3">
+          <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
+            {t("accentColours")}
+          </h3>
+          <p className="mt-1 text-[11px] leading-relaxed text-ink-600">{t("accentBody")}</p>
+          <div className="mt-2 grid grid-cols-3 gap-1.5">
+            {defaultThemes.map((theme) => (
+              <button
+                key={`accents-${theme.id}`}
+                type="button"
+                onClick={() => setAccentColors([...theme.accentColors])}
+                className="flex overflow-hidden rounded-md border border-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                aria-label={t("accentPalette", { name: t(`theme_${theme.id}`) })}
+                title={t(`theme_${theme.id}`)}
+              >
+                {theme.accentColors.map((color) => (
+                  <span key={color} className="h-6 flex-1" style={{ backgroundColor: color }} />
+                ))}
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1">
+            {accents.map((color, index) => (
+              <button
+                key={`${color}-${index}`}
+                type="button"
+                aria-pressed={customSlot === index}
+                onClick={() => {
+                  setCustomSlot(index);
+                  setCustomColour(color);
+                }}
+                className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                  customSlot === index
+                    ? "border-brand-700 bg-brand-50 text-brand-800"
+                    : "border-line text-ink-600"
+                }`}
+              >
+                {t("accentNumber", { number: index + 1 })}
+              </button>
+            ))}
+          </div>
+          <label className="mt-2 flex items-center justify-between gap-2 text-[11px] text-ink-600">
+            <span>{t("accentCustom")}</span>
+            <input
+              type="color"
+              value={customColour}
+              onChange={(event) => setCustomColour(event.target.value)}
+              className="h-8 w-12 cursor-pointer rounded border border-line bg-surface-raised p-0.5"
+              aria-label={t("accentCustom")}
+            />
+          </label>
+          <p
+            className={`mt-1 text-[10px] leading-relaxed ${
+              guidance.message === "good"
+                ? "text-emerald-700"
+                : guidance.message === "limited"
+                  ? "text-amber-700"
+                  : "text-red-700"
+            }`}
+          >
+            {t(`contrast_${guidance.message}`, {
+              ratio: Math.max(guidance.onLight, guidance.onDark).toFixed(1),
+            })}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              const next = [...accents];
+              next[customSlot] = customColour.toLowerCase();
+              setAccentColors(next);
+            }}
+            className="mt-2 w-full rounded-full bg-ink-950 px-3 py-1.5 text-[11px] font-semibold text-cream"
+          >
+            {t("accentApply")}
+          </button>
+        </section>
       </div>
       <div className="border-t border-line p-3">
         <p className="rounded-lg bg-surface-muted p-3 text-[11px] leading-relaxed text-ink-600">
@@ -474,6 +561,9 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
       // Local feedback is best-effort.
     }
     setRated(entry);
+    recordEvent(project.id, "layout_rating", {
+      rating: value === "up" ? "useful" : "not_useful",
+    });
   }
 
   return (
@@ -739,6 +829,55 @@ export function BackgroundsPanel() {
               className="h-8 w-12 cursor-pointer rounded border border-line bg-surface-raised p-0.5"
             />
           </label>
+          <div className="mt-3">
+            <p className="text-[11px] font-medium text-ink-600">{t("backgroundAccent")}</p>
+            <div className="mt-1 flex flex-wrap gap-1">
+              <button
+                type="button"
+                aria-pressed={
+                  background?.type !== "color" && background?.type !== "pattern"
+                    ? true
+                    : (background.accentSlot ?? null) === null
+                }
+                onClick={() => {
+                  if (background?.type === "color" || background?.type === "pattern") {
+                    setBackground({ ...background, accentSlot: null });
+                  }
+                }}
+                className="rounded-full border border-line px-2 py-0.5 text-[10px] font-medium text-ink-600"
+              >
+                {t("accentNone")}
+              </button>
+              {(document?.theme.accentColors ?? []).map((color, index) => (
+                <button
+                  key={color}
+                  type="button"
+                  aria-pressed={
+                    (background?.type === "color" || background?.type === "pattern") &&
+                    background.accentSlot === index
+                  }
+                  onClick={() => {
+                    if (background?.type === "pattern") {
+                      setBackground({ ...background, accentSlot: index });
+                    } else {
+                      setBackground({
+                        type: "color",
+                        color: activeColor,
+                        opacity: activeOpacity,
+                        accentSlot: index,
+                      });
+                    }
+                  }}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-line text-[9px] font-semibold text-ink-700"
+                  style={{ backgroundColor: color }}
+                  title={t("accentNumber", { number: index + 1 })}
+                  aria-label={t("accentNumber", { number: index + 1 })}
+                >
+                  <span className="rounded bg-white/80 px-1">{index + 1}</span>
+                </button>
+              ))}
+            </div>
+          </div>
         </section>
 
         <section>

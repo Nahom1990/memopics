@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 
 type MessageTree = Record<string, unknown>;
 type CopyNamespace = Record<string, string>;
@@ -24,21 +24,24 @@ export function ClientCopyProvider({
  */
 export function useCopy(namespace: string) {
   const messages = useContext(ClientCopyContext);
-  const copy = (messages[namespace] ?? {}) as CopyNamespace;
-  return (key: string, values?: Record<string, string | number>) => {
-    let text = copy[key] ?? key;
-    if (values) {
-      text = text.replace(
-        /\{(\w+),\s*plural,\s*one\s*\{([^}]*)\}\s*other\s*\{([^}]*)\}\}/g,
-        (_match, name: string, one: string, other: string) => {
-          const count = Number(values[name] ?? 0);
-          return (count === 1 ? one : other).replaceAll("#", String(count));
-        },
-      );
-      for (const [name, value] of Object.entries(values)) {
-        text = text.replaceAll(`{${name}}`, String(value));
+  const copy = useMemo(() => (messages[namespace] ?? {}) as CopyNamespace, [messages, namespace]);
+  return useCallback(
+    (key: string, values?: Record<string, string | number>) => {
+      let text = copy[key] ?? key;
+      if (values) {
+        text = text.replace(
+          /\{(\w+),\s*plural,\s*one\s*\{([^}]*)\}\s*other\s*\{([^}]*)\}\}/g,
+          (_match, name: string, one: string, other: string) => {
+            const count = Number(values[name] ?? 0);
+            return (count === 1 ? one : other).replaceAll("#", String(count));
+          },
+        );
+        for (const [name, value] of Object.entries(values)) {
+          text = text.replaceAll(`{${name}}`, String(value));
+        }
       }
-    }
-    return text;
-  };
+      return text;
+    },
+    [copy],
+  );
 }

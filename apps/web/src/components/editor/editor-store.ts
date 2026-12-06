@@ -33,7 +33,8 @@ import type { CoverTarget, LayoutDefinition } from "@photobook/layout";
 import { getBinding } from "@photobook/projects";
 import { create } from "zustand";
 
-export type EditorPanel = "images" | "templates" | "layouts" | "backgrounds" | "stickers";
+export type EditorPanel =
+  "images" | "templates" | "layouts" | "backgrounds" | "stickers" | "adjust";
 export type EditorView = { kind: "cover" } | { kind: "interior"; index: number };
 export type SaveStatus = "saved" | "saving" | "unsaved" | "offline" | "error";
 
@@ -73,6 +74,10 @@ interface EditorStore {
   saveMessage: string | null;
   notice: string | null;
   saveRequest: number;
+  mobile: boolean;
+  previewLowQuality: boolean;
+  adjustmentPreview: { elementIds: string[]; adjustments: Partial<PhotoAdjustments> } | null;
+  cropDraft: { elementId: string; crop: Crop } | null;
   initialize(projectId: string, document: PhotoBookDocument): void;
   execute(command: DocumentCommand, label?: string): boolean;
   undo(): void;
@@ -121,6 +126,12 @@ interface EditorStore {
     patch: Partial<Pick<QrCodeElement, "url" | "foreground" | "background" | "opacity">>,
   ): void;
   setOpacity(elementIds: string[], opacity: number): void;
+  applyAdjustments(scope: "photo" | "page" | "all", adjustments: Partial<PhotoAdjustments>): void;
+  applyCrop(scope: "photo" | "page" | "all", crop: Partial<Crop>): void;
+  setAccentColors(colors: string[]): void;
+  bindAccent(elementIds: string[], slot: 0 | 1 | 2 | null): void;
+  nameMilestone(label: string): void;
+  removeMilestone(milestoneId: string): void;
   swapPhotos(firstElementId: string, secondElementId: string): void;
   detachPhoto(photoId: string): void;
   applyTheme(theme: Theme): void;
@@ -146,6 +157,12 @@ interface EditorStore {
   requestSave(): void;
   setSaveStatus(status: SaveStatus, message?: string | null): void;
   setNotice(notice: string | null): void;
+  setMobile(mobile: boolean): void;
+  setPreviewLowQuality(low: boolean): void;
+  setAdjustmentPreview(
+    preview: { elementIds: string[]; adjustments: Partial<PhotoAdjustments> } | null,
+  ): void;
+  setCropDraft(draft: { elementId: string; crop: Crop } | null): void;
 }
 
 function allElementIds(document: PhotoBookDocument | null): Set<string> {
@@ -155,6 +172,49 @@ function allElementIds(document: PhotoBookDocument | null): Set<string> {
       spread.elements.map((element) => element.id),
     ),
   );
+}
+
+function photoFrameIds(
+  document: PhotoBookDocument,
+  view: EditorView,
+  activePage: number,
+  pageMode: boolean,
+  scope: "photo" | "page" | "all",
+  selectedIds: string[],
+): string[] {
+  const isPhoto = (element: DocumentElement) =>
+    element.type === "photo-frame" && Boolean(element.photoId);
+  const allFrames = [document.cover, ...document.spreads]
+    .flatMap((spread) => spread.elements)
+    .filter(isPhoto)
+    .map((element) => element.id);
+  if (scope === "photo") {
+    return selectedIds.filter((id) => allFrames.includes(id));
+  }
+  if (scope === "all") return allFrames;
+
+  const spread = view.kind === "cover" ? document.cover : document.spreads[view.index];
+  if (!spread) return [];
+  const frames = spread.elements.filter(isPhoto);
+  if (!pageMode) return frames.map((element) => element.id);
+  const geometry = view.kind === "cover" ? coverGeometry(document) : interiorGeometry(document);
+  const rect =
+    view.kind === "cover"
+      ? geometry.pageRects[Math.max(0, Math.min(2, activePage))]
+      : geometry.pageRects[Math.max(0, Math.min(geometry.pageRects.length - 1, activePage))];
+  if (!rect) return frames.map((element) => element.id);
+  return frames
+    .filter((element) => {
+      const centerX = element.x + element.w / 2;
+      const centerY = element.y + element.h / 2;
+      return (
+        centerX >= rect.x &&
+        centerX <= rect.x + rect.width &&
+        centerY >= rect.y &&
+        centerY <= rect.y + rect.height
+      );
+    })
+    .map((element) => element.id);
 }
 
 function currentSpread(state: Pick<EditorStore, "document" | "view">): Spread | null {
@@ -234,6 +294,10 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   saveMessage: null,
   notice: null,
   saveRequest: 0,
+  mobile: false,
+  previewLowQuality: false,
+  adjustmentPreview: null,
+  cropDraft: null,
 
   initialize(projectId, document) {
     set({
@@ -251,6 +315,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       saveMessage: null,
       notice: null,
       saveRequest: 0,
+      mobile: get().mobile,
     });
   },
 
@@ -261,6 +326,8 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       history.execute(command, label);
       const document = history.document;
       set((state) => ({
+        adjustmentPreview: null,
+        cropDraft: null,
         document,
         historyItems: history.items(),
         selectedIds: selectionAfter(document, state.selectedIds),
@@ -622,6 +689,68 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   setOpacity(elementIds, opacity) {
     get().execute({ type: "set-element-opacity", elementIds, opacity });
   },
+  applyAdjustments(scope, adjustments) {
+    const state = get();
+    if (!state.document) return;
+    const ids = photoFrameIds(
+      state.document,
+      state.view,
+      state.activePage,
+      state.pageMode,
+      scope,
+      state.selectedIds,
+    );
+    if (ids.length === 0) {
+      state.setNotice("Select a photo first.");
+      return;
+    }
+    state.execute({ type: "set-adjustments", elementIds: ids, adjustments });
+  },
+  applyCrop(scope, crop) {
+    const state = get();
+    if (!state.document) return;
+    const ids = photoFrameIds(
+      state.document,
+      state.view,
+      state.activePage,
+      state.pageMode,
+      scope,
+      state.selectedIds,
+    );
+    if (ids.length === 0) {
+      state.setNotice("Select a photo first.");
+      return;
+    }
+    state.execute({ type: "set-crop", elementIds: ids, crop });
+  },
+  setAccentColors(colors) {
+    get().execute({ type: "set-accent-colors", accentColors: colors });
+  },
+  bindAccent(elementIds, slot) {
+    get().execute({ type: "set-element-accent", elementIds, slot });
+  },
+  nameMilestone(label) {
+    const { history } = get();
+    if (!history) return;
+    try {
+      history.nameMilestone(label);
+      const document = history.document;
+      set({ document, historyItems: history.items(), saveStatus: "unsaved", notice: null });
+    } catch (cause) {
+      set({ notice: cause instanceof Error ? cause.message : "Could not name the milestone." });
+    }
+  },
+  removeMilestone(milestoneId) {
+    const { history } = get();
+    if (!history) return;
+    history.removeMilestone(milestoneId);
+    set({
+      document: history.document,
+      historyItems: history.items(),
+      saveStatus: "unsaved",
+      notice: null,
+    });
+  },
   swapPhotos(firstElementId, secondElementId) {
     get().execute({ type: "swap-photo-ids", firstElementId, secondElementId });
   },
@@ -922,6 +1051,18 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   },
   setNotice(notice) {
     set({ notice });
+  },
+  setMobile(mobile) {
+    set({ mobile });
+  },
+  setPreviewLowQuality(low) {
+    set({ previewLowQuality: low });
+  },
+  setAdjustmentPreview(preview) {
+    set({ adjustmentPreview: preview });
+  },
+  setCropDraft(draft) {
+    set({ cropDraft: draft });
   },
 }));
 

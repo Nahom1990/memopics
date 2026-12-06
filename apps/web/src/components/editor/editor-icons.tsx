@@ -189,6 +189,14 @@ export const SpreadIcon = (props: SVGProps<SVGSVGElement>) => (
     <path d="M3 5h8v14H3zM13 5h8v14h-8z" />
   </Icon>
 );
+export const AdjustIcon = (props: SVGProps<SVGSVGElement>) => (
+  <Icon {...props}>
+    <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+    <circle cx="16" cy="7" r="2" />
+    <circle cx="8" cy="17" r="2" />
+  </Icon>
+);
+
 export const CheckCircleIcon = (props: SVGProps<SVGSVGElement>) => (
   <Icon {...props}>
     <circle cx="12" cy="12" r="9" />

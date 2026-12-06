@@ -27,19 +27,25 @@ import {
 import {
   coverGeometry,
   coverGuides,
+  frameDpi,
   interiorGeometry,
   interiorGuides,
   pointsToMm,
+  resolveAccent,
+  setCropZoom,
+  resolveBackgroundColour,
   type Crop,
   type DocumentElement,
   type PhotoFrameElement,
   type QrCodeElement,
   type ShapeElement,
+  type PhotoBookDocument,
   type Spread,
   type StickerElement,
   type TextElement,
 } from "@photobook/document";
 import { patternDataUrl, stickerDataUrl } from "@photobook/layout";
+import { defaultProductRules } from "@photobook/projects";
 import type { ProjectDetail, ProjectPhoto } from "@/lib/project-client";
 
 import { useCopy } from "@/components/client-copy";
@@ -47,6 +53,7 @@ import { useCopy } from "@/components/client-copy";
 import { canvasFontFamily, canvasFontStyle } from "./editor-fonts";
 import { useEditorStore } from "./editor-store";
 import { elementSnapLines, pageSnapLines, snapRect, type SnapTargetLine } from "./snapping";
+import { useAdjustedImage } from "./use-adjusted-image";
 import { useImage } from "./use-image";
 
 type PointerEvent = KonvaEventObject<Event>;
@@ -80,14 +87,21 @@ function PageBackground({
   spread,
   page,
   scale,
+  document,
 }: {
   spread: Spread;
   page: { x: number; y: number; width: number; height: number };
   scale: number;
+  document: PhotoBookDocument;
 }) {
   const background = spread.background;
+  const resolved = resolveBackgroundColour(document, background);
+  const baseColour =
+    background.type === "color" || background.type === "pattern"
+      ? (resolved ?? background.color)
+      : "#fffaf4";
   const patternUrl =
-    background.type === "pattern" ? patternDataUrl(background.patternId, background.color) : null;
+    background.type === "pattern" ? patternDataUrl(background.patternId, baseColour) : null;
   const { image } = useImage(patternUrl);
   return (
     <>
@@ -96,7 +110,7 @@ function PageBackground({
         y={page.y * scale}
         width={page.width * scale}
         height={page.height * scale}
-        fill={background.type === "color" ? background.color : "#fffaf4"}
+        fill={background.type === "color" ? baseColour : "#fffaf4"}
         opacity={background.type === "color" ? background.opacity : 1}
         listening={false}
       />
@@ -148,9 +162,21 @@ function frameImageGeometry(element: PhotoFrameElement, image: HTMLImageElement,
   const frameWidth = element.w * scale;
   const frameHeight = element.h * scale;
   const imageScale = Math.max(frameWidth / image.naturalWidth, frameHeight / image.naturalHeight);
-  const zoom = Math.max(0.2, element.crop.zoom);
-  const width = image.naturalWidth * imageScale * zoom;
-  const height = image.naturalHeight * imageScale * zoom;
+  const zoom = Math.max(1, element.crop.zoom);
+  let width = image.naturalWidth * imageScale * zoom;
+  let height = image.naturalHeight * imageScale * zoom;
+  const radians = (Math.min(15, Math.max(-15, element.crop.straighten ?? 0)) * Math.PI) / 180;
+  if (Math.abs(radians) > 0.0001) {
+    const cos = Math.abs(Math.cos(radians));
+    const sin = Math.abs(Math.sin(radians));
+    const extra = Math.max(
+      1,
+      frameWidth / Math.max(1, width * cos + height * sin),
+      frameHeight / Math.max(1, width * sin + height * cos),
+    );
+    width *= extra;
+    height *= extra;
+  }
   return {
     width,
     height,
@@ -159,6 +185,18 @@ function frameImageGeometry(element: PhotoFrameElement, image: HTMLImageElement,
     frameWidth,
     frameHeight,
   };
+}
+
+function dpiColour(badge: "green" | "amber" | "red"): string {
+  if (badge === "green") return "#2f7d5b";
+  if (badge === "amber") return "#b7791f";
+  return "#b23b2f";
+}
+
+function dpiMessage(badge: "green" | "amber" | "red"): string {
+  if (badge === "green") return "Sharp enough to print at this size.";
+  if (badge === "amber") return "A little soft at this size. It will print, but not tack-sharp.";
+  return "Too low for this size. Make the photo smaller or choose a larger one.";
 }
 
 function PhotoFrameNode({
@@ -172,6 +210,8 @@ function PhotoFrameNode({
   onEnterCrop,
   register,
   draggable,
+  cropping,
+  lowQuality,
 }: {
   element: PhotoFrameElement;
   scale: number;
@@ -183,14 +223,44 @@ function PhotoFrameNode({
   onEnterCrop: () => void;
   register: (node: Konva.Group | null) => void;
   draggable: boolean;
+  cropping: boolean;
+  lowQuality: boolean;
 }) {
   const url = photo?.previewUrl ?? photo?.thumbUrl ?? null;
-  const { image, error } = useImage(url);
   const t = useCopy("editor");
   const frameWidth = element.w * scale;
   const frameHeight = element.h * scale;
+  const deviceRatio = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  const compact = typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
+  const edgeCap = compact ? 1100 : 1800;
+  const desiredEdge = Math.min(
+    edgeCap,
+    Math.max(
+      160,
+      Math.max(frameWidth, frameHeight) * deviceRatio * (lowQuality ? (compact ? 0.5 : 0.65) : 1.5),
+    ),
+  );
+  const { image, canvas, error } = useAdjustedImage(url, element.adjustments, {
+    maxEdge: desiredEdge,
+    quality: lowQuality ? "low" : "full",
+  });
+  const [showDpiHelp, setShowDpiHelp] = useState(false);
   const geometry = image ? frameImageGeometry(element, image, scale) : null;
   const borderWidth = element.border.widthMm * scale;
+  const dpi =
+    photo?.width && photo.height
+      ? frameDpi({
+          widthPx: photo.width,
+          heightPx: photo.height,
+          frameWidthMm: element.w,
+          frameHeightMm: element.h,
+          crop: element.crop,
+          good: defaultProductRules.dpi.good,
+          caution: defaultProductRules.dpi.caution,
+        })
+      : null;
+  const badgeText = dpi ? `${dpi.dpi} DPI` : "";
+  const badgeWidth = Math.max(38, badgeText.length * 5.6 + 12);
 
   return (
     <Group
@@ -221,14 +291,22 @@ function PhotoFrameNode({
       ) : null}
       <Group clipX={0} clipY={0} clipWidth={frameWidth} clipHeight={frameHeight}>
         {geometry && image ? (
-          <KonvaImage
-            image={image}
-            x={geometry.x}
-            y={geometry.y}
-            width={geometry.width}
-            height={geometry.height}
-            listening={false}
-          />
+          <Group
+            x={frameWidth / 2}
+            y={frameHeight / 2}
+            rotation={element.crop.straighten ?? 0}
+            scaleX={element.crop.flipX ? -1 : 1}
+            scaleY={element.crop.flipY ? -1 : 1}
+          >
+            <KonvaImage
+              image={canvas ?? image}
+              x={geometry.x - frameWidth / 2}
+              y={geometry.y - frameHeight / 2}
+              width={geometry.width}
+              height={geometry.height}
+              listening={false}
+            />
+          </Group>
         ) : (
           <>
             <Rect
@@ -258,6 +336,88 @@ function PhotoFrameNode({
           strokeWidth={borderWidth}
           listening={false}
         />
+      ) : null}
+      {cropping ? (
+        <Group listening={false}>
+          <Rect
+            width={frameWidth}
+            height={frameHeight}
+            stroke="#fffaf4"
+            strokeWidth={1.5}
+            dash={[6, 4]}
+            shadowColor="#1f1a17"
+            shadowBlur={3}
+            shadowOpacity={0.5}
+          />
+          {[1, 2].map((step) => (
+            <Line
+              key={`crop-v-${step}`}
+              points={[(frameWidth * step) / 3, 0, (frameWidth * step) / 3, frameHeight]}
+              stroke="#fffaf4"
+              strokeWidth={0.7}
+              opacity={0.7}
+            />
+          ))}
+          {[1, 2].map((step) => (
+            <Line
+              key={`crop-h-${step}`}
+              points={[0, (frameHeight * step) / 3, frameWidth, (frameHeight * step) / 3]}
+              stroke="#fffaf4"
+              strokeWidth={0.7}
+              opacity={0.7}
+            />
+          ))}
+        </Group>
+      ) : null}
+      {dpi ? (
+        <Group
+          x={Math.max(2, frameWidth - badgeWidth - 4)}
+          y={4}
+          onMouseEnter={() => setShowDpiHelp(true)}
+          onMouseLeave={() => setShowDpiHelp(false)}
+          onTouchStart={() => setShowDpiHelp((value) => !value)}
+        >
+          <Rect
+            width={badgeWidth}
+            height={16}
+            fill="#fffaf4"
+            opacity={0.94}
+            cornerRadius={8}
+            stroke={dpiColour(dpi.badge)}
+            strokeWidth={1}
+          />
+          <KonvaText
+            text={badgeText}
+            width={badgeWidth}
+            height={16}
+            align="center"
+            verticalAlign="middle"
+            fontSize={9}
+            fontStyle="bold"
+            fill={dpiColour(dpi.badge)}
+          />
+          {showDpiHelp ? (
+            <Group y={20}>
+              <Rect
+                width={Math.min(190, Math.max(120, frameWidth - 8))}
+                height={34}
+                fill="#1f1a17"
+                opacity={0.9}
+                cornerRadius={6}
+              />
+              <KonvaText
+                text={`${dpiMessage(dpi.badge)} ${dpi.dpi} DPI at this print size.`}
+                x={6}
+                y={4}
+                width={Math.min(190, Math.max(120, frameWidth - 8)) - 12}
+                height={26}
+                fontSize={8}
+                fill="#fffaf4"
+                wrap="word"
+              />
+            </Group>
+          ) : null}
+        </Group>
       ) : null}
       <Rect width={frameWidth} height={frameHeight} fill="rgba(0,0,0,0.001)" />
     </Group>
@@ -381,6 +541,7 @@ function TextNode({
   onDragEnd,
   register,
   draggable,
+  color,
 }: {
   element: TextElement;
   scale: number;
@@ -390,6 +551,7 @@ function TextNode({
   onDragEnd: (event: CanvasDragEvent) => void;
   register: (node: Konva.Group | null) => void;
   draggable: boolean;
+  color: string;
 }) {
   return (
     <Group
@@ -412,7 +574,7 @@ function TextNode({
         fontSize={pointsToMm(element.style.fontSizePt) * scale}
         fontFamily={canvasFontFamily(element.style.fontFamily)}
         fontStyle={canvasFontStyle(element.style)}
-        fill={element.style.color}
+        fill={color}
         align={element.style.align}
         verticalAlign={element.style.verticalAlign}
         lineHeight={element.style.lineHeight}
@@ -438,6 +600,7 @@ function ShapeNode({
   onDragEnd,
   register,
   draggable,
+  fill,
 }: {
   element: ShapeElement;
   scale: number;
@@ -447,6 +610,7 @@ function ShapeNode({
   onDragEnd: (event: CanvasDragEvent) => void;
   register: (node: Konva.Group | null) => void;
   draggable: boolean;
+  fill: string;
 }) {
   const width = element.w * scale;
   const height = element.h * scale;
@@ -468,7 +632,7 @@ function ShapeNode({
         <Rect
           width={width}
           height={height}
-          fill={element.fill}
+          fill={fill}
           stroke={element.stroke}
           strokeWidth={element.strokeWidthMm * scale}
           cornerRadius={element.radiusMm * scale}
@@ -481,7 +645,7 @@ function ShapeNode({
           y={height / 2}
           radiusX={width / 2}
           radiusY={height / 2}
-          fill={element.fill}
+          fill={fill}
           stroke={element.stroke}
           strokeWidth={element.strokeWidthMm * scale}
           listening={false}
@@ -546,6 +710,9 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
   const updatePhoto = useEditorStore((state) => state.updatePhoto);
   const swapPhotos = useEditorStore((state) => state.swapPhotos);
   const setNotice = useEditorStore((state) => state.setNotice);
+  const lowQuality = useEditorStore((state) => state.previewLowQuality);
+  const adjustmentPreview = useEditorStore((state) => state.adjustmentPreview);
+  const cropDraft = useEditorStore((state) => state.cropDraft);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -561,6 +728,8 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
     centerY: number;
     panX: number;
     panY: number;
+    crop?: Crop;
+    elementId?: string;
   } | null>(null);
   const size = useElementSize(containerRef);
   const viewKey =
@@ -1045,6 +1214,12 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
     if (touches.length !== 2) return;
     const [first, second] = [touches[0], touches[1]];
     if (!first || !second) return;
+    const cropTarget = cropModeId
+      ? (spread?.elements.find(
+          (element): element is PhotoFrameElement =>
+            element.type === "photo-frame" && element.id === cropModeId,
+        ) ?? null)
+      : null;
     pinchRef.current = {
       distance: Math.hypot(second.clientX - first.clientX, second.clientY - first.clientY),
       zoom,
@@ -1052,6 +1227,12 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
       centerY: (first.clientY + second.clientY) / 2,
       panX: pan.x,
       panY: pan.y,
+      ...(cropTarget
+        ? {
+            crop: cropPreview?.elementId === cropTarget.id ? cropPreview.crop : cropTarget.crop,
+            elementId: cropTarget.id,
+          }
+        : {}),
     };
   }
 
@@ -1065,6 +1246,13 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
     const distance = Math.hypot(second.clientX - first.clientX, second.clientY - first.clientY);
     const centerX = (first.clientX + second.clientX) / 2;
     const centerY = (first.clientY + second.clientY) / 2;
+    if (pinch.crop && pinch.elementId) {
+      scheduleCropCommit({
+        elementId: pinch.elementId,
+        crop: setCropZoom(pinch.crop, pinch.crop.zoom * (distance / pinch.distance)),
+      });
+      return;
+    }
     useEditorStore.getState().setZoom(pinch.zoom * (distance / pinch.distance));
     updatePan({
       x: pinch.panX + (centerX - pinch.centerX),
@@ -1194,9 +1382,9 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
               shadowOffsetY={8}
               listening={false}
             />
-            {canvasView.pageRects.map((page) => (
-              <Group key={`page-${page.x}`}>
-                <PageBackground spread={spread} page={page} scale={scale} />
+            {canvasView.pageRects.map((page, index) => (
+              <Group key={`page-${index}-${page.x}-${page.y}`}>
+                <PageBackground spread={spread} page={page} scale={scale} document={document} />
                 <Rect
                   x={page.x * scale}
                   y={page.y * scale}
@@ -1277,8 +1465,22 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
               .sort((a, b) => a.z - b.z)
               .map((element) => {
                 const rendered =
-                  element.type === "photo-frame" && cropPreview?.elementId === element.id
-                    ? { ...element, crop: cropPreview.crop }
+                  element.type === "photo-frame"
+                    ? {
+                        ...element,
+                        crop:
+                          cropPreview?.elementId === element.id
+                            ? cropPreview.crop
+                            : cropDraft?.elementId === element.id
+                              ? cropDraft.crop
+                              : element.crop,
+                        adjustments: adjustmentPreview?.elementIds.includes(element.id)
+                          ? {
+                              ...element.adjustments,
+                              ...adjustmentPreview.adjustments,
+                            }
+                          : element.adjustments,
+                      }
                     : element;
                 const common = {
                   scale,
@@ -1302,15 +1504,31 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
                       element={rendered}
                       photo={rendered.photoId ? photos.get(rendered.photoId) : undefined}
                       onEnterCrop={() => beginCrop(rendered)}
+                      cropping={cropModeId === rendered.id}
+                      lowQuality={lowQuality}
                       {...common}
                     />
                   );
                 }
                 if (rendered.type === "text") {
-                  return <TextNode key={rendered.id} element={rendered} {...common} />;
+                  return (
+                    <TextNode
+                      key={rendered.id}
+                      element={rendered}
+                      color={resolveAccent(document, rendered.accentSlot, rendered.style.color)}
+                      {...common}
+                    />
+                  );
                 }
                 if (rendered.type === "shape") {
-                  return <ShapeNode key={rendered.id} element={rendered} {...common} />;
+                  return (
+                    <ShapeNode
+                      key={rendered.id}
+                      element={rendered}
+                      fill={resolveAccent(document, rendered.accentSlot, rendered.fill)}
+                      {...common}
+                    />
+                  );
                 }
                 if (rendered.type === "sticker") {
                   return <StickerNode key={rendered.id} element={rendered} {...common} />;

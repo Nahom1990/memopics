@@ -2,7 +2,12 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 
-import type { PhotoFrameElement, TextElement, TextStyle } from "@photobook/document";
+import {
+  frameDpi,
+  type PhotoFrameElement,
+  type TextElement,
+  type TextStyle,
+} from "@photobook/document";
 
 import { useCopy } from "@/components/client-copy";
 
@@ -185,12 +190,43 @@ function TextInspector({ element }: { element: TextElement }) {
   );
 }
 
+function dpiTone(badge: "green" | "amber" | "red"): string {
+  return badge === "green"
+    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+    : badge === "amber"
+      ? "bg-amber-50 text-amber-900 border-amber-200"
+      : "bg-red-50 text-red-800 border-red-200";
+}
+
 function PhotoInspector({ element }: { element: PhotoFrameElement }) {
   const t = useCopy("editor");
   const updatePhoto = useEditorStore((state) => state.updatePhoto);
   const setPanel = useEditorStore((state) => state.setPanel);
+  const asset = useEditorStore((state) =>
+    element.photoId ? (state.document?.assets[element.photoId] ?? null) : null,
+  );
+  const dpi =
+    asset?.widthPx && asset.heightPx
+      ? frameDpi({
+          widthPx: asset.widthPx,
+          heightPx: asset.heightPx,
+          frameWidthMm: element.w,
+          frameHeightMm: element.h,
+          crop: element.crop,
+        })
+      : null;
+  const dpiDescription =
+    dpi?.badge === "green" ? t("dpiGood") : dpi?.badge === "amber" ? t("dpiCaution") : t("dpiLow");
   return (
     <div className="space-y-2.5">
+      {dpi ? (
+        <div className={`rounded-lg border px-2 py-1.5 text-[11px] ${dpiTone(dpi.badge)}`}>
+          <p className="font-semibold">
+            {dpi.dpi} DPI · {t(`dpi_${dpi.badge}`)}
+          </p>
+          <p className="mt-0.5 leading-relaxed">{dpiDescription}</p>
+        </div>
+      ) : null}
       <button
         type="button"
         className="w-full rounded-md border border-line px-2 py-1.5 text-[11px] font-medium text-ink-700 hover:bg-surface-muted"
@@ -285,6 +321,34 @@ function PhotoInspector({ element }: { element: PhotoFrameElement }) {
   );
 }
 
+function AccentBinding({ element }: { element: { id: string; accentSlot?: number | null } }) {
+  const t = useCopy("editor");
+  const document = useEditorStore((state) => state.document);
+  const bindAccent = useEditorStore((state) => state.bindAccent);
+  if (!document) return null;
+  return (
+    <Field label={t("themeAccent")}>
+      <select
+        value={element.accentSlot ?? ""}
+        onChange={(event) =>
+          bindAccent(
+            [element.id],
+            event.target.value === "" ? null : (Number(event.target.value) as 0 | 1 | 2),
+          )
+        }
+        className="min-h-8 w-32 rounded-md border border-line bg-surface-raised px-1.5 text-xs"
+      >
+        <option value="">{t("accentNone")}</option>
+        {document.theme.accentColors.map((color, index) => (
+          <option key={color} value={index}>
+            {t("accentNumber", { number: index + 1 })} · {color}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
 function QrUrlInput({ element }: { element: { id: string; url: string } }) {
   const t = useCopy("editor");
   const updateQr = useEditorStore((state) => state.updateQr);
@@ -304,7 +368,7 @@ function QrUrlInput({ element }: { element: { id: string; url: string } }) {
   );
 }
 
-export function EditorInspector() {
+export function EditorInspector({ inline = false }: { inline?: boolean } = {}) {
   const t = useCopy("editor");
   const document = useEditorStore((state) => state.document);
   const selectedIds = useEditorStore((state) => state.selectedIds);
@@ -339,7 +403,11 @@ export function EditorInspector() {
 
   return (
     <aside
-      className="absolute right-3 top-3 z-20 max-h-[calc(100%-6rem)] w-64 overflow-y-auto rounded-xl border border-line bg-surface-raised/95 p-3 shadow-lift backdrop-blur"
+      className={
+        inline
+          ? "w-full rounded-xl border border-line bg-surface-raised p-3"
+          : "absolute right-3 top-3 z-20 max-h-[calc(100%-6rem)] w-64 overflow-y-auto rounded-xl border border-line bg-surface-raised/95 p-3 shadow-lift backdrop-blur"
+      }
       aria-label={t("selectionTools")}
     >
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -382,6 +450,9 @@ export function EditorInspector() {
         </div>
       </div>
 
+      {element.type === "text" || element.type === "shape" || element.type === "sticker" ? (
+        <AccentBinding element={element} />
+      ) : null}
       {element.type === "text" ? <TextInspector element={element} /> : null}
       {element.type === "photo-frame" ? <PhotoInspector element={element} /> : null}
       {element.type === "shape" ? (

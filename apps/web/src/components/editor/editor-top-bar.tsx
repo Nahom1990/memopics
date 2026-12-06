@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { useCopy } from "@/components/client-copy";
-import type { ProjectDetail } from "@/lib/project-client";
+import { deleteProjectEvents, type ProjectDetail } from "@/lib/project-client";
 
 import {
   ArrowLeftIcon,
@@ -20,6 +20,9 @@ import {
   SettingsIcon,
   UndoIcon,
 } from "./editor-icons";
+import { EditorPreflight } from "./editor-preflight";
+import { EditorPreview } from "./editor-preview";
+import { restartEditorTour } from "./editor-tour";
 import { useEditorStore } from "./editor-store";
 
 function formatTime(iso: string): string {
@@ -47,6 +50,7 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
   const requestSave = useEditorStore((state) => state.requestSave);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [preflightOpen, setPreflightOpen] = useState(false);
 
   const price = useMemo(
     () =>
@@ -168,11 +172,25 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
 
       <Button
         type="button"
+        variant="ghost"
+        size="sm"
+        className="h-9"
+        onClick={() => setPreflightOpen(true)}
+        aria-label={t("preflight")}
+        title={t("preflightTitle")}
+      >
+        <CheckCircleIcon className="h-4 w-4" />
+        <span className="hidden xl:inline">{t("preflight")}</span>
+      </Button>
+
+      <Button
+        type="button"
         variant="secondary"
         size="sm"
         className="hidden h-9 lg:inline-flex"
         onClick={() => setPreviewOpen(true)}
-        title={t("previewSoon")}
+        aria-label={t("preview")}
+        title={t("preview")}
       >
         <EyeIcon className="h-4 w-4" />
         {t("preview")}
@@ -215,12 +233,13 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
         onJump={jumpToHistory}
       />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} project={project} />
-      <PreviewDialog open={previewOpen} onOpenChange={setPreviewOpen} />
+      <EditorPreflight project={project} open={preflightOpen} onOpenChange={setPreflightOpen} />
+      <EditorPreview project={project} open={previewOpen} onOpenChange={setPreviewOpen} />
     </header>
   );
 }
 
-function HistoryDialog({
+export function HistoryDialog({
   open,
   onOpenChange,
   items,
@@ -232,9 +251,65 @@ function HistoryDialog({
   onJump: (index: number) => void;
 }) {
   const t = useCopy("editor");
+  const milestones = useEditorStore((state) => state.document?.milestones ?? []);
+  const nameMilestone = useEditorStore((state) => state.nameMilestone);
+  const removeMilestone = useEditorStore((state) => state.removeMilestone);
+  const [draft, setDraft] = useState("");
   return (
     <DialogShell open={open} onOpenChange={onOpenChange} title={t("historyTitle")}>
       <p className="text-sm text-ink-700">{t("historyBody")}</p>
+      <div className="mt-3 flex gap-2">
+        <input
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder={t("milestonePlaceholder")}
+          aria-label={t("milestoneName")}
+          maxLength={120}
+          className="min-w-0 flex-1 rounded-md border border-line bg-surface-raised px-2 py-1.5 text-xs text-ink-900"
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || !draft.trim()) return;
+            nameMilestone(draft);
+            setDraft("");
+          }}
+        />
+        <Button
+          type="button"
+          size="sm"
+          disabled={!draft.trim()}
+          onClick={() => {
+            nameMilestone(draft);
+            setDraft("");
+          }}
+        >
+          {t("saveMilestone")}
+        </Button>
+      </div>
+      {milestones.length > 0 ? (
+        <ul className="mt-2 space-y-1">
+          {milestones.map((milestone) => (
+            <li
+              key={milestone.id}
+              className="border-amber-200 bg-amber-50 text-amber-950 flex items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-xs"
+            >
+              <button
+                type="button"
+                onClick={() => onJump(milestone.step)}
+                className="min-w-0 flex-1 truncate text-left font-semibold hover:underline"
+              >
+                ★ {milestone.label}
+              </button>
+              <button
+                type="button"
+                onClick={() => removeMilestone(milestone.id)}
+                className="text-amber-900 hover:bg-amber-100 shrink-0 rounded px-1 text-[10px] font-semibold"
+                aria-label={t("removeMilestone", { name: milestone.label })}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {items.length === 0 ? (
         <p className="rounded-lg border border-dashed border-line bg-surface-muted p-4 text-sm text-ink-600">
           {t("historyEmpty")}
@@ -258,7 +333,15 @@ function HistoryDialog({
                 onClick={() => onJump(item.index)}
                 aria-current={item.current ? "step" : undefined}
               >
-                <span className="min-w-0 truncate">{item.label}</span>
+                <span className="min-w-0 truncate">
+                  {item.milestone ? <span aria-hidden>★ </span> : null}
+                  {item.label}
+                  {item.milestone ? (
+                    <span className="text-amber-700 ml-1 text-[10px] font-normal">
+                      {item.milestone}
+                    </span>
+                  ) : null}
+                </span>
                 <span className="shrink-0 text-[11px] text-ink-500">{formatTime(item.at)}</span>
               </button>
             </li>
@@ -284,6 +367,7 @@ function SettingsDialog({
   const t = useCopy("editor");
   const document = useEditorStore((state) => state.document);
   const product = document?.product;
+  const [eventState, setEventState] = useState<"idle" | "deleting" | "deleted" | "error">("idle");
   return (
     <DialogShell open={open} onOpenChange={onOpenChange} title={t("projectSettings")}>
       <p className="text-sm leading-relaxed text-ink-700">{t("projectSettingsBody")}</p>
@@ -303,24 +387,42 @@ function SettingsDialog({
         <dt className="text-ink-500">{t("pages")}</dt>
         <dd className="font-medium text-ink-950">{product?.pageCount ?? "—"}</dd>
       </dl>
-      <p className="text-xs leading-relaxed text-ink-500">{t("shortcutsBody")}</p>
-    </DialogShell>
-  );
-}
-
-function PreviewDialog({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const t = useCopy("editor");
-  return (
-    <DialogShell open={open} onOpenChange={onOpenChange} title={t("preview")}>
-      <div className="rounded-xl border border-dashed border-brand-300 bg-brand-50 p-6 text-center">
-        <EyeIcon className="mx-auto h-9 w-9 text-brand-700" />
-        <p className="mt-3 text-sm font-medium text-brand-900">{t("previewSoon")}</p>
+      <button
+        type="button"
+        onClick={() => {
+          onOpenChange(false);
+          restartEditorTour();
+        }}
+        className="mt-3 w-full rounded-md border border-line px-3 py-2 text-xs font-semibold text-ink-800 hover:bg-surface-muted"
+      >
+        {t("restartTour")}
+      </button>
+      <p className="mt-2 text-xs leading-relaxed text-ink-500">{t("shortcutsBody")}</p>
+      <div className="mt-4 rounded-lg border border-line p-3">
+        <p className="text-xs font-semibold text-ink-800">{t("usageDataTitle")}</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-ink-600">{t("usageDataBody")}</p>
+        <button
+          type="button"
+          disabled={eventState === "deleting"}
+          onClick={() => {
+            setEventState("deleting");
+            deleteProjectEvents(project.id)
+              .then(() => setEventState("deleted"))
+              .catch(() => setEventState("error"));
+          }}
+          className="mt-2 rounded-md border border-line px-3 py-1.5 text-xs font-semibold text-ink-800 disabled:opacity-60"
+        >
+          {eventState === "deleting"
+            ? t("deleting")
+            : eventState === "deleted"
+              ? t("usageDataDeleted")
+              : t("usageDataDelete")}
+        </button>
+        {eventState === "error" ? (
+          <p role="alert" className="mt-1 text-[11px] text-danger">
+            {t("usageDataDeleteError")}
+          </p>
+        ) : null}
       </div>
     </DialogShell>
   );

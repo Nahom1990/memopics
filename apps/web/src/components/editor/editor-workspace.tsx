@@ -36,10 +36,12 @@ import { EditorCanvas } from "./editor-canvas";
 import { EditorInspector } from "./editor-inspector";
 import { EditorLeftRail } from "./editor-left-rail";
 import { EditorLoading } from "./editor-loading";
+import { EditorMobile } from "./editor-mobile";
+import { EditorShortcuts, useShortcutHelp } from "./editor-shortcuts";
 import { useEditorStore } from "./editor-store";
 import { EditorTools } from "./editor-tools";
 import { EditorTopBar } from "./editor-top-bar";
-import { PhoneEditorNotice } from "./phone-editor-notice";
+import { EditorTour } from "./editor-tour";
 import { useMediaQuery } from "./use-media-query";
 
 const fallbackConfig: ProductConfig = {
@@ -141,6 +143,7 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
   const baseRevisionRef = useRef(0);
   const savingRef = useRef(false);
   const isPhone = useMediaQuery("(max-width: 767px)");
+  const [shortcutsOpen, setShortcutsOpen] = useShortcutHelp();
   const bookDocument = useEditorStore((state) => state.document);
   const saveStatus = useEditorStore((state) => state.saveStatus);
   const notice = useEditorStore((state) => state.notice);
@@ -443,7 +446,7 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
   }
 
   if (!bookDocument) return <EditorLoading label={t("preparing")} />;
-  if (isPhone) return <PhoneEditorNotice project={projectQuery.data} />;
+  if (isPhone) return <EditorMobile project={projectQuery.data} />;
 
   return (
     <div
@@ -479,6 +482,8 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
         </main>
       </div>
       <EditorBottomBar project={projectQuery.data} />
+      <EditorShortcuts open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <EditorTour enabled={Boolean(bookDocument)} />
       <p className="sr-only" aria-live="polite">
         {saveStatus === "saved" ? t("saved") : saveStatus === "saving" ? t("saving") : t("unsaved")}
       </p>
