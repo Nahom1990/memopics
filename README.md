@@ -1,9 +1,9 @@
 # Luma
 
 A production-minded photo book platform: a warm storefront, a manual editor, Smart
-creation, proofing and print-ready output. This repository is currently at **Phase 2
-— public storefront** (complete). Project creation, editor and print flows arrive in
-later phases.
+creation, proofing and print-ready output. This repository is currently at **Phase 5
+— editor advanced features & mobile** (complete). Smart creation (Phase 6), print
+rendering (Phase 7) and ordering (Phase 8) arrive in later phases.
 
 > Brand, slogans, domain, currency and locale are configuration. Contact email,
 > social URLs, compute hosting and legal review remain owner-dependent; see
@@ -30,17 +30,17 @@ Architecture and tooling decisions are recorded in [`docs/adr/`](docs/adr/).
 
 ```text
 apps/
-  web/          Next.js storefront, Auth.js routes, guest cookie and /api/health
-  api/          Fastify catalog/content/session API, OpenAPI, /health and /ready
-  worker/       Background worker skeleton + /health
+  web/          Next.js storefront, editor, public share pages, Auth.js routes
+  api/          Fastify catalog/content/session/document/share/event API
+  worker/       Background image pipeline + /health
 packages/
   config/       Strict tsconfig presets, ESLint config, typed env, logger
   ui/           Design tokens, Tailwind preset, Radix components, Storybook
   db/           Drizzle schema, migrations and seed loader
   auth/         Auth helpers: roles, guest claim, sessions, email providers
   api-client/   Generated typed OpenAPI client
-  document/     Placeholder for the versioned document model (Phase 4)
-  layout/       Placeholder for the layout library (Phase 4/6)
+  document/     Versioned document model, commands, adjustments, crop and pre-flight
+  layout/       Layout library and theme data
   pricing/      Money helpers, manual payment domain and quote engine (Phase 8)
 services/
   ai/           FastAPI service + /health
@@ -49,6 +49,7 @@ docs/           Progress, ADRs, backlog, licences, runbooks
 infra/          Dockerfiles and MinIO bootstrap
 scripts/        Dev orchestration, health check, env bootstrap, seed, art, launch gate
 tests/e2e/      Playwright smoke, accessibility and responsive checks
+tests/e2e-phase5/  Editor, mobile, pre-flight, preview/share and performance suites
 ```
 
 ## Quick start (under 15 minutes)
@@ -206,7 +207,10 @@ Routes:
   Continue unlocks at 20 `ready`/`warning` photos.
 - `/projects/[id]/mode` — manual path plus a visible, disabled Smart path marked
   “Coming soon”.
-- `/projects/[id]/editor` — Phase 4 placeholder listing the project photos.
+- `/projects/[id]/editor` — desktop editor and real `< 768 px` touch editor:
+  adjustments/crop, layouts, text/shapes/stickers, pre-flight, named history,
+  shortcuts, onboarding, accent colours, preview and share controls.
+- `/share/[token]` — opt-in, expiring read-only preview link (no originals or GPS).
 - `/projects` — guest/user drafts with thumbnail, template, photo count, last
   edit, resume and delete.
 - `GET /v1/projects/:id/events` — authenticated SSE snapshots with client
@@ -324,14 +328,19 @@ Postgres `5432`, Valkey `6379`, MinIO `9000/9001`, Mailpit `1025/8025`, Storyboo
 
 - [`spec.md`](spec.md) — product and technical specification (source of truth for WHAT)
 - [`plan.md`](plan.md) — phase order and acceptance criteria (source of truth for ORDER)
-- [`docs/progress.md`](docs/progress.md) — status board, Phase 0–2 evidence, open questions
+- [`docs/progress.md`](docs/progress.md) — status board, Phase 0–5 evidence, open questions
 - [`docs/adr/0001-record-architecture-decisions.md`](docs/adr/0001-record-architecture-decisions.md)
 - [`docs/adr/0002-monorepo-tooling.md`](docs/adr/0002-monorepo-tooling.md)
 - [`docs/adr/0003-owner-decisions.md`](docs/adr/0003-owner-decisions.md)
 - [`docs/adr/0004-manual-payments.md`](docs/adr/0004-manual-payments.md)
 - [`docs/adr/0005-hosting-deferral.md`](docs/adr/0005-hosting-deferral.md)
 - [`docs/adr/0006-phase-1-data-auth-api.md`](docs/adr/0006-phase-1-data-auth-api.md)
-- [`docs/adr/0007-phase-2-storefront.md`](docs/adr/0007-phase-2-storefront.md)
+- [`docs/adr/0017-adjustment-pipeline.md`](docs/adr/0017-adjustment-pipeline.md) — adjustment rendering parity
+- [`docs/adr/0018-preflight-engine.md`](docs/adr/0018-preflight-engine.md) — shared pre-flight engine
+- [`docs/adr/0019-preview-and-page-turn.md`](docs/adr/0019-preview-and-page-turn.md) — preview and page turn
+- [`docs/adr/0020-share-link-security.md`](docs/adr/0020-share-link-security.md) — share-link security
+- [`docs/adr/0021-mobile-canvas-memory.md`](docs/adr/0021-mobile-canvas-memory.md) — mobile canvas memory
+- [`docs/product-events.md`](docs/product-events.md) — first-party event schema and retention
 - [`docs/backlog.md`](docs/backlog.md) — deliberately deferred ideas
 - [`docs/licenses.md`](docs/licenses.md) — dependency and asset licence register
 - [`docs/runbooks/observability.md`](docs/runbooks/observability.md) — logs, request ids, errors
