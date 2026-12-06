@@ -41,7 +41,8 @@
     "api:check": "pnpm api:openapi && git diff --exit-code -- apps/api/openapi.json packages/api-client/src/schema.d.ts",
     "test:postgres": "RUN_POSTGRES_INTEGRATION=true pnpm --filter @photobook/db test:postgres && RUN_POSTGRES_INTEGRATION=true pnpm --filter @photobook/api test:postgres",
     "images:optimize": "node scripts/optimize-images.mjs",
-    "lighthouse": "node scripts/lighthouse.mjs"
+    "lighthouse": "node scripts/lighthouse.mjs",
+    "test:e2e:phase5": "playwright test -c playwright.phase5.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
