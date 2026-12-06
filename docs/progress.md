@@ -773,6 +773,11 @@ the public web origin. The share route is `/share/:token`.
   **25.5 MB** peak (samples ranged 19.3–25.5 MB; no net growth over ten minutes).
 - `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm api:check` and
   production `pnpm build` pass for all packages.
+- Clean-clone gate: a fresh worktree passed `pnpm install --frozen-lockfile`,
+  env bootstrap, migrations and seed; API, worker and AI health checks passed
+  from the documented dev scripts. The web health check passed on port 3100
+  because VS Code held local ports 3000/3001 in this environment; the same dev
+  server bound correctly whenever those ports were free.
 - Lighthouse on the production build (DevTools throttling): Home **0.98**
   performance, LCP **1.651 s**, CLS **0**, TBT **109 ms**, JS **164,080 B**;
   template detail **0.98 / 1.610 s / 0 / 96 ms / 163,617 B**; FAQ
