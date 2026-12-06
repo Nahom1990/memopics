@@ -620,10 +620,208 @@ the document routes are used.
   gate uses the 40-photo canvas spike plus interaction E2E and Lighthouse; no
   target mid-range tablet was available in this environment.
 
+## Phase 5 — Editor advanced features & mobile
+
+**Goal:** non-destructive adjustments and crop, print pre-flight, preview/share,
+named history, onboarding, accent colours, first-party events and a real phone
+editor, without putting editor code on the storefront critical path.
+
+**Status:** ✅ Complete, 2026-12-06. Physical iOS Safari / Android Chrome device
+verification remains a Phase 10 hardware item (see known issues).
+
+### Checklist
+
+- [x] Task 5.1 — Adjustment parameters, 8 presets, auto-enhance, reset,
+      apply-to-page/book, WebGL preview with Canvas2D fallback, low/full quality,
+      versioned reference spec and golden ΔE tests.
+- [x] Task 5.2 — Crop aspect presets, straighten −15°…+15°, flip, reset,
+      pinch/scroll zoom with limits, DPI badges and plain-language tooltip,
+      face-safe hint that degrades when face boxes are null.
+- [x] Task 5.3 — Shared pure pre-flight engine, authorized preflight route,
+      debounced live panel, grouped clickable issues, severity model and
+      order-gate unit tests.
+- [x] Task 5.4 — Full-screen spread preview, closed-book start, binding-aware
+      gutter, keyboard/swipe/buttons, reduced-motion page turn, read-only
+      share links with expiry/revocation tests.
+- [x] Task 5.5 — Human-readable history and named milestones, `?` shortcuts
+      dialog with Mac/Windows variants, 5-step skippable and restartable tour.
+- [x] Task 5.6 — Real `< 768 px` editor: bottom sheets, horizontal spread
+      carousel, floating selection toolbar, pinch/two-finger canvas gestures,
+      44 px targets, safe areas, keyboard/orientation handling; verified in
+      Chromium at 390×844, 360×640, 1024×768 and 768×1024.
+- [x] Task 5.7 — Three theme palettes plus custom accent slots with contrast
+      guidance, stored in the Document and applied as one undoable command.
+- [x] Task 5.8 — First-party product-event table, allow-listed names/
+      properties, retention setting, project deletion path and usage-history
+      control in Settings.
+- [x] Task 5.9 — Document unit/golden tests, API route tests, web component
+      tests, Phase 5 Playwright suite, axe/keyboard runs, FPS benchmark and
+      10-minute memory soak.
+
+### Summary
+
+- Document schema v2 adds adjustment parameters, crop straighten/flip, accent
+  slots, preview/face asset metadata and persisted milestones, with a v1→v2
+  migration and fixtures. Originals remain immutable; preview derivatives are
+  the only editor source.
+- Added `@photobook/document` adjustment/crop/preflight modules, commands,
+  auto-enhance, presets, DPI/face-safe helpers, order gate and milestone
+  commands. Document tests now cover adjustment math, presets, crop/DPI, the
+  pre-flight rule table, migrations and commands.
+- Added `packages/document/docs/adjustments-spec.md` v1.0.0 and a separate
+  browser implementation. WebGL applies sRGB-linear exposure, contrast,
+  colour, highlights/shadows, sharpening and vignette; Canvas2D is the fallback.
+  Rendered previews are LRU-cached (28 MB phone / 72 MB desktop).
+- Added the Adjust panel with live slider preview, presets, auto-enhance,
+  reset, apply-to-page/book, crop aspect chips, straighten, flip, zoom and
+  face-safe/DPI guidance. The inspector shows the selected print DPI.
+- Added the pre-flight panel with severity groups, remedies, “Show me” jumps,
+  live re-checks, warning acknowledgement and a disabled Phase 8 Order button.
+  `POST /v1/projects/:id/preflight` shares the same engine and authorises like
+  all project routes.
+- Added full-screen preview and share dialog. The preview starts closed, handles
+  cover/spreads, lay-flat vs standard, keyboard/swipe/buttons and honours
+  `prefers-reduced-motion`. Public share links are hashed, expiring, revocable,
+  rate-limited, noindex and contain preview derivatives only.
+- Added the mobile editor shell with compact header, bottom sheets for every
+  panel, spread carousel, floating contextual toolbar, pinch crop zoom, safe
+  areas, `visualViewport` keyboard handling and offline autosave reuse.
+- Added accent palette/slot UI, named history milestones, shortcuts dialog and
+  onboarding tour. Settings can delete a project's usage history.
+- Added migrations `0004_share_links` and `0005_product_events`, Drizzle tables,
+  API routes, OpenAPI/typed-client regeneration and `docs/product-events.md`.
+
+### Decisions & deviations
+
+- **Adjustment pipeline:** ADR 0017. Parameters live on frames, the reference
+  pipeline is versioned for the Phase 7 renderer, and browser preview is
+  independently implemented so golden ΔE tests are meaningful.
+- **Pre-flight:** ADR 0018. The engine is a pure shared function; the server
+  endpoint accepts an optional unsaved document for live checks and otherwise
+  checks the saved migrated document. Critical issues block; warnings need
+  explicit acknowledgement; Phase 8 still enforces the gate server-side.
+- **Preview/page-turn:** ADR 0019. The same `BookPreview` renders editor and
+  public share views; the page-turn degrades to slide/fade for reduced motion.
+- **Share security:** ADR 0020. 32-byte base64url capability tokens, SHA-256
+  hash at rest, default-off flag, expiry 1–90 days, revocation and public
+  payload sanitisation.
+- **Mobile memory:** ADR 0021. One canvas/store is reused; phone preview edge is
+  capped at 1100 px, desktop at 1800 px, with low-quality dragging.
+- **Breakpoint:** `< 768 px` uses sheets; 768 px and above keeps the desktop
+  editor. Tablet landscape (1024×768) is therefore a desktop layout with touch.
+- **DPI thresholds are config-driven:** green ≥ 200, amber 150–199, red < 150,
+  matching spec §9.4. Face hints appear only when asset face boxes are present.
+- **Events are first-party only:** no third-party forwarding, no free-form
+  metadata, no photo content or PII. Retention is configuration; the scheduled
+  prune job is deferred to Phase 10 operations.
+- **Test server override:** `RATE_LIMIT_MAX` was made configurable (default 120)
+  so the Phase 5 suites do not trip the global limit while creating projects.
+
+### How to run / verify
+
+```bash
+pnpm install
+pnpm infra:up
+pnpm db:migrate
+pnpm db:seed
+pnpm dev                         # web :3000, API :4000, worker :4100
+pnpm --filter @photobook/document test
+pnpm --filter @photobook/web test
+pnpm --filter @photobook/api test
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm api:check
+pnpm build                       # API must be up for template metadata
+pnpm test:e2e                    # storefront/a11y suite
+pnpm test:e2e:phase5             # desktop + phone + tablet
+pnpm exec playwright test -c playwright.phase5.config.ts --project=performance --grep "40-photo"
+PHASE5_MEMORY_MINUTES=10 pnpm exec playwright test -c playwright.phase5.config.ts --project=performance --grep "60-page"
+pnpm lighthouse                  # production build; stop dev web/API first
+```
+
+Run `pnpm db:migrate` before using share links or product events. Share links
+are disabled unless `SHARE_LINKS_ENABLED=true`; `PUBLIC_WEB_URL` must point at
+the public web origin. The share route is `/share/:token`.
+
+### Test & quality results
+
+- Full `pnpm test`: **296 passed, 3 skipped** across 14 packages. API 57,
+  config 14, auth 18, storage 10, AI 4, db 6, worker 11, projects 21, UI 22,
+  pricing 15, document 76, layout 5 and web 37.
+- `@photobook/document`: **76 passed** (5 files), including adjustment math,
+  presets, auto-enhance, golden ΔE, crop/straighten/DPI/face safety, the
+  table-driven pre-flight rules and order gate, migration/normalisation, new
+  commands and milestones.
+- `@photobook/api`: **57 passed, 2 skipped**, including preflight clamping/
+  authorization, share creation/revocation/expiry/IDOR and no-original payloads,
+  event allow-listing, retention deletion and the 5 MB document guard.
+- `@photobook/web`: **37 passed** for store, snapping, layout/theme, inspector
+  and autosave logic; typecheck and lint are clean.
+- Phase 5 Playwright: **9 passed** across desktop, phone and tablet
+  (`test:e2e:phase5`), covering adjustment persistence/apply-all, crop
+  straighten, DPI presence, pre-flight jump/order disabled, preview navigation,
+  share creation + revocation, milestones, accent undo, settings/usage-history
+  deletion, onboarding skip, shortcuts, keyboard-only edits, 390×844/360×640
+  phone core path and tablet landscape/portrait. Axe excludes the canvas and
+  reports **0 serious/critical** violations on editor panels, sheets, dialogs
+  and share/preview chrome. Default storefront/a11y suite: **45 passed, 1
+  intentionally skipped**.
+- Performance: 40-photo adjusted spread pan measured **60.6 fps** in the
+  production build (headless Chrome, 1280×900; the dev build measured 52.8 fps).
+  The 10-minute 60-page soak started and ended at **21.0 MB** JS heap with a
+  **25.5 MB** peak (samples ranged 19.3–25.5 MB; no net growth over ten minutes).
+- `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm api:check` and
+  production `pnpm build` pass for all packages.
+- Lighthouse on the production build (DevTools throttling): Home **0.98**
+  performance, LCP **1.651 s**, CLS **0**, TBT **109 ms**, JS **164,080 B**;
+  template detail **0.98 / 1.610 s / 0 / 96 ms / 163,617 B**; FAQ
+  **0.98 / 1.591 s / 0.011 / 101 ms / 158,178 B**; About
+  **0.98 / 1.605 s / 0.043 / 103 ms / 158,178 B**. Initial JS is **+24 B**
+  versus Phase 4 and remains under the 174,080 B budget; accessibility and SEO
+  are **1.0** everywhere. Simulated throttling reports Home **0.86** and
+  template detail **0.86** (simulated LCP ≈4.06 s), FAQ **1.0** and About
+  **1.0**; the simulated mobile LCP is pessimistic for local image optimisation,
+  so the DevTools run is the release budget gate.
+- Screenshots: `docs/screenshots/phase-5/editor-1280.png`,
+  `editor-768.png`, `editor-360.png`, `mobile-adjust-360.png`,
+  `preflight-1280.png` and `preview-1280.png`; no horizontal overflow at the
+  three required widths.
+- ADRs 0017–0021 and `docs/product-events.md` document the pipeline, pre-flight,
+  preview/page-turn, share security, mobile memory and event schema.
+
+### Known issues / follow-ups
+
+- **Physical-device QA is outstanding.** The phone/tablet paths are verified in
+  Chromium device emulation, not physical iOS Safari or Android Chrome. Safe
+  areas, rubber-banding, thermal throttling, real keyboard overlays and camera
+  roll need a hardware pass in Phase 10.
+- **Object-storage CORS is required for adjusted previews.** The bucket must
+  allow the web origin. Without it the editor falls back to the unadjusted
+  image; the share page still uses preview derivatives.
+- **Share links are default-off.** Set `SHARE_LINKS_ENABLED=true` and
+  `PUBLIC_WEB_URL` to expose the route. A production deployment must verify
+  bucket/API origins and rate limits.
+- **Order remains Phase 8.** The button is disabled and the gate is unit/API
+  tested now; checkout must re-run the server gate before creating an order.
+- **Scheduled event retention is not wired yet.** `EVENT_RETENTION_DAYS` and
+  deletion helpers exist; the recurring prune job belongs to Phase 10
+  operations. The editor can delete a project's history immediately.
+- **Print rendering is Phase 7.** Adjustment parity is specified and golden-
+  tested, but libvips/PDF output does not exist yet.
+- **Page turn is intentionally lightweight.** No physics page curl; reduced
+  motion gets a slide/fade. This keeps preview deterministic and cheap.
+- **Canvas remains control-first for assistive tech.** Panels, shortcuts,
+  sheets and dialogs are accessible; the canvas is an ARIA-described visual
+  surface, not a full non-visual editing model.
+- **Owner placeholders remain open:** contact email, social URLs, hosting choice
+  and legal review (privacy/terms/cookies/imprint) still need owner input.
+
 ---
 
 ## Changelog
 
+- **2026-12-06** — Phase 5 complete: adjustments/crop/DPI, shared pre-flight, preview and share links, named history/shortcuts/tour, accent colours, first-party events, real phone editor, ADRs 0017–0021, Phase 5 Playwright/performance suites and the quality gate.
 - **2026-12-05** — Phase 4 complete: Stage 4B elements, panels, layout/theme libraries, binding-aware pages, end papers, revisioned document API, patch autosave, offline/conflict handling, Phase 4 Playwright suite, ADRs 0015–0016 and the full quality gate. Commits `37e0336..974bc4e`.
 - **2026-12-04** — Phase 4 Stage 4A: document schema/commands/history package, Konva canvas decision and spike, lazy editor shell, manual canvas, responsive phone notice, screenshots, ADRs 0013–0014 and quality gate.
 - **2026-12-04** — Recorded owner privacy/data answers in ADR 0012 and the Phase 3 resolved decisions.
