@@ -81,6 +81,15 @@ export default defineConfig({
       },
     },
     {
+      name: "fixes",
+      testMatch: /editor-fixes\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: "chrome",
+        viewport: { width: 1280, height: 900 },
+      },
+    },
+    {
       name: "phone",
       testMatch: /editor-phone\.spec\.ts/,
       use: { ...devices["Pixel 7"], channel: "chrome" },
