@@ -39,6 +39,12 @@ test.describe("Phase 5 editor fixes", () => {
     );
     expect(leftAfter).toEqual(leftBefore);
 
+    const layoutPanel = page.getByRole("tabpanel", { name: "Layouts" });
+    await layoutPanel.getByRole("button", { name: "Spread", exact: true }).click();
+    await layoutPanel.getByLabel("Filter by photo count").selectOption("1");
+    await expect(layoutPanel.getByText("1 photo · Full bleed").first()).toBeVisible();
+    await expect(layoutPanel.getByText("1 photo · Inset").first()).toBeVisible();
+
     await page.getByRole("button", { name: "Add text" }).click();
     await expect(page.getByLabel("Edit text on canvas")).toBeFocused();
     await expect(page.getByText(/fonts/).first()).toContainText(/\d+/);
@@ -63,6 +69,33 @@ test.describe("Phase 5 editor fixes", () => {
       .find((element) => element.type === "text" && element.content.includes("ሰላም"));
     expect(text).toBeTruthy();
     if (text?.type === "text") expect(text.style.fontFallbackFamily).toBe("Noto Sans Ethiopic");
+
+    const sizeInput = page.locator('input[type="number"]').first();
+    await sizeInput.fill("60");
+    await sizeInput.blur();
+    await waitForSaved(page, projectId);
+    const paintedText = await page.evaluate(() => {
+      const konva = (
+        window as unknown as {
+          Konva?: {
+            stages?: Array<{
+              find: (selector: string) => Array<{
+                text: () => string;
+                fontFamily: () => string;
+                fontSize: () => number;
+              }>;
+            }>;
+          };
+        }
+      ).Konva;
+      for (const stage of konva?.stages ?? []) {
+        const node = stage.find("Text").find((entry) => entry.text().includes("ሰላም"));
+        if (node) return { family: node.fontFamily(), size: node.fontSize() };
+      }
+      return null;
+    });
+    expect(paintedText?.family).not.toContain("var(");
+    expect(paintedText?.size ?? 0).toBeGreaterThan(20);
 
     await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
     await expect(page.getByLabel("Edit text on canvas")).toBeFocused();
@@ -97,10 +130,16 @@ test.describe("Phase 5 editor fixes", () => {
     expect(await cards.count()).toBeLessThan(31);
     await expect(overview.getByText(/critical|warning|Ready/).first()).toBeVisible();
     await expectNoSeriousAxeViolations(page);
-    await overview.getByRole("button", { name: "Zoom out" }).click();
-    await expect(overview.getByText("3 per row")).toBeVisible();
+    await expect(overview.getByText("Comfortable")).toBeVisible();
+    await overview.getByRole("button", { name: "More spacing" }).click();
+    await expect(overview.getByText("Spacious")).toBeVisible();
 
     const grid = overview.getByRole("grid", { name: "Book pages" });
+    const gridWidths = await grid.evaluate((element) => ({
+      client: element.clientWidth,
+      scroll: element.scrollWidth,
+    }));
+    expect(gridWidths.scroll).toBeLessThanOrEqual(gridWidths.client);
     await grid.focus();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
