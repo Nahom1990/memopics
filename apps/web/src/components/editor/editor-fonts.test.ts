@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  canvasFontFamily,
   containsEthiopic,
   editorFontCategories,
   editorFontFaceCss,
@@ -35,6 +36,15 @@ describe("editor font catalogue", () => {
     const stack = fontCssStack("Inter", recommendedEthiopicFont);
     expect(stack).toContain('"Inter"');
     expect(stack).toContain("var(--font-noto-sans-ethiopic)");
+    expect(fontCssStack("Manrope", recommendedEthiopicFont)).toContain("var(--font-manrope)");
+    expect(fontCssStack("Manrope", recommendedEthiopicFont)).not.toContain('"var(--font-manrope)"');
+  });
+
+  it("provides canvas-safe stacks without unresolved CSS variables", () => {
+    const stack = canvasFontFamily("Manrope", recommendedEthiopicFont);
+    expect(stack).not.toContain("var(");
+    expect(stack).toContain('"Manrope"');
+    expect(stack).toContain('"Noto Sans Ethiopic"');
   });
 
   it("injects editor-only @font-face rules for self-hosted files", () => {

@@ -210,11 +210,11 @@ export function fontCssStack(
 ): string {
   const font = fontById(id);
   const fallback = fontById(fallbackFamily);
-  const primary = font?.cssFamily ?? quoted(id ?? "Manrope");
+  const primary = font?.cssFamily ?? id ?? "Manrope";
   const ethiopic = fallback?.cssFamily ?? "var(--font-noto-sans-ethiopic)";
   const serif = font?.category === "Serif" || font?.category === "Display";
   return [
-    quoted(primary),
+    primary.startsWith("var(") || primary.startsWith('"') ? primary : quoted(primary),
     ethiopic,
     serif ? "var(--font-noto-serif-ethiopic)" : "var(--font-noto-sans-ethiopic)",
     serif ? "Georgia" : "system-ui",
@@ -222,8 +222,38 @@ export function fontCssStack(
   ].join(", ");
 }
 
+/**
+ * Canvas 2D does not resolve CSS custom properties in its `font` string. A
+ * stack containing `var(--font-...)` makes the whole assignment invalid and the
+ * browser silently keeps the previous/default font size. Resolve the variables
+ * to the concrete family names that next/font installs before handing the stack
+ * to Konva, and fall back to the known family label in tests or before styles
+ * have loaded.
+ */
+function canvasFamily(cssFamily: string, label: string): string {
+  if (!cssFamily.startsWith("var(")) return quoted(cssFamily);
+  if (typeof document === "undefined") return quoted(label);
+  const variable = cssFamily.match(/^var\((--[^)]+)\)$/)?.[1];
+  if (!variable) return quoted(label);
+  const resolved = getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
+  return resolved || quoted(label);
+}
+
 export function canvasFontFamily(name: string, fallbackFamily?: string | null): string {
-  return fontCssStack(name, fallbackFamily);
+  const font = fontById(name);
+  const fallback = fontById(fallbackFamily);
+  const primary = font ? canvasFamily(font.cssFamily, font.label) : quoted(name ?? "Manrope");
+  const ethiopic = fallback
+    ? canvasFamily(fallback.cssFamily, fallback.label)
+    : quoted("Noto Sans Ethiopic");
+  const serif = font?.category === "Serif" || font?.category === "Display";
+  return [
+    primary,
+    ethiopic,
+    serif ? quoted("Noto Serif Ethiopic") : quoted("Noto Sans Ethiopic"),
+    serif ? "Georgia" : "system-ui",
+    serif ? "serif" : "sans-serif",
+  ].join(", ");
 }
 
 export function canvasFontStyle(input: { italic: boolean; weight: number }): string {
