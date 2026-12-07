@@ -462,8 +462,9 @@ disabled until its later phase.
 - [x] Task 4.8 — Persistence: document API with revisions and `If-Match`,
       patch autosave, debounced saves, offline queue, conflicts, local recovery,
       snapshots and the 5 MB document limit.
-- [x] Task 4.9 — Layout library v1: 40 one-page, 40 spread and 12 cover layouts
-      with filters and generated previews.
+- [x] Task 4.9 — Layout library v1: 40 one-page, 42 spread (including two
+      one-photo variants) and 12 cover layouts with filters and generated
+      previews.
 - [x] Task 4.10 — Three complete themes with backgrounds, text styles and
       sticker sets, applied atomically with confirmation.
 - [x] Task 4.11 — Component, API, document, layout and Playwright tests plus
@@ -956,59 +957,117 @@ include it.
 `z-[140]`, above the editor. It renders the cover and every spread with the real
 `SpreadView`/`FitSpread` renderer as large cards, with page labels and
 pre-flight badges. A virtualised absolute-row grid renders only visible rows, so
-60 pages stay cheap. Zoom offers 3–6 cards per row on desktop and 1–2 on phones,
-with vertical wheel/trackpad/touch scrolling and two-axis panning via Space+drag,
-middle mouse or two-finger touch plus visible scrollbars. Arrow keys, Home/End,
-Enter and Escape work with `aria-activedescendant`. Cards open on click, tap or
+60 pages stay cheap. Card count is derived from the measured window width at
+three spacing levels (Compact, Comfortable, Spacious); the grid is locked to the
+viewport width and scrolls vertically only. Arrow keys, Home/End, Enter and
+Escape work with `aria-activedescendant`. Cards open on click, tap or
 double-click. The card menu adds, duplicates and removes spreads; interior cards
 drag to reorder with a drop indicator, and reorder is a normal undoable command.
 The workspace restores the previous scroll position and selection when reopened.
 
 **Tests added.** `editor-overview.test.tsx` covers the virtualised 60-page grid,
-page labels, pre-flight badges, keyboard selection/Enter, zoom and card-menu
+page labels, pre-flight badges, keyboard selection/Enter, spacing and card-menu
 add/duplicate. `editor-layout-target.test.ts` covers reorder undo. The Playwright
-fix suite covers the real workspace, zoom and keyboard opening, and runs axe on
-the overview. After screenshots at 1280 px and 390 px are in
-`docs/screenshots/phase-5-fixes/after/`.
+fix suite covers the real workspace, spacing and keyboard opening, asserts that
+the grid never overflows horizontally, and runs axe on the overview. After
+screenshots at 1280 px and 390 px are in
+`docs/screenshots/phase-5-fixes/after/` and the follow-up folder.
+
+### Post-review adjustments — text sizing, single-photo spreads and Overview width
+
+The manual re-test found three further problems on the same branch.
+
+**Text snapped back to a small size on the canvas.** Root cause: Konva sends its
+`fontFamily` string to the Canvas 2D API, and Canvas 2D does not resolve CSS
+custom properties. `canvasFontFamily` returned a stack beginning
+`var(--font-manrope)`, so assigning `ctx.font` was invalid and the browser kept
+the previous/default font. The Inspector, DOM preview and Overview all honour
+the selected point size, which is why only the editor looked wrong. `canvasFamily`
+now resolves each next/font CSS variable with `getComputedStyle(...).getPropertyValue`
+and falls back to the catalogue family label before `canvasFontFamily` builds the
+stack. `fontCssStack` was also fixed so its primary CSS variable is not wrapped
+in quotes for DOM text. Unit tests assert that no `var(` survives in a canvas
+stack; the real-upload Playwright test changes committed Amharic text to 60 pt
+and inspects the Konva node's resolved family and size.
+
+**One-photo spread layouts were missing.** The spread generator started at two
+photos, so a full-width layflat image could not be placed as one picture. Added
+`spread-1-1` (“1 photo · Full bleed”, frame `0,0,1,1`) and `spread-1-2`
+(“1 photo · Inset”, frame `0.035,0.06,0.93,0.88`), updated the generator, the
+layout count and a catalogue test. The real-upload suite switches to Spread,
+filters to one photo and sees both cards at 1280 and 390 px. No server schema,
+validation or authorisation changes were needed because layouts are resolved
+from the shared package.
+
+**Overview forced sideways scrolling.** The old grid derived content width from a
+fixed columns-per-row control, so four columns made the content 1.5× the window.
+The zoom control is replaced by three spacing levels (Compact, Comfortable,
+Spacious). Columns are now calculated from the measured window width and a
+minimum card width (capped at 6 on desktop and 2 on phones), content width is
+locked to the viewport, and the scroller is `overflow-x-hidden` with
+vertical-only pan/touch. Virtualisation, keyboard navigation, card actions and
+undoable reorder are unchanged. Unit and real-upload tests assert the spacing
+label and that `scrollWidth <= clientWidth`.
+
+**Why the earlier gate missed them.** Font tests checked the catalogue and DOM
+stacks but never the actual Canvas 2D font string, so a technically valid Konva
+node with invalid canvas CSS passed. Layout tests started at two photos and only
+asserted a spread count. Overview tests asserted the old column label rather than
+rendered content width; the mocked viewport was also initially zero until the
+portal mounted, which is now covered by the resize effect and test.
+
+**Evidence.** `docs/screenshots/phase-5-fixes/follow-up/` holds the before/after
+text-size capture at 1280 px, the one-photo spread panel at 1280 and 390 px, and
+the width-locked Overview at 1280 and 390 px. The 1280 px Overview shows five
+Comfortable cards filling the window with no horizontal scrollbar; the phone
+shows one large card per row.
 
 ### Summary
 
-All five defects are fixed on `phase-5/editor-advanced` without changing the
-server validation or authorisation boundaries. The real-upload repro now shows:
-a right-page layout with “Applying to: Page 4 (right)” and an unchanged left
-page; 48 fonts, 10 Ethiopic and an Amharic filter; Add text focused in a
-textarea with Amharic committed and `fontFallbackFamily` recorded; a full-screen
-1280×900 preview painting a 1232×616 spread and a 390×844 preview painting a
-366×183 spread; and a full-screen overview with 11 virtualised cards, 1108 px of
-scrollable content, 3-per-row desktop zoom and 2-per-row phone zoom. Axe reports
-no serious or critical violations on the layout target selector, font picker or
-overview after the contrast and accessible-name fixes. The new unit suites
-and the Phase 5 Playwright fix suite pass; the production build, full gate and
-screenshots are recorded below.
+All five original defects and the three post-review adjustments are fixed on
+`phase-5/editor-advanced` without changing the server validation or
+authorisation boundaries. The real-upload repro now shows: a right-page layout
+with “Applying to: Page 4 (right)” and an unchanged left page; 48 fonts, 10
+Ethiopic and an Amharic filter; Add text focused in a textarea with Amharic
+committed and `fontFallbackFamily` recorded; a 60 pt canvas text run painted at
+its real size with a canvas-safe font stack; full-spread one-photo layouts with
+both bleed and inset variants; a full-screen 1280×900 preview painting a
+1232×616 spread and a 390×844 preview painting a 366×183 spread; and a
+full-width Overview with responsive spacing, no sideways scrolling and
+undoable card actions. Axe reports no serious or critical violations on the
+layout target selector, font picker or overview after the contrast and
+accessible-name fixes. The new unit suites and the Phase 5 Playwright fix suite
+pass; the production build, full gate and screenshots are recorded below.
 
 ### Verification
 
 - `pnpm format:check`, `pnpm lint`, `pnpm typecheck` — pass.
-- `pnpm test` — pass across all packages, including 60 web tests (20 files),
-  76 document tests, 57 API tests (2 skipped), 6 database tests (1 skipped),
-  22 UI tests and 21 project tests.
+- `pnpm test` — pass across all packages, including 61 web tests (20 files),
+  76 document tests, 6 layout tests, 57 API tests (2 skipped), 6 database tests
+  (1 skipped), 22 UI tests and 21 project tests.
 - `pnpm test:postgres` — pass. The database migration rollback test was updated
   from 3 to 5 steps so it rolls back all current migrations, including the Phase
   5 share-link and product-event migrations, before asserting `users` is gone.
-- `pnpm test:e2e:phase5` — 13/13 pass: desktop, fixes, phone, tablet and
-  performance. The 40-photo adjusted spread ran at 60.7 fps; the 60-page
-  ten-minute memory run stayed between 11.8 MB and 14.8 MB.
+- `pnpm test:e2e:phase5` — all 13 scenarios pass: desktop, fixes, phone, tablet
+  and performance. The first full run passed 12/13 because the manually
+  restarted API was started without `SHARE_LINKS_ENABLED`; the share-link
+  scenario passed on rerun with the Phase 5 environment. The
+  follow-up fixes suite passed 2/2 against the production build. The 40-photo
+  adjusted spread ran at 58.4 fps; the 60-page ten-minute memory run stayed
+  between 11.7 MB and 14.8 MB.
 - `pnpm build` — pass.
 - `pnpm api:check` — pass; the committed OpenAPI document and typed client are
   unchanged.
 - `pnpm lighthouse` — pass with mobile form factor and DevTools throttling:
-  performance 0.98 on `/` and 0.99 on the template, FAQ and about pages;
-  accessibility, best practices and SEO 1.00; LCP 1.61–1.64 s; CLS
-  0.0004–0.043; the script-size assertion (≤170 KiB) passed.
+  performance 0.96 on `/`, 0.97 on about and 0.98 on the template and FAQ;
+  accessibility, best practices and SEO 1.00; LCP 1.62–1.73 s; CLS
+  0.000001–0.043; the script-size assertion (≤170 KiB) passed.
 - axe (via the Phase 5 fix suite) reports no serious or critical violations on
   the layout target selector, the font picker or the Overview workspace.
 - Screenshots: `docs/screenshots/phase-5-fixes/before/` and
-  `docs/screenshots/phase-5-fixes/after/` at 360, 390, 768 and 1280 px.
+  `docs/screenshots/phase-5-fixes/after/` at 360, 390, 768 and 1280 px, plus
+  `docs/screenshots/phase-5-fixes/follow-up/` for text sizing, one-photo spread
+  variants and the width-locked Overview at 1280 and 390 px.
 
 ### Known issues / follow-ups
 
