@@ -75,7 +75,7 @@ describe("editor overview workspace", () => {
     expect(screen.getAllByText(/critical|warning|Ready/).length).toBeGreaterThan(0);
   });
 
-  it("supports keyboard selection, zoom and opening a spread", async () => {
+  it("supports keyboard selection, spacing and opening a spread", async () => {
     const onClose = vi.fn();
     render(
       <ClientCopyProvider messages={messages}>
@@ -89,8 +89,10 @@ describe("editor overview workspace", () => {
     expect(useEditorStore.getState().view).toEqual({ kind: "interior", index: 0 });
     expect(onClose).toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
-    expect(screen.getByText("3 per row")).toBeInTheDocument();
+    expect(grid.className).toContain("overflow-x-hidden");
+    expect(screen.getByText("Comfortable")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Less spacing" }));
+    expect(screen.getByText("Compact")).toBeInTheDocument();
   });
 
   it("adds and duplicates spreads from a card menu", async () => {

@@ -125,7 +125,7 @@ export function EditorOverview({
   const entries = useOverviewEntries(document, t);
   const [mounted, setMounted] = useState(false);
   const [selected, setSelected] = useState(0);
-  const [zoom, setZoom] = useState(4);
+  const [spacing, setSpacing] = useState(1);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [scroll, setScroll] = useState({ top: 0, left: 0 });
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -135,13 +135,8 @@ export function EditorOverview({
   const scrollRef = useRef<HTMLDivElement>(null);
   const savedScroll = useRef({ top: 0, left: 0 });
   const dragRef = useRef<{ from: number; suppressed: boolean } | null>(null);
-  const panRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
-  const touchRef = useRef<{
-    x: number;
-    y: number;
-    left: number;
-    top: number;
-  } | null>(null);
+  const panRef = useRef<{ y: number; top: number } | null>(null);
+  const touchRef = useRef<{ y: number; top: number } | null>(null);
 
   const issues = useMemo(() => {
     if (!document) return [] as PreflightIssue[];
@@ -168,24 +163,46 @@ export function EditorOverview({
     observer.observe(host);
     setViewport({ width: host.clientWidth, height: host.clientHeight });
     return () => observer.disconnect();
-  }, [open]);
+  }, [mounted, open]);
 
   const phone = viewport.width > 0 && viewport.width < 640;
-  const minZoom = phone ? 1 : 3;
-  const maxZoom = phone ? 2 : 6;
-  const columns = Math.max(minZoom, Math.min(maxZoom, zoom));
   const padding = 16;
-  const gap = 12;
-  const contentWidth =
-    viewport.width > 0
-      ? Math.max(viewport.width, viewport.width * (phone ? (columns === 1 ? 1.6 : 1) : 6 / columns))
-      : 0;
-  const cardWidth =
-    contentWidth > 0 ? (contentWidth - padding * 2 - gap * (columns - 1)) / columns : 0;
+  const spacingSteps = phone
+    ? [
+        { gap: 8, minWidth: 160 },
+        { gap: 12, minWidth: 220 },
+        { gap: 16, minWidth: 280 },
+      ]
+    : [
+        { gap: 8, minWidth: 180 },
+        { gap: 12, minWidth: 230 },
+        { gap: 18, minWidth: 300 },
+      ];
+  const step = spacingSteps[spacing] ?? spacingSteps[1]!;
+  const gap = step.gap;
+  const maxColumns = phone ? 2 : 6;
+  const availableWidth = Math.max(0, viewport.width - padding * 2);
+  const columns =
+    availableWidth > 0
+      ? Math.max(
+          1,
+          Math.min(maxColumns, Math.floor((availableWidth + gap) / (step.minWidth + gap))),
+        )
+      : 1;
+  // The workspace is locked to the viewport width. Only spacing and the
+  // resulting card size change, so browsing never introduces sideways scroll.
+  const contentWidth = viewport.width;
+  const cardWidth = availableWidth > 0 ? (availableWidth - gap * (columns - 1)) / columns : 0;
   const cardHeight = cardWidth > 0 ? cardWidth / 1.55 + 48 : 0;
   const rowHeight = cardHeight + gap;
   const rows = Math.max(1, Math.ceil(entries.length / columns));
   const totalHeight = rows * rowHeight + padding * 2;
+  const spacingLabel =
+    spacing === 0
+      ? t("overviewSpacingCompact")
+      : spacing === 2
+        ? t("overviewSpacingSpacious")
+        : t("overviewSpacingComfortable");
 
   useEffect(() => {
     if (!open || !document) return;
@@ -207,8 +224,8 @@ export function EditorOverview({
     if (!host) return;
     const frame = requestAnimationFrame(() => {
       host.scrollTop = savedScroll.current.top;
-      host.scrollLeft = savedScroll.current.left;
-      setScroll({ top: host.scrollTop, left: host.scrollLeft });
+      host.scrollLeft = 0;
+      setScroll({ top: host.scrollTop, left: 0 });
       host.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
@@ -220,10 +237,17 @@ export function EditorOverview({
     if (!host) return;
     const top = padding + Math.floor(selected / columns) * rowHeight;
     const bottom = top + cardHeight;
+    const scrollTo = (next: number) => {
+      if (typeof host.scrollTo === "function") {
+        host.scrollTo({ top: next, behavior: "smooth" });
+      } else {
+        host.scrollTop = next;
+      }
+    };
     if (top < host.scrollTop + padding) {
-      host.scrollTo({ top: Math.max(0, top - padding), behavior: "smooth" });
+      scrollTo(Math.max(0, top - padding));
     } else if (bottom > host.scrollTop + host.clientHeight - padding) {
-      host.scrollTo({ top: bottom - host.clientHeight + padding, behavior: "smooth" });
+      scrollTo(bottom - host.clientHeight + padding);
     }
   }, [cardHeight, columns, open, padding, rowHeight, selected, viewport.height]);
 
@@ -274,12 +298,12 @@ export function EditorOverview({
     }
     if (event.key === "+" || event.key === "=") {
       event.preventDefault();
-      setZoom((current) => Math.min(maxZoom, current + 1));
+      setSpacing((current) => Math.min(2, current + 1));
       return;
     }
     if (event.key === "-") {
       event.preventDefault();
-      setZoom((current) => Math.max(minZoom, current - 1));
+      setSpacing((current) => Math.max(0, current - 1));
       return;
     }
     if (event.code === "Space") {
@@ -293,9 +317,7 @@ export function EditorOverview({
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     panRef.current = {
-      x: event.clientX,
       y: event.clientY,
-      left: event.currentTarget.scrollLeft,
       top: event.currentTarget.scrollTop,
     };
   }
@@ -304,7 +326,6 @@ export function EditorOverview({
     const pan = panRef.current;
     const host = scrollRef.current;
     if (!pan || !host) return;
-    host.scrollLeft = pan.left - (event.clientX - pan.x);
     host.scrollTop = pan.top - (event.clientY - pan.y);
   }
 
@@ -317,9 +338,7 @@ export function EditorOverview({
     const [first, second] = [event.touches[0], event.touches[1]];
     if (!first || !second) return;
     touchRef.current = {
-      x: (first.clientX + second.clientX) / 2,
       y: (first.clientY + second.clientY) / 2,
-      left: event.currentTarget.scrollLeft,
       top: event.currentTarget.scrollTop,
     };
   }
@@ -330,9 +349,7 @@ export function EditorOverview({
     const [first, second] = [event.touches[0], event.touches[1]];
     if (!first || !second) return;
     event.preventDefault();
-    const x = (first.clientX + second.clientX) / 2;
     const y = (first.clientY + second.clientY) / 2;
-    event.currentTarget.scrollLeft = touch.left - (x - touch.x);
     event.currentTarget.scrollTop = touch.top - (y - touch.y);
   }
 
@@ -448,24 +465,24 @@ export function EditorOverview({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setZoom((current) => Math.max(minZoom, current - 1))}
-            disabled={columns <= minZoom}
+            onClick={() => setSpacing((current) => Math.max(0, current - 1))}
+            disabled={spacing === 0}
             className="rounded-full border border-white/20 p-2 text-cream hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cream disabled:opacity-30"
-            aria-label={t("overviewZoomOut")}
-            title={t("overviewZoomOut")}
+            aria-label={t("overviewLessSpacing")}
+            title={t("overviewLessSpacing")}
           >
             <ZoomOutIcon className="h-4 w-4" aria-hidden />
           </button>
-          <span className="min-w-14 text-center text-[11px] text-cream/70">
-            {t("overviewColumns", { count: columns })}
+          <span aria-live="polite" className="min-w-20 text-center text-[11px] text-cream/70">
+            {spacingLabel}
           </span>
           <button
             type="button"
-            onClick={() => setZoom((current) => Math.min(maxZoom, current + 1))}
-            disabled={columns >= maxZoom}
+            onClick={() => setSpacing((current) => Math.min(2, current + 1))}
+            disabled={spacing === 2}
             className="rounded-full border border-white/20 p-2 text-cream hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cream disabled:opacity-30"
-            aria-label={t("overviewZoomIn")}
-            title={t("overviewZoomIn")}
+            aria-label={t("overviewMoreSpacing")}
+            title={t("overviewMoreSpacing")}
           >
             <ZoomInIcon className="h-4 w-4" aria-hidden />
           </button>
@@ -501,7 +518,7 @@ export function EditorOverview({
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchEnd}
-        className={`relative flex-1 overflow-auto outline-none [scrollbar-color:rgba(255,250,244,0.4)_transparent] [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cream/60 ${
+        className={`relative flex-1 overflow-y-auto overflow-x-hidden outline-none [scrollbar-color:rgba(255,250,244,0.4)_transparent] [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cream/60 ${
           spaceDown ? "cursor-grab" : ""
         }`}
       >
