@@ -14,6 +14,7 @@ import {
   CheckCircleIcon,
   CopyIcon,
   EyeIcon,
+  GridIcon,
   HistoryIcon,
   ImagesIcon,
   LayoutIcon,
@@ -23,10 +24,12 @@ import {
   RedoIcon,
   StickerIcon,
   TemplateIcon,
+  TextIcon,
   TrashIcon,
   UndoIcon,
 } from "./editor-icons";
 import { EditorInspector } from "./editor-inspector";
+import { EditorOverview } from "./editor-overview";
 import { EditorPreflight } from "./editor-preflight";
 import { EditorPreview } from "./editor-preview";
 import { EditorShortcuts, useShortcutHelp } from "./editor-shortcuts";
@@ -77,15 +80,25 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
   const toggleLockSelected = useEditorStore((state) => state.toggleLockSelected);
   const clearSelection = useEditorStore((state) => state.clearSelection);
   const addSpread = useEditorStore((state) => state.addSpread);
+  const addText = useEditorStore((state) => state.addText);
   const duplicateSpread = useEditorStore((state) => state.duplicateSpread);
   const removeSpread = useEditorStore((state) => state.removeSpread);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [overviewOpen, setOverviewOpen] = useState(false);
   const [preflightOpen, setPreflightOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useShortcutHelp();
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const overviewButtonRef = useRef<HTMLButtonElement>(null);
+  const photoUrls = useMemo(
+    () =>
+      new Map(
+        project.photos.map((photo) => [photo.id, photo.thumbUrl ?? photo.previewUrl ?? null]),
+      ),
+    [project.photos],
+  );
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -391,6 +404,16 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
                   <button
                     type="button"
                     onClick={() => {
+                      addText();
+                      setSheet(null);
+                    }}
+                    className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800"
+                  >
+                    <TextIcon className="h-4 w-4" /> {t("addText")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
                       addSpread();
                       setSheet(null);
                     }}
@@ -431,6 +454,17 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
                     className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800"
                   >
                     <StickerIcon className="h-4 w-4" /> {t("stickers")}
+                  </button>
+                  <button
+                    ref={overviewButtonRef}
+                    type="button"
+                    onClick={() => {
+                      setSheet(null);
+                      setOverviewOpen(true);
+                    }}
+                    className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800"
+                  >
+                    <GridIcon className="h-4 w-4" /> {t("overview")}
                   </button>
                   <button
                     type="button"
@@ -476,6 +510,14 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
         onJump={jumpToHistory}
       />
       <EditorPreview project={project} open={previewOpen} onOpenChange={setPreviewOpen} />
+      <EditorOverview
+        open={overviewOpen}
+        photoUrls={photoUrls}
+        onClose={() => {
+          setOverviewOpen(false);
+          requestAnimationFrame(() => overviewButtonRef.current?.focus());
+        }}
+      />
       <EditorPreflight project={project} open={preflightOpen} onOpenChange={setPreflightOpen} />
       <EditorShortcuts open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <EditorTour enabled />

@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@photobook/ui";
-import { useState } from "react";
+import { Button } from "@photobook/ui";
+import { useRef, useState } from "react";
 
 import { useCopy } from "@/components/client-copy";
 import type { ProjectDetail } from "@/lib/project-client";
@@ -19,6 +19,7 @@ import {
   ZoomInIcon,
   ZoomOutIcon,
 } from "./editor-icons";
+import { EditorOverview } from "./editor-overview";
 import { useEditorStore } from "./editor-store";
 
 function spreadPhotos(spread: Spread): string[] {
@@ -85,6 +86,7 @@ export function EditorBottomBar({ project }: { project: ProjectDetail }) {
   const removeSpread = useEditorStore((state) => state.removeSpread);
   const moveSpread = useEditorStore((state) => state.moveSpread);
   const [overviewOpen, setOverviewOpen] = useState(false);
+  const overviewButtonRef = useRef<HTMLButtonElement>(null);
 
   const photoUrls = new Map(
     project.photos.map((photo) => [photo.id, photo.thumbUrl ?? photo.previewUrl]),
@@ -139,10 +141,11 @@ export function EditorBottomBar({ project }: { project: ProjectDetail }) {
             <span className="hidden lg:inline">{t("spread")}</span>
           </Button>
           <Button
+            ref={overviewButtonRef}
             type="button"
             variant="ghost"
             size="sm"
-            className="hidden h-10 px-2 md:inline-flex"
+            className="inline-flex h-10 px-2"
             aria-label={t("overview")}
             title={t("overview")}
             onClick={() => setOverviewOpen(true)}
@@ -323,62 +326,14 @@ export function EditorBottomBar({ project }: { project: ProjectDetail }) {
         </div>
       </div>
 
-      <OverviewDialog open={overviewOpen} onOpenChange={setOverviewOpen} photoUrls={photoUrls} />
+      <EditorOverview
+        open={overviewOpen}
+        photoUrls={photoUrls}
+        onClose={() => {
+          setOverviewOpen(false);
+          requestAnimationFrame(() => overviewButtonRef.current?.focus());
+        }}
+      />
     </footer>
-  );
-}
-
-function OverviewDialog({
-  open,
-  onOpenChange,
-  photoUrls,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  photoUrls: Map<string, string | null>;
-}) {
-  const t = useCopy("editor");
-  const document = useEditorStore((state) => state.document);
-  const setView = useEditorStore((state) => state.setView);
-  if (!document) return null;
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl">
-        <DialogHeader>
-          <DialogTitle>{t("overviewTitle")}</DialogTitle>
-        </DialogHeader>
-        <p className="text-sm text-ink-700">{t("overviewBody")}</p>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <button
-            type="button"
-            className="rounded-lg border border-line bg-surface-muted p-2 text-left hover:border-brand-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-            onClick={() => {
-              setView({ kind: "cover" });
-              onOpenChange(false);
-            }}
-          >
-            <SpreadThumb spread={document.cover} photoUrls={photoUrls} className="w-full" />
-            <span className="mt-1 block text-xs font-medium text-ink-800">{t("coverLabel")}</span>
-          </button>
-          {document.spreads.map((spread, index) => (
-            <button
-              key={spread.id}
-              type="button"
-              className="rounded-lg border border-line bg-surface-muted p-2 text-left hover:border-brand-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-              onClick={() => {
-                setView({ kind: "interior", index });
-                onOpenChange(false);
-              }}
-            >
-              <SpreadThumb spread={spread} photoUrls={photoUrls} className="w-full" />
-              <span className="mt-1 block text-xs font-medium text-ink-800">
-                {t("spreadLabel")} {index + 1}
-              </span>
-            </button>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
