@@ -33,10 +33,19 @@ import type { CoverTarget, LayoutDefinition } from "@photobook/layout";
 import { getBinding } from "@photobook/projects";
 import { create } from "zustand";
 
+import { containsEthiopic, isEthiopicFont, recommendedEthiopicFont } from "./editor-fonts";
+import {
+  elementPageIndex,
+  pageTargetForMode,
+  resolvePageTarget,
+  type PageTarget,
+} from "./editor-page-target";
+
 export type EditorPanel =
   "images" | "templates" | "layouts" | "backgrounds" | "stickers" | "adjust";
 export type EditorView = { kind: "cover" } | { kind: "interior"; index: number };
 export type SaveStatus = "saved" | "saving" | "unsaved" | "offline" | "error";
+export type LayoutTarget = PageTarget | CoverTarget | "all";
 
 export interface PhotoAssetInput {
   id?: string;
@@ -64,6 +73,9 @@ interface EditorStore {
   view: EditorView;
   pageMode: boolean;
   activePage: number;
+  lastClickedPage: number | null;
+  editingTextId: string | null;
+  textEditCaret: { clientX: number; clientY: number } | null;
   zoom: number;
   panel: EditorPanel;
   selectedIds: string[];
@@ -88,6 +100,9 @@ interface EditorStore {
   setView(view: EditorView): void;
   setPageMode(enabled: boolean): void;
   setActivePage(page: number): void;
+  focusPage(page: number): void;
+  beginTextEditing(elementId: string, caret?: { clientX: number; clientY: number } | null): void;
+  finishTextEditing(): void;
   goNext(): void;
   goPrevious(): void;
   setZoom(zoom: number): void;
@@ -103,7 +118,10 @@ interface EditorStore {
   addStickerAt(assetId: string, xMm: number, yMm: number, tint?: string | null): void;
   addQr(url?: string): void;
   addQrAt(url: string, xMm: number, yMm: number): void;
-  updateText(elementId: string, patch: { content?: string; style?: Partial<TextStyle> }): void;
+  updateText(
+    elementId: string,
+    patch: { content?: string; style?: Partial<TextStyle>; h?: number },
+  ): void;
   applyTextPreset(elementId: string, preset: TextStyle["textStyle"]): void;
   updatePhoto(
     elementId: string,
@@ -137,7 +155,7 @@ interface EditorStore {
   applyTheme(theme: Theme): void;
   applyLayout(
     layout: LayoutDefinition,
-    target?: CoverTarget,
+    target?: LayoutTarget,
     availablePhotos?: PhotoAssetInput[],
   ): void;
   duplicateSelected(): void;
@@ -174,11 +192,42 @@ function allElementIds(document: PhotoBookDocument | null): Set<string> {
   );
 }
 
+function targetRects(
+  document: PhotoBookDocument,
+  target: PageTarget,
+): Array<{ x: number; y: number; width: number; height: number }> {
+  if (target.kind === "cover") {
+    const geometry = coverGeometry(document);
+    return target.sides.map((side) => (side === "back" ? geometry.backRect : geometry.frontRect));
+  }
+  const geometry = interiorGeometry(document);
+  return target.pages
+    .map((page) => geometry.pageRects[page])
+    .filter((rect): rect is { x: number; y: number; width: number; height: number } =>
+      Boolean(rect),
+    );
+}
+
+function rectContainsElement(
+  rect: { x: number; y: number; width: number; height: number },
+  element: DocumentElement,
+): boolean {
+  const centerX = element.x + element.w / 2;
+  const centerY = element.y + element.h / 2;
+  return (
+    centerX >= rect.x &&
+    centerX <= rect.x + rect.width &&
+    centerY >= rect.y &&
+    centerY <= rect.y + rect.height
+  );
+}
+
 function photoFrameIds(
   document: PhotoBookDocument,
   view: EditorView,
   activePage: number,
   pageMode: boolean,
+  lastClickedPage: number | null,
   scope: "photo" | "page" | "all",
   selectedIds: string[],
 ): string[] {
@@ -195,25 +244,20 @@ function photoFrameIds(
 
   const spread = view.kind === "cover" ? document.cover : document.spreads[view.index];
   if (!spread) return [];
-  const frames = spread.elements.filter(isPhoto);
-  if (!pageMode) return frames.map((element) => element.id);
-  const geometry = view.kind === "cover" ? coverGeometry(document) : interiorGeometry(document);
-  const rect =
-    view.kind === "cover"
-      ? geometry.pageRects[Math.max(0, Math.min(2, activePage))]
-      : geometry.pageRects[Math.max(0, Math.min(geometry.pageRects.length - 1, activePage))];
-  if (!rect) return frames.map((element) => element.id);
-  return frames
-    .filter((element) => {
-      const centerX = element.x + element.w / 2;
-      const centerY = element.y + element.h / 2;
-      return (
-        centerX >= rect.x &&
-        centerX <= rect.x + rect.width &&
-        centerY >= rect.y &&
-        centerY <= rect.y + rect.height
-      );
-    })
+  const target = resolvePageTarget({
+    document,
+    view,
+    pageMode,
+    activePage,
+    lastClickedPage,
+    selectedIds,
+  });
+  const rects = targetRects(document, target);
+  if (rects.length === 0) return [];
+  return spread.elements
+    .filter(
+      (element) => isPhoto(element) && rects.some((rect) => rectContainsElement(rect, element)),
+    )
     .map((element) => element.id);
 }
 
@@ -243,6 +287,7 @@ function insertion(
   heightMm: number,
   pageMode = false,
   activePage = 0,
+  lastClickedPage: number | null = null,
 ): { x: number; y: number } | null {
   if (view.kind === "cover") {
     const geometry = coverGeometry(document);
@@ -261,8 +306,11 @@ function insertion(
       y: geometry.spreadHeightMm / 2 - heightMm / 2,
     };
   }
-  if (pageMode && spread.pages[activePage]?.endPaper) return null;
-  const targetPage = pageMode ? activePage : spread.pages.findIndex((page) => !page.endPaper);
+  const requestedPage =
+    pageMode || lastClickedPage !== null ? (pageMode ? activePage : lastClickedPage) : null;
+  if (requestedPage !== null && spread.pages[requestedPage]?.endPaper) return null;
+  const targetPage =
+    requestedPage !== null ? requestedPage : spread.pages.findIndex((page) => !page.endPaper);
   if (targetPage < 0 || spread.pages[targetPage]?.endPaper) return null;
   const page = geometry.pageRects[targetPage];
   if (!page) return null;
@@ -284,6 +332,9 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   view: { kind: "interior", index: 0 },
   pageMode: false,
   activePage: 0,
+  lastClickedPage: null,
+  editingTextId: null,
+  textEditCaret: null,
   zoom: 1,
   panel: "images",
   selectedIds: [],
@@ -308,6 +359,9 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       view: { kind: "interior", index: 0 },
       pageMode: false,
       activePage: 0,
+      lastClickedPage: null,
+      editingTextId: null,
+      textEditCaret: null,
       zoom: 1,
       selectedIds: [],
       clipboard: [],
@@ -397,33 +451,60 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       view: state.document ? clampView(state.document, view) : view,
       selectedIds: [],
       activePage: 0,
+      lastClickedPage: null,
+      editingTextId: null,
+      textEditCaret: null,
     }));
   },
   setPageMode(enabled) {
-    set({ pageMode: enabled, activePage: 0, selectedIds: [] });
+    set({ pageMode: enabled, activePage: 0, lastClickedPage: null, selectedIds: [] });
   },
   setActivePage(page) {
     const state = get();
     const spread = currentSpread(state);
     const max = Math.max(0, (spread?.pages.length ?? 1) - 1);
-    set({ activePage: Math.max(0, Math.min(max, page)), selectedIds: [] });
+    const next = Math.max(0, Math.min(max, page));
+    set({ activePage: next, lastClickedPage: next, selectedIds: [] });
+  },
+  focusPage(page) {
+    const state = get();
+    const spread = currentSpread(state);
+    const max = Math.max(0, (spread?.pages.length ?? 1) - 1);
+    const next = Math.max(0, Math.min(max, page));
+    set({ activePage: next, lastClickedPage: next });
+  },
+  beginTextEditing(elementId, caret = null) {
+    set({ selectedIds: [elementId], editingTextId: elementId, textEditCaret: caret });
+  },
+  finishTextEditing() {
+    set({ editingTextId: null, textEditCaret: null });
   },
   goNext() {
     const state = get();
     if (!state.document) return;
     if (state.view.kind === "cover") {
-      set({ view: { kind: "interior", index: 0 }, activePage: 0, selectedIds: [] });
+      set({
+        view: { kind: "interior", index: 0 },
+        activePage: 0,
+        lastClickedPage: null,
+        selectedIds: [],
+      });
       return;
     }
     const spread = state.document.spreads[state.view.index];
     if (state.pageMode && spread && state.activePage < spread.pages.length - 1) {
-      set({ activePage: state.activePage + 1, selectedIds: [] });
+      set({
+        activePage: state.activePage + 1,
+        lastClickedPage: state.activePage + 1,
+        selectedIds: [],
+      });
       return;
     }
     if (state.view.index < state.document.spreads.length - 1) {
       set({
         view: { kind: "interior", index: state.view.index + 1 },
         activePage: 0,
+        lastClickedPage: null,
         selectedIds: [],
       });
     }
@@ -433,7 +514,11 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     if (!state.document) return;
     if (state.view.kind === "cover") return;
     if (state.pageMode && state.activePage > 0) {
-      set({ activePage: state.activePage - 1, selectedIds: [] });
+      set({
+        activePage: state.activePage - 1,
+        lastClickedPage: state.activePage - 1,
+        selectedIds: [],
+      });
       return;
     }
     if (state.view.index > 0) {
@@ -441,11 +526,17 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       set({
         view: { kind: "interior", index: state.view.index - 1 },
         activePage: state.pageMode ? Math.max(0, (previous?.pages.length ?? 1) - 1) : 0,
+        lastClickedPage: null,
         selectedIds: [],
       });
       return;
     }
-    set({ view: { kind: "cover" }, activePage: 0, selectedIds: [] });
+    set({
+      view: { kind: "cover" },
+      activePage: 0,
+      lastClickedPage: null,
+      selectedIds: [],
+    });
   },
   setZoom(zoom) {
     set({ zoom: Math.max(0.25, Math.min(3, zoom)) });
@@ -456,10 +547,17 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
 
   select(elementId, additive = false) {
     set((state) => {
-      if (!additive) return { selectedIds: [elementId] };
+      const spread = currentSpread(state);
+      const element = spread?.elements.find((entry) => entry.id === elementId);
+      const page =
+        state.document && element && state.view
+          ? elementPageIndex(state.document, state.view, element)
+          : null;
+      const pageState = page === null ? {} : { activePage: page, lastClickedPage: page };
+      if (!additive) return { selectedIds: [elementId], ...pageState };
       return state.selectedIds.includes(elementId)
         ? { selectedIds: state.selectedIds.filter((id) => id !== elementId) }
-        : { selectedIds: [...state.selectedIds, elementId] };
+        : { selectedIds: [...state.selectedIds, elementId], ...pageState };
     });
   },
   setSelection(ids) {
@@ -469,7 +567,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     set({ selectedIds: [] });
   },
 
-  addText(content = "Your words") {
+  addText(content = "") {
     const state = get();
     if (!state.document) return;
     const spreadId = currentSpreadId(state);
@@ -481,14 +579,23 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       22,
       state.pageMode,
       state.activePage,
+      state.lastClickedPage,
     );
     if (!geometry) {
       set({ notice: "End papers cannot be edited." });
       return;
     }
-    const element = textElement({ content, ...geometry, w: 80, h: 22 });
+    const element = textElement({
+      content,
+      ...geometry,
+      w: 80,
+      h: 22,
+      ...(containsEthiopic(content)
+        ? { style: { fontFallbackFamily: recommendedEthiopicFont } }
+        : {}),
+    });
     if (state.execute({ type: "add-element", spreadId, element })) {
-      set({ selectedIds: [element.id] });
+      set({ selectedIds: [element.id], editingTextId: element.id, textEditCaret: null });
     }
   },
   addPhoto(photoId, asset) {
@@ -503,6 +610,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       90,
       state.pageMode,
       state.activePage,
+      state.lastClickedPage,
     );
     if (!geometry) {
       set({ notice: "End papers cannot be edited." });
@@ -555,6 +663,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       40,
       state.pageMode,
       state.activePage,
+      state.lastClickedPage,
     );
     if (!geometry) {
       set({ notice: "End papers cannot be edited." });
@@ -577,6 +686,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       40,
       state.pageMode,
       state.activePage,
+      state.lastClickedPage,
     );
     if (!geometry) {
       set({ notice: "End papers cannot be edited." });
@@ -615,6 +725,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       40,
       state.pageMode,
       state.activePage,
+      state.lastClickedPage,
     );
     if (!geometry) {
       set({ notice: "End papers cannot be edited." });
@@ -636,7 +747,28 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     }
   },
   updateText(elementId, patch) {
-    get().execute({ type: "update-text", elementId, ...patch });
+    const state = get();
+    const document = state.document;
+    const element = document
+      ? [document.cover, ...document.spreads]
+          .flatMap((spread) => spread.elements)
+          .find((entry) => entry.id === elementId)
+      : undefined;
+    if (
+      element?.type === "text" &&
+      patch.content !== undefined &&
+      containsEthiopic(patch.content) &&
+      !isEthiopicFont(element.style.fontFamily)
+    ) {
+      patch = {
+        ...patch,
+        style: {
+          fontFallbackFamily: recommendedEthiopicFont,
+          ...patch.style,
+        },
+      };
+    }
+    state.execute({ type: "update-text", elementId, ...patch });
   },
   applyTextPreset(elementId, preset) {
     const state = get();
@@ -697,6 +829,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       state.view,
       state.activePage,
       state.pageMode,
+      state.lastClickedPage,
       scope,
       state.selectedIds,
     );
@@ -714,6 +847,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       state.view,
       state.activePage,
       state.pageMode,
+      state.lastClickedPage,
       scope,
       state.selectedIds,
     );
@@ -765,79 +899,125 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     if (!state.document) return;
     const spread = currentSpread(state);
     if (!spread) return;
-    const existingPhotos = spread.elements
-      .filter((element) => element.type === "photo-frame" && element.photoId)
-      .sort((left, right) => left.z - right.z)
-      .map((element) => (element.type === "photo-frame" ? element.photoId : null))
-      .filter((photoId): photoId is string => Boolean(photoId));
-    const photoIds =
-      existingPhotos.length > 0 ? existingPhotos : availablePhotos.map((photo) => photo.id ?? "");
+    const targetInput = {
+      document: state.document,
+      view: state.view,
+      pageMode: state.pageMode,
+      activePage: state.activePage,
+      lastClickedPage: state.lastClickedPage,
+      selectedIds: state.selectedIds,
+    };
+    const resolved = resolvePageTarget(targetInput);
+
+    let applyTarget: PageTarget;
+    if (target && typeof target === "object" && "kind" in target) {
+      applyTarget = target;
+    } else {
+      const preferred =
+        target === "front" || target === "back"
+          ? target
+          : target === "all"
+            ? "both"
+            : layout.kind === "spread"
+              ? "both"
+              : resolved.kind === "cover"
+                ? resolved.mode
+                : resolved.mode;
+      applyTarget = pageTargetForMode(targetInput, preferred);
+    }
+
+    if (state.view.kind === "cover" && layout.kind !== "cover") {
+      set({ notice: "Choose a cover layout while the cover is open." });
+      return;
+    }
+    if (state.view.kind !== "cover" && layout.kind === "cover") {
+      set({ notice: "Open the cover to apply a cover layout." });
+      return;
+    }
+    if (state.view.kind !== "cover" && layout.kind === "spread") {
+      if (spread.pages.some((page) => page.endPaper)) {
+        set({ notice: "Spread layouts cannot cross a non-editable end paper." });
+        return;
+      }
+      applyTarget = pageTargetForMode(targetInput, "both");
+    }
+    if (
+      applyTarget.kind === "interior" &&
+      applyTarget.pages.some((page) => spread.pages[page]?.endPaper)
+    ) {
+      set({ notice: "End papers cannot be edited." });
+      return;
+    }
+
     const assets = Object.fromEntries(
       availablePhotos
         .filter((photo): photo is PhotoAssetInput & { id: string } => Boolean(photo.id))
         .map((photo) => [photo.id, toPhotoAsset(photo.id, photo)]),
     );
-    let pageRect: { x: number; y: number; width: number; height: number } | null = null;
-    let removeElementIds: string[] = [];
+    const fallbackPhotos = availablePhotos
+      .map((photo) => photo.id ?? "")
+      .filter((photoId): photoId is string => Boolean(photoId));
 
-    if (state.view.kind === "cover") {
-      if (layout.kind !== "cover") {
-        set({ notice: "Choose a cover layout while the cover is open." });
-        return;
-      }
+    const regions: Array<{
+      rect: { x: number; y: number; width: number; height: number };
+      photos: string[];
+    }> = [];
+    if (applyTarget.kind === "cover") {
       const geometry = coverGeometry(state.document);
-      const chosen = target ?? layout.target ?? "front";
-      pageRect = chosen === "back" ? geometry.backRect : geometry.frontRect;
-    } else if (layout.kind === "cover") {
-      set({ notice: "Open the cover to apply a cover layout." });
-      return;
+      for (const side of applyTarget.sides) {
+        const rect = side === "back" ? geometry.backRect : geometry.frontRect;
+        regions.push({ rect, photos: [] });
+      }
     } else {
       const geometry = interiorGeometry(state.document);
-      if (layout.kind === "spread") {
-        if (spread.pages.some((page) => page.endPaper)) {
-          set({ notice: "Spread layouts cannot cross a non-editable end paper." });
-          return;
-        }
-        pageRect = {
-          x: 0,
-          y: 0,
-          width: geometry.spreadWidthMm,
-          height: geometry.spreadHeightMm,
-        };
-      } else {
-        if (spread.pages[state.activePage]?.endPaper) {
-          set({ notice: "End papers cannot be edited." });
-          return;
-        }
-        pageRect =
-          geometry.pageRects[Math.min(state.activePage, geometry.pageRects.length - 1)] ?? null;
+      for (const page of applyTarget.pages) {
+        const rect = geometry.pageRects[page];
+        if (rect) regions.push({ rect, photos: [] });
       }
     }
+    if (regions.length === 0) return;
 
-    if (!pageRect) return;
-    removeElementIds = spread.elements
-      .filter((element) => {
-        if (element.type !== "photo-frame") return false;
-        const centerX = element.x + element.w / 2;
-        const centerY = element.y + element.h / 2;
-        return (
-          centerX >= pageRect.x &&
-          centerX <= pageRect.x + pageRect.width &&
-          centerY >= pageRect.y &&
-          centerY <= pageRect.y + pageRect.height
-        );
-      })
-      .map((element) => element.id);
-
-    const elements = layout.frames.map((frame, index) =>
-      photoElement({
-        photoId: photoIds[index] ?? null,
-        x: pageRect.x + frame.x * pageRect.width,
-        y: pageRect.y + frame.y * pageRect.height,
-        w: Math.max(8, frame.w * pageRect.width),
-        h: Math.max(8, frame.h * pageRect.height),
-      }),
+    const removeElementIds: string[] = [];
+    for (const region of regions) {
+      region.photos = spread.elements
+        .filter(
+          (element) =>
+            element.type === "photo-frame" &&
+            Boolean(element.photoId) &&
+            rectContainsElement(region.rect, element),
+        )
+        .sort((left, right) => left.z - right.z)
+        .map((element) => (element.type === "photo-frame" ? element.photoId : null))
+        .filter((photoId): photoId is string => Boolean(photoId));
+    }
+    removeElementIds.push(
+      ...spread.elements
+        .filter(
+          (element) =>
+            element.type === "photo-frame" &&
+            regions.some((region) => rectContainsElement(region.rect, element)),
+        )
+        .map((element) => element.id),
     );
+
+    let fallbackIndex = 0;
+    const elements = regions.flatMap((region) => {
+      const photos =
+        region.photos.length > 0
+          ? region.photos
+          : fallbackPhotos.slice(fallbackIndex, fallbackIndex + layout.frames.length);
+      fallbackIndex += photos.length;
+      return layout.frames.map((frame, index) =>
+        photoElement({
+          photoId: photos[index] ?? null,
+          x: region.rect.x + frame.x * region.rect.width,
+          y: region.rect.y + frame.y * region.rect.height,
+          w: Math.max(8, frame.w * region.rect.width),
+          h: Math.max(8, frame.h * region.rect.height),
+        }),
+      );
+    });
+
     if (
       state.execute({
         type: "replace-photo-frames",

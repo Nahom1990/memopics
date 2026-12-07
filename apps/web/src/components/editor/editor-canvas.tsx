@@ -51,7 +51,9 @@ import type { ProjectDetail, ProjectPhoto } from "@/lib/project-client";
 import { useCopy } from "@/components/client-copy";
 
 import { canvasFontFamily, canvasFontStyle } from "./editor-fonts";
+import { pageIndexForPoint } from "./editor-page-target";
 import { useEditorStore } from "./editor-store";
+import { EditorTextEditor } from "./editor-text-editor";
 import { elementSnapLines, pageSnapLines, snapRect, type SnapTargetLine } from "./snapping";
 import { useAdjustedImage } from "./use-adjusted-image";
 import { useImage } from "./use-image";
@@ -536,21 +538,25 @@ function TextNode({
   element,
   scale,
   onPointerDown,
+  onEnterEdit,
   onDragStart,
   onDragMove,
   onDragEnd,
   register,
   draggable,
+  editing,
   color,
 }: {
   element: TextElement;
   scale: number;
   onPointerDown: (event: PointerEvent) => void;
+  onEnterEdit: (event: { clientX: number; clientY: number }) => void;
   onDragStart: (event: CanvasDragEvent) => void;
   onDragMove: (event: CanvasDragEvent) => void;
   onDragEnd: (event: CanvasDragEvent) => void;
   register: (node: Konva.Group | null) => void;
   draggable: boolean;
+  editing: boolean;
   color: string;
 }) {
   return (
@@ -563,6 +569,17 @@ function TextNode({
       draggable={draggable}
       onMouseDown={onPointerDown}
       onTouchStart={onPointerDown}
+      onDblClick={(event) => {
+        event.cancelBubble = true;
+        onEnterEdit({ clientX: event.evt.clientX, clientY: event.evt.clientY });
+      }}
+      onDblTap={(event) => {
+        event.cancelBubble = true;
+        const touch = event.evt.changedTouches[0] ?? event.evt.touches[0];
+        onEnterEdit(
+          touch ? { clientX: touch.clientX, clientY: touch.clientY } : { clientX: 0, clientY: 0 },
+        );
+      }}
       onDragStart={onDragStart}
       onDragMove={onDragMove}
       onDragEnd={onDragEnd}
@@ -572,7 +589,7 @@ function TextNode({
         width={element.w * scale}
         height={element.h * scale}
         fontSize={pointsToMm(element.style.fontSizePt) * scale}
-        fontFamily={canvasFontFamily(element.style.fontFamily)}
+        fontFamily={canvasFontFamily(element.style.fontFamily, element.style.fontFallbackFamily)}
         fontStyle={canvasFontStyle(element.style)}
         fill={color}
         align={element.style.align}
@@ -585,6 +602,7 @@ function TextNode({
         shadowOffsetY={element.style.shadow ? 1 : 0}
         wrap="word"
         listening={false}
+        visible={!editing}
       />
       <Rect width={element.w * scale} height={element.h * scale} fill="rgba(0,0,0,0.001)" />
     </Group>
@@ -704,6 +722,12 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
   const execute = useEditorStore((state) => state.execute);
   const select = useEditorStore((state) => state.select);
   const clearSelection = useEditorStore((state) => state.clearSelection);
+  const focusPage = useEditorStore((state) => state.focusPage);
+  const beginTextEditing = useEditorStore((state) => state.beginTextEditing);
+  const finishTextEditing = useEditorStore((state) => state.finishTextEditing);
+  const editingTextId = useEditorStore((state) => state.editingTextId);
+  const textEditCaret = useEditorStore((state) => state.textEditCaret);
+  const updateText = useEditorStore((state) => state.updateText);
   const addPhotoAt = useEditorStore((state) => state.addPhotoAt);
   const addStickerAt = useEditorStore((state) => state.addStickerAt);
   const addQrAt = useEditorStore((state) => state.addQrAt);
@@ -855,6 +879,15 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
   const selectedElements = useMemo(
     () => visibleElements.filter((element) => selectedIds.includes(element.id)),
     [visibleElements, selectedIds],
+  );
+  const editingElement = useMemo(
+    () =>
+      editingTextId
+        ? (spread?.elements.find(
+            (element) => element.id === editingTextId && element.type === "text",
+          ) as TextElement | undefined)
+        : undefined,
+    [editingTextId, spread],
   );
 
   useEffect(() => {
@@ -1312,6 +1345,27 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
   function elementOnEndPaper(element: DocumentElement): boolean {
     return isEndPaperAt(element.x + element.w / 2, element.y + element.h / 2);
   }
+  function focusPageAtPointer() {
+    if (!document || !stageRef.current) return;
+    const pointer = stageRef.current.getPointerPosition();
+    if (!pointer) return;
+    const mmX = (pointer.x - pan.x - contentX) / scale;
+    const mmY = (pointer.y - pan.y - contentY) / scale;
+    const page = pageIndexForPoint(document, view, mmX, mmY);
+    if (page !== null) focusPage(page);
+  }
+  function commitTextEdit(content: string, heightMm: number) {
+    if (!editingTextId) return;
+    if (content.trim().length === 0) {
+      execute({ type: "remove-elements", elementIds: [editingTextId] });
+      return;
+    }
+    updateText(editingTextId, { content, h: heightMm });
+  }
+  function finishTextEdit() {
+    finishTextEditing();
+    requestAnimationFrame(() => containerRef.current?.focus({ preventScroll: true }));
+  }
   const keepRatio =
     selectedElements.length > 0 &&
     selectedElements.every((element) => element.type === "photo-frame");
@@ -1322,6 +1376,7 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
       className="relative h-full w-full touch-none overflow-hidden"
       role="application"
       aria-label="Photo book design canvas"
+      tabIndex={-1}
       aria-describedby="canvas-help"
       onDragOver={(event) => {
         event.preventDefault();
@@ -1343,7 +1398,10 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
         draggable={spacePressed || middlePressed}
         onWheel={handleWheel}
         onMouseMove={handleCropMove}
-        onTouchStart={handleTouchStart}
+        onTouchStart={(event) => {
+          handleTouchStart(event);
+          if (event.target === event.target.getStage()) focusPageAtPointer();
+        }}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         onDragEnd={(event) => {
@@ -1357,7 +1415,10 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
             setMiddlePressed(true);
             return;
           }
-          if (event.target === event.target.getStage()) clearSelection();
+          if (event.target === event.target.getStage()) {
+            focusPageAtPointer();
+            clearSelection();
+          }
         }}
         onMouseUp={() => {
           setMiddlePressed(false);
@@ -1516,6 +1577,8 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
                       key={rendered.id}
                       element={rendered}
                       color={resolveAccent(document, rendered.accentSlot, rendered.style.color)}
+                      editing={editingTextId === rendered.id}
+                      onEnterEdit={(point) => beginTextEditing(rendered.id, point)}
                       {...common}
                     />
                   );
@@ -1614,6 +1677,20 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
           </Group>
         </Layer>
       </Stage>
+      {editingElement && document ? (
+        <EditorTextEditor
+          key={editingElement.id}
+          element={editingElement}
+          scale={scale}
+          contentX={contentX}
+          contentY={contentY}
+          pan={pan}
+          color={resolveAccent(document, editingElement.accentSlot, editingElement.style.color)}
+          caret={textEditCaret}
+          onCommit={commitTextEdit}
+          onFinish={finishTextEdit}
+        />
+      ) : null}
       <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink-950/80 px-3 py-1.5 text-[11px] font-medium text-cream shadow-soft">
         {view.kind === "cover"
           ? t("pageStripCover")

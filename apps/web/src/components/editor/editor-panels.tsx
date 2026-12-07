@@ -24,7 +24,7 @@ import {
   DialogTitle,
 } from "@photobook/ui";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useCopy } from "@/components/client-copy";
 import {
@@ -35,6 +35,12 @@ import {
 } from "@/lib/project-client";
 
 import { CheckCircleIcon, PlusIcon, TrashIcon } from "./editor-icons";
+import {
+  resolvePageTarget,
+  targetForLayoutKind,
+  type CoverPageMode,
+  type InteriorPageMode,
+} from "./editor-page-target";
 import { useEditorStore } from "./editor-store";
 
 const FAVOURITES_KEY = "luma:background-favourites";
@@ -527,6 +533,11 @@ function LayoutPreview({ layout }: { layout: LayoutDefinition }) {
 export function LayoutsPanel({ project }: { project: ProjectDetail }) {
   const t = useCopy("editor");
   const view = useEditorStore((state) => state.view);
+  const document = useEditorStore((state) => state.document);
+  const pageMode = useEditorStore((state) => state.pageMode);
+  const activePage = useEditorStore((state) => state.activePage);
+  const lastClickedPage = useEditorStore((state) => state.lastClickedPage);
+  const selectedIds = useEditorStore((state) => state.selectedIds);
   const applyLayout = useEditorStore((state) => state.applyLayout);
   const setNotice = useEditorStore((state) => state.setNotice);
   const [kind, setKind] = useState<LayoutKind>(view.kind === "cover" ? "cover" : "one-page");
@@ -536,6 +547,51 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
   >("all");
   const [target, setTarget] = useState<CoverTarget | "all">("all");
   const [rated, setRated] = useState<string | null>(null);
+  const targetInput = document
+    ? { document, view, pageMode, activePage, lastClickedPage, selectedIds }
+    : null;
+  const resolved = useMemo(
+    () => (targetInput ? resolvePageTarget(targetInput) : null),
+    // The target must follow page clicks and selection changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [document, view, pageMode, activePage, lastClickedPage, selectedIds],
+  );
+  const [interiorMode, setInteriorMode] = useState<InteriorPageMode>(
+    resolved?.kind === "interior" ? resolved.mode : "left",
+  );
+  const [coverMode, setCoverMode] = useState<CoverPageMode>(
+    resolved?.kind === "cover" ? resolved.mode : "front",
+  );
+  const spreadPages = document
+    ? view.kind === "cover"
+      ? 3
+      : (document.spreads[view.index]?.pages.length ?? 2)
+    : 2;
+
+  useEffect(() => {
+    // Keep the target selector in step with the page that was clicked.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (resolved?.kind === "interior") setInteriorMode(resolved.mode);
+    if (resolved?.kind === "cover") setCoverMode(resolved.mode);
+  }, [resolved?.kind, resolved?.mode, resolved?.label]);
+
+  useEffect(() => {
+    // A spread layout always fills both pages.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (kind === "spread") setInteriorMode("both");
+  }, [kind]);
+
+  useEffect(() => {
+    // Mirror the cover target into the cover-layout filter.
+    if (view.kind === "cover") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTarget(coverMode === "both" ? "all" : coverMode);
+    }
+  }, [coverMode, view.kind]);
+
+  const applyTarget = targetInput
+    ? targetForLayoutKind(targetInput, kind, view.kind === "cover" ? coverMode : interiorMode)
+    : null;
 
   const filtered = useMemo(
     () =>
@@ -618,28 +674,70 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
             <option value="mixed">{t("mixed")}</option>
           </select>
         </div>
-        {kind === "cover" ? (
-          <div className="grid grid-cols-3 gap-1 rounded-lg bg-surface-muted p-1">
-            {(
-              [
-                ["all", t("bothCovers")],
-                ["front", t("frontCover")],
-                ["back", t("backCover")],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                className={`rounded-md px-2 py-1.5 text-[11px] font-semibold ${
-                  target === value ? "bg-surface-raised text-ink-950 shadow-soft" : "text-ink-600"
-                }`}
-                onClick={() => setTarget(value)}
-              >
-                {label}
-              </button>
-            ))}
+        <div className="rounded-lg border border-line bg-surface-muted/60 p-2">
+          <p className="text-[11px] font-semibold text-ink-800" aria-live="polite">
+            {t("applyingTo", { target: applyTarget?.label ?? t("leftPage") })}
+          </p>
+          <div
+            className="mt-1.5 grid grid-cols-3 gap-1 rounded-md bg-surface-muted p-1"
+            role="group"
+            aria-label={t("layoutTarget")}
+          >
+            {view.kind === "cover" ? (
+              (
+                [
+                  ["back", t("backCover")],
+                  ["front", t("frontCover")],
+                  ["both", t("bothCovers")],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={coverMode === value}
+                  className={`rounded px-2 py-1.5 text-[11px] font-semibold ${
+                    coverMode === value
+                      ? "bg-surface-raised text-ink-950 shadow-soft"
+                      : "text-ink-600"
+                  }`}
+                  onClick={() => setCoverMode(value)}
+                >
+                  {label}
+                </button>
+              ))
+            ) : spreadPages > 1 ? (
+              (
+                [
+                  ["left", t("leftPage")],
+                  ["right", t("rightPage")],
+                  ["both", t("bothPages")],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={interiorMode === value}
+                  disabled={kind === "spread" && value !== "both"}
+                  className={`rounded px-2 py-1.5 text-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${
+                    interiorMode === value
+                      ? "bg-surface-raised text-ink-950 shadow-soft"
+                      : "text-ink-600"
+                  }`}
+                  onClick={() => setInteriorMode(value)}
+                >
+                  {label}
+                </button>
+              ))
+            ) : (
+              <p className="col-span-3 px-2 py-1.5 text-[11px] text-ink-600">
+                {t("singlePageTarget")}
+              </p>
+            )}
           </div>
-        ) : null}
+          {resolved?.defaulted && applyTarget ? (
+            <p className="mt-1 text-[10px] text-ink-500">{t("defaultTargetHint")}</p>
+          ) : null}
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
@@ -655,12 +753,9 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
                   type="button"
                   className="block w-full rounded-lg border border-line bg-surface-raised p-2 text-left hover:border-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
                   onClick={() => {
-                    applyLayout(
-                      layout,
-                      kind === "cover" && target !== "all" ? target : undefined,
-                      availablePhotos,
-                    );
-                    setNotice(t("layoutApplied"));
+                    if (!applyTarget) return;
+                    applyLayout(layout, applyTarget, availablePhotos);
+                    setNotice(t("layoutAppliedTo", { target: applyTarget.label }));
                   }}
                 >
                   <LayoutPreview layout={layout} />

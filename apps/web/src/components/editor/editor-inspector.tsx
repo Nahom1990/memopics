@@ -11,10 +11,10 @@ import {
 
 import { useCopy } from "@/components/client-copy";
 
+import { FontPicker } from "./editor-font-picker";
+import { containsEthiopic, isEthiopicFont, recommendedEthiopicFont } from "./editor-fonts";
 import { CopyIcon, LockIcon, TrashIcon, UnlockIcon } from "./editor-icons";
 import { useEditorStore } from "./editor-store";
-
-const fontOptions = ["Fraunces", "Manrope", "Noto Sans Ethiopic", "Noto Serif Ethiopic"];
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -29,10 +29,19 @@ function TextInspector({ element }: { element: TextElement }) {
   const t = useCopy("editor");
   const updateText = useEditorStore((state) => state.updateText);
   const applyTextPreset = useEditorStore((state) => state.applyTextPreset);
+  const editing = useEditorStore((state) => state.editingTextId === element.id);
   const style = element.style;
+  const needsEthiopicFont = containsEthiopic(element.content) && !isEthiopicFont(style.fontFamily);
 
   function patchStyle(patch: Partial<TextStyle>) {
     updateText(element.id, { style: patch });
+  }
+
+  function chooseFont(fontFamily: string) {
+    patchStyle({
+      fontFamily,
+      fontFallbackFamily: isEthiopicFont(fontFamily) ? null : recommendedEthiopicFont,
+    });
   }
 
   return (
@@ -41,9 +50,28 @@ function TextInspector({ element }: { element: TextElement }) {
         value={element.content}
         onChange={(event) => updateText(element.id, { content: event.target.value })}
         rows={3}
-        className="w-full rounded-md border border-line bg-surface-raised px-2 py-1.5 text-xs text-ink-900"
+        disabled={editing}
+        className="w-full rounded-md border border-line bg-surface-raised px-2 py-1.5 text-xs text-ink-900 disabled:opacity-70"
         aria-label={t("textContent")}
+        aria-describedby={editing ? `${element.id}-editing-hint` : undefined}
       />
+      {editing ? (
+        <p id={`${element.id}-editing-hint`} className="text-[10px] text-ink-500">
+          {t("editingOnCanvasHint")}
+        </p>
+      ) : null}
+      {needsEthiopicFont ? (
+        <div className="border-amber-200 bg-amber-50 text-amber-950 rounded-md border p-2 text-[11px]">
+          <p>{t("ethiopicFontSuggestion")}</p>
+          <button
+            type="button"
+            className="bg-amber-900 mt-1 rounded-md px-2 py-1 text-[10px] font-semibold text-white"
+            onClick={() => chooseFont(recommendedEthiopicFont)}
+          >
+            {t("useEthiopicFont")}
+          </button>
+        </div>
+      ) : null}
       <Field label={t("textPreset")}>
         <select
           value={style.textStyle}
@@ -58,19 +86,10 @@ function TextInspector({ element }: { element: TextElement }) {
           <option value="caption">{t("textCaption")}</option>
         </select>
       </Field>
-      <Field label={t("font")}>
-        <select
-          value={style.fontFamily}
-          onChange={(event) => patchStyle({ fontFamily: event.target.value })}
-          className="min-h-8 w-32 rounded-md border border-line bg-surface-raised px-1.5 text-xs"
-        >
-          {fontOptions.map((font) => (
-            <option key={font} value={font}>
-              {font}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <div className="space-y-1">
+        <span className="block text-[11px] font-medium text-ink-600">{t("font")}</span>
+        <FontPicker value={style.fontFamily} onChange={chooseFont} />
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <Field label={t("size")}>
           <input
@@ -403,6 +422,7 @@ export function EditorInspector({ inline = false }: { inline?: boolean } = {}) {
 
   return (
     <aside
+      data-editor-inspector
       className={
         inline
           ? "w-full rounded-xl border border-line bg-surface-raised p-3"
