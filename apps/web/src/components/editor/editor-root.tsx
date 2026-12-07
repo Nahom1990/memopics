@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
+import { EditorFontFaces } from "./editor-font-faces";
 import { EditorLoading } from "./editor-loading";
 
 const EditorWorkspace = dynamic(
@@ -30,6 +31,7 @@ export function EditorRoot({ projectId }: { projectId: string }) {
 
   return (
     <QueryClientProvider client={client}>
+      <EditorFontFaces />
       <EditorWorkspace projectId={projectId} />
     </QueryClientProvider>
   );
