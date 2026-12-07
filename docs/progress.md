@@ -795,6 +795,221 @@ the public web origin. The share route is `/share/:token`.
 - ADRs 0017–0021 and `docs/product-events.md` document the pipeline, pre-flight,
   preview/page-turn, share security, mobile memory and event schema.
 
+## Phase 5 fixes — editor defects
+
+**Status:** complete, 2026-12-07. Five defects were reported after the Phase 5
+demo. Each defect was reproduced against the production build through the real
+upload pipeline with camera JPEGs at 1280 px and 390 px before any code changed.
+The root causes are recorded first, followed by the fix, the regression tests and
+the reason the earlier suite missed it.
+
+### Bug 1 — layouts ignored the page the user was working on
+
+**Root cause.** `LayoutsPanel` calls `applyLayout(layout, target, photos)`, and
+`applyLayout` resolves one-page layouts with `state.activePage` only. In spread
+view the canvas never updated `activePage` when the user clicked a page or an
+element, so the value stayed `0` (the left page) for the whole spread. The panel
+also had no target selector and no visible statement of the target. The same
+stale page value is used by `photoFrameIds` for the adjustment panel's "this
+page" scope, where `!pageMode` short-circuits to every frame in the spread.
+Backgrounds are stored per spread, not per page, so they do not have this
+particular defect; the UI needs to say so explicitly rather than implying a
+page target.
+
+**Why existing tests missed it.** The Phase 4/5 suites exercised layouts and
+adjustments from the left page or from the spread view where the left page is
+the default. No test selected a photo on the right page, clicked the right page
+background, or asserted that the other page was byte-for-byte untouched.
+
+**Fix.** Page targeting is now one pure resolver, `resolvePageTarget` in
+`editor-page-target.ts`. It prefers the selected element's page, then the last
+clicked page, then the left page with an explicit default flag. The canvas
+records page focus on empty-stage clicks and element selection, and the store
+keeps `lastClickedPage` for page-scoped actions. `LayoutsPanel` shows
+“Applying to: Page 3 (left)” and offers Left / Right / Both for interiors and
+Back / Front / Both for covers. Spread layouts force Both. `applyLayout` only
+replaces frames on the target page(s), preserves the other page's element ids,
+geometry, z-order and photos, and reassigns photos within the target. Adjustment
+and crop “this page” scopes use the same resolver. Backgrounds remain
+spread-scoped by design and are documented as such. Undo restores the exact
+pre-layout spread.
+
+**Tests added.** `editor-page-target.test.ts` covers selection, last-clicked
+page, default-left, cover sides, page numbers and page ranges.
+`editor-layout-target.test.ts` proves a right-page layout leaves the left page
+byte-for-byte unchanged (including z), applies spread layouts to both pages,
+targets one cover side, and undoes exactly. The Phase 5 Playwright fix suite
+repeats the real-upload right-page case and checks the visible target label.
+
+### Bug 2 — the font picker had four families and no Ethiopic workflow
+
+**Root cause.** `editorFontChoices` exposes only Fraunces and Manrope, while
+`TextInspector` hard-codes four `fontOptions` (`Fraunces`, `Manrope`,
+`Noto Sans Ethiopic`, `Noto Serif Ethiopic`). There is no grouped catalogue,
+search, per-font preview or Ethiopic group. `canvasFontFamily` maps every
+non-Fraunces family to the body stack, so selecting a different family cannot
+change the canvas. Only the two preloaded Latin families and two Ethiopic
+families are self-hosted.
+
+**Why existing tests missed it.** The inspector test asserted that the four
+hard-coded options existed; it did not assert a minimum family count, grouping,
+search, Ethiopic coverage or live previews. No test typed Ge'ez characters into
+a Latin-only family.
+
+**Fix.** The editor now ships 48 families in six groups: 38 Latin and 10
+Ethiopic (including eight independent Ethiopic designs). The 44 new files are
+self-hosted WOFF2, subset by script for Latin or Ethiopic and loaded with
+`font-display: swap`. `EditorFontFaces` injects `@font-face` rules only inside
+the lazily loaded editor shell, so the storefront downloads no editor fonts.
+`FontPicker` provides search, category chips, an “Amharic” filter, a live count,
+and lazy per-font previews via `IntersectionObserver`. Canvas and preview use
+the same CSS stack. Typing Ge’ez in a Latin-only family records
+`fontFallbackFamily` in the Document and shows an Ethiopic suggestion; text is
+never rendered as tofu. Every family's name, licence and source URL is recorded
+in `docs/licenses.md`.
+
+**Tests added.** `editor-fonts.test.ts` asserts at least 30 families, at least 8
+Ethiopic families, all six groups, licence/source metadata, Ge’ez detection,
+fallback stacking and editor-only `@font-face` output.
+`editor-font-picker.test.tsx` covers grouping, search and the Amharic filter.
+The Playwright fix suite checks the 48-font count, the Amharic group, the
+Abyssinica preview and the recorded fallback after typing Amharic.
+
+### Bug 3 — text was never editable on the canvas
+
+**Root cause.** `addText` creates and selects an element but never enters an
+editing state. `TextNode` renders Konva text with `listening={false}` and has no
+double-click/double-tap handler; the transparent hit rectangle only supports
+dragging. There is no HTML editing surface over the stage, so there is no caret,
+selection, IME, plain-text paste, keyboard handling or live caret positioning.
+The mobile editor does not expose an add-text action at all.
+
+**Why existing tests missed it.** Tests added text and changed its content
+through the side panel. They never asserted focus, caret visibility, inline
+typing, Escape/blur commit, IME composition or phone keyboard behaviour.
+
+**Fix.** Add text now creates an empty element and immediately opens an inline
+editor. Existing text opens on double-click or double-tap at the clicked caret.
+The editor is a positioned DOM `<textarea>` over the Konva text, so it gets a
+native caret, selection, arrows, Home/End, Enter newlines, IME and Amharic
+phonetic keyboards, native undo chunks and plain-text paste (HTML is stripped).
+Escape or an outside pointer-down commits and returns focus to the canvas.
+The side panel stays live while editing, the Konva text is hidden underneath,
+and the overlay uses the same font stack, alignment and auto-fit growth as the
+final render. `visualViewport` keeps the box visible when the phone keyboard
+opens. The textarea exposes an accessible label and multiline semantics; content
+is always treated as text, never HTML. The mobile More sheet now has an Add text
+action.
+
+**Tests added.** `editor-text-editor.test.tsx` covers plain-text paste, Escape
+commit and auto-fit height. `editor-text-editing.test.ts` covers toolbar entry,
+caret state, finish state, recorded height and the Ethiopic fallback.
+The Playwright fix suite asserts the focused textarea after Add text, commits
+Amharic on Escape, returns focus to the canvas and re-enters on double-click.
+
+### Bug 4 — preview was clipped to the top bar or collapsed to zero size
+
+**Root cause.** `BookPreview` renders `fixed inset-0` inside the editor header.
+The header has `overflow-hidden` and `backdrop-blur`; the backdrop filter makes
+the header the containing block for fixed descendants, so the "full-screen"
+preview became a 57 px strip clipped at the top of the page. Separately,
+`SpreadView` relies on `aspect-ratio` with `w-auto` and `max-h`, and its children
+are absolutely positioned. In a flex column with no definite width this
+resolves to a 0×0 box (the reproduced phone preview had a 0×0 canvas). There
+were no loading or retryable error states around the adjusted-image canvas.
+
+**Why existing tests missed it.** Preview tests checked that the dialog opened
+and that navigation buttons advanced the index. They did not assert the
+preview's bounding box, painted canvas dimensions or visibility at the required
+viewports, and they did not cover a failed derivative load.
+
+**Fix.** `BookPreview` now renders through a portal on `document.body` at
+`z-[130]`, outside the header's containing block. `FitSpread` measures its host
+with `ResizeObserver` and gives the real spread renderer explicit width and
+height, so the full cover and every spread paint at every viewport instead of
+collapsing to zero. The preview shows a loading spinner until the surface has a
+size, and a retryable error boundary catches render failures. Photo placeholders
+remain visible while derivatives load, so the surface is never blank or black.
+Cover, lay-flat, hardcover, wire-o, owner preview and the shared read-only page
+all use the same component.
+
+**Tests added.** `book-preview.test.tsx` proves the dialog is portalled outside
+the editor, navigates spreads and exposes a loading status. The Playwright fix
+suite measures a full-screen 1280×900 dialog with a 1232×616 painted spread and
+a 390×844 phone dialog with a 366×183 painted spread, then checks axe. The
+after screenshots are in `docs/screenshots/phase-5-fixes/after/`.
+
+### Bug 5 — Overview opened behind the editor and was not a workspace
+
+**Root cause.** The Overview button opens a Radix `Dialog` through a portal at
+the design-system z-index (`z-50`), while the editor shell is `fixed inset-0
+z-[100]`. The dialog is mounted and measurable (the reproduction found a
+896×868 dialog) but paints behind the editor, so the click appears to do
+nothing. The dialog body also had no scroll container, and the content was a
+small thumbnail grid rather than the required virtualised, zoomable workspace.
+
+**Why existing tests missed it.** The Phase 5 suite never clicked Overview. The
+component was not covered by an interaction test and the screenshot set did not
+include it.
+
+**Fix.** Overview is now a full-screen workspace portalled to `document.body` at
+`z-[140]`, above the editor. It renders the cover and every spread with the real
+`SpreadView`/`FitSpread` renderer as large cards, with page labels and
+pre-flight badges. A virtualised absolute-row grid renders only visible rows, so
+60 pages stay cheap. Zoom offers 3–6 cards per row on desktop and 1–2 on phones,
+with vertical wheel/trackpad/touch scrolling and two-axis panning via Space+drag,
+middle mouse or two-finger touch plus visible scrollbars. Arrow keys, Home/End,
+Enter and Escape work with `aria-activedescendant`. Cards open on click, tap or
+double-click. The card menu adds, duplicates and removes spreads; interior cards
+drag to reorder with a drop indicator, and reorder is a normal undoable command.
+The workspace restores the previous scroll position and selection when reopened.
+
+**Tests added.** `editor-overview.test.tsx` covers the virtualised 60-page grid,
+page labels, pre-flight badges, keyboard selection/Enter, zoom and card-menu
+add/duplicate. `editor-layout-target.test.ts` covers reorder undo. The Playwright
+fix suite covers the real workspace, zoom and keyboard opening, and runs axe on
+the overview. After screenshots at 1280 px and 390 px are in
+`docs/screenshots/phase-5-fixes/after/`.
+
+### Summary
+
+All five defects are fixed on `phase-5/editor-advanced` without changing the
+server validation or authorisation boundaries. The real-upload repro now shows:
+a right-page layout with “Applying to: Page 4 (right)” and an unchanged left
+page; 48 fonts, 10 Ethiopic and an Amharic filter; Add text focused in a
+textarea with Amharic committed and `fontFallbackFamily` recorded; a full-screen
+1280×900 preview painting a 1232×616 spread and a 390×844 preview painting a
+366×183 spread; and a full-screen overview with 11 virtualised cards, 1108 px of
+scrollable content, 3-per-row desktop zoom and 2-per-row phone zoom. Axe reports
+no serious or critical violations on the layout target selector, font picker or
+overview after the contrast and accessible-name fixes. The new unit suites
+and the Phase 5 Playwright fix suite pass; the production build, full gate and
+screenshots are recorded below.
+
+### Verification
+
+- `pnpm format:check`, `pnpm lint`, `pnpm typecheck` — pass.
+- `pnpm test` — pass across all packages, including 60 web tests (20 files),
+  76 document tests, 57 API tests (2 skipped), 6 database tests (1 skipped),
+  22 UI tests and 21 project tests.
+- `pnpm test:postgres` — pass. The database migration rollback test was updated
+  from 3 to 5 steps so it rolls back all current migrations, including the Phase
+  5 share-link and product-event migrations, before asserting `users` is gone.
+- `pnpm test:e2e:phase5` — 13/13 pass: desktop, fixes, phone, tablet and
+  performance. The 40-photo adjusted spread ran at 60.7 fps; the 60-page
+  ten-minute memory run stayed between 11.8 MB and 14.8 MB.
+- `pnpm build` — pass.
+- `pnpm api:check` — pass; the committed OpenAPI document and typed client are
+  unchanged.
+- `pnpm lighthouse` — pass with mobile form factor and DevTools throttling:
+  performance 0.98 on `/` and 0.99 on the template, FAQ and about pages;
+  accessibility, best practices and SEO 1.00; LCP 1.61–1.64 s; CLS
+  0.0004–0.043; the script-size assertion (≤170 KiB) passed.
+- axe (via the Phase 5 fix suite) reports no serious or critical violations on
+  the layout target selector, the font picker or the Overview workspace.
+- Screenshots: `docs/screenshots/phase-5-fixes/before/` and
+  `docs/screenshots/phase-5-fixes/after/` at 360, 390, 768 and 1280 px.
+
 ### Known issues / follow-ups
 
 - **Physical-device QA is outstanding.** The phone/tablet paths are verified in
@@ -826,6 +1041,7 @@ the public web origin. The share route is `/share/:token`.
 
 ## Changelog
 
+- **2026-12-07** — Phase 5 fixes: page-targeted layouts, 48-font editor library with Ethiopic fallback, inline canvas text editing, full-screen preview and the virtualised Overview workspace. Root causes, tests, axe results and before/after screenshots recorded in `docs/screenshots/phase-5-fixes/`.
 - **2026-12-06** — Phase 5 complete: adjustments/crop/DPI, shared pre-flight, preview and share links, named history/shortcuts/tour, accent colours, first-party events, real phone editor, ADRs 0017–0021, Phase 5 Playwright/performance suites and the quality gate.
 - **2026-12-05** — Phase 4 complete: Stage 4B elements, panels, layout/theme libraries, binding-aware pages, end papers, revisioned document API, patch autosave, offline/conflict handling, Phase 4 Playwright suite, ADRs 0015–0016 and the full quality gate. Commits `37e0336..974bc4e`.
 - **2026-12-04** — Phase 4 Stage 4A: document schema/commands/history package, Konva canvas decision and spike, lazy editor shell, manual canvas, responsive phone notice, screenshots, ADRs 0013–0014 and quality gate.
