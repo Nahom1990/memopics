@@ -75,6 +75,8 @@ export const photoFrameSchema = elementBaseSchema.extend({
 
 export const textStyleSchema = z.object({
   fontFamily: z.string().min(1).max(120).default("Manrope"),
+  /** Explicit fallback recorded for scripts the selected family does not cover. */
+  fontFallbackFamily: z.string().min(1).max(120).nullable().default(null),
   fontSizePt: z.number().min(4).max(240).default(12),
   weight: z.number().int().min(100).max(900).default(400),
   italic: z.boolean().default(false),
@@ -175,6 +177,7 @@ export const productSchema = z.object({
 
 export const textStyleOverridesSchema = z.object({
   fontFamily: z.string().min(1).max(120).optional(),
+  fontFallbackFamily: z.string().min(1).max(120).nullable().optional(),
   fontSizePt: z.number().min(4).max(240).optional(),
   weight: z.number().int().min(100).max(900).optional(),
   italic: z.boolean().optional(),

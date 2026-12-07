@@ -90,7 +90,13 @@ export type DocumentCommand =
   | { type: "move-spread"; spreadId: string; toIndex: number }
   | { type: "set-product"; product: Product }
   | { type: "set-cover-spine"; widthMm: number }
-  | { type: "update-text"; elementId: string; content?: string; style?: Partial<TextStyle> }
+  | {
+      type: "update-text";
+      elementId: string;
+      content?: string;
+      style?: Partial<TextStyle>;
+      h?: number;
+    }
   | {
       type: "update-photo";
       elementId: string;
@@ -455,6 +461,9 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       if (element.type !== "text") throw new CommandError("That element is not text.");
       if (command.content !== undefined) element.content = sanitiseTextContent(command.content);
       if (command.style) element.style = { ...element.style, ...structuredClone(command.style) };
+      if (command.h !== undefined) {
+        element.h = Math.max(4, Math.min(1000, cleanNumber(command.h, element.h)));
+      }
       return;
     }
     case "update-photo": {
@@ -550,17 +559,21 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       if (spread.locked) throw new CommandError("This spread is locked.");
       const remove = new Set(command.removeElementIds);
       spread.elements = spread.elements.filter((element) => !remove.has(element.id));
+      // Keep untouched elements (including the other page) at their exact z.
+      // New frames stack above everything already on the spread.
+      let nextZ =
+        spread.elements.reduce((highest, element) => Math.max(highest, element.z), -1) + 1;
       for (const element of command.elements) {
         if (spread.elements.some((entry) => entry.id === element.id)) {
           throw new CommandError(`Element ${element.id} already exists.`);
         }
         const next = structuredClone(element);
-        next.z = spread.elements.length;
+        next.z = nextZ;
+        nextZ += 1;
         spread.elements.push(next);
         ensurePhotoAsset(document, next.photoId, command.assets?.[next.photoId ?? ""]);
       }
       if (command.layoutId) spread.layoutId = command.layoutId;
-      normaliseZ(spread);
       return;
     }
     case "apply-theme": {
@@ -703,7 +716,9 @@ export function createId(prefix: string): string {
   return `${prefix}-${value}`;
 }
 
-export function textElement(input: Partial<TextElement> & { id?: string }): TextElement {
+export function textElement(
+  input: Partial<Omit<TextElement, "style">> & { id?: string; style?: Partial<TextStyle> },
+): TextElement {
   return {
     id: input.id ?? createId("text"),
     type: "text",
@@ -719,6 +734,7 @@ export function textElement(input: Partial<TextElement> & { id?: string }): Text
     content: sanitiseTextContent(input.content ?? "Your words"),
     style: {
       fontFamily: "Manrope",
+      fontFallbackFamily: null,
       fontSizePt: 14,
       weight: 500,
       italic: false,
