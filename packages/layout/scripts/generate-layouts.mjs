@@ -138,6 +138,25 @@ for (let n = 1; n <= 10; n += 1) {
   }
 }
 
+layouts.push({
+  id: "spread-1-1",
+  kind: "spread",
+  name: "1 photo · Full bleed",
+  photoCount: 1,
+  orientation: "mixed",
+  tags: ["spread", "photos-1", "bleed"],
+  frames: [rect(0, 0, 1, 1)],
+});
+layouts.push({
+  id: "spread-1-2",
+  kind: "spread",
+  name: "1 photo · Inset",
+  photoCount: 1,
+  orientation: "mixed",
+  tags: ["spread", "photos-1", "inset"],
+  frames: [rect(0.035, 0.06, 0.93, 0.88)],
+});
+
 for (let n = 2; n <= 11; n += 1) {
   for (let variant = 0; variant < 4; variant += 1) {
     layouts.push({

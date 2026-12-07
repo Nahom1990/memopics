@@ -15,7 +15,7 @@ import {
 describe("layout library", () => {
   it("ships the required number of tagged layouts", () => {
     expect(layouts.filter((layout) => layout.kind === "one-page")).toHaveLength(40);
-    expect(layouts.filter((layout) => layout.kind === "spread")).toHaveLength(40);
+    expect(layouts.filter((layout) => layout.kind === "spread")).toHaveLength(42);
     expect(layouts.filter((layout) => layout.kind === "cover")).toHaveLength(12);
     expect(new Set(layouts.map((layout) => layout.id)).size).toBe(layouts.length);
   });
@@ -32,6 +32,15 @@ describe("layout library", () => {
         expect(frame.h).toBeGreaterThan(0);
       }
     }
+  });
+
+  it("offers one-photo spread layouts with bleed and margin variants", () => {
+    const onePhoto = layoutsFor({ kind: "spread", photoCount: 1 });
+    expect(onePhoto.map((layout) => layout.id)).toEqual(
+      expect.arrayContaining(["spread-1-1", "spread-1-2"]),
+    );
+    expect(layoutById("spread-1-1")?.frames[0]).toEqual({ x: 0, y: 0, w: 1, h: 1 });
+    expect(layoutById("spread-1-2")?.frames[0]).toEqual({ x: 0.035, y: 0.06, w: 0.93, h: 0.88 });
   });
 
   it("filters by photo count, orientation and cover target", () => {

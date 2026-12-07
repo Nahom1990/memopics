@@ -1722,6 +1722,38 @@
       ]
     },
     {
+      "id": "spread-1-1",
+      "kind": "spread",
+      "name": "1 photo · Full bleed",
+      "photoCount": 1,
+      "orientation": "mixed",
+      "tags": ["spread", "photos-1", "bleed"],
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1
+        }
+      ]
+    },
+    {
+      "id": "spread-1-2",
+      "kind": "spread",
+      "name": "1 photo · Inset",
+      "photoCount": 1,
+      "orientation": "mixed",
+      "tags": ["spread", "photos-1", "inset"],
+      "frames": [
+        {
+          "x": 0.035,
+          "y": 0.06,
+          "w": 0.93,
+          "h": 0.88
+        }
+      ]
+    },
+    {
       "id": "spread-2-1",
       "kind": "spread",
       "name": "2 photos · Even grid",
