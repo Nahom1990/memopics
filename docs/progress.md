@@ -1098,8 +1098,246 @@ pass; the production build, full gate and screenshots are recorded below.
 
 ---
 
+## Phase 5 fixes, round 2
+
+The manual re-test on `phase-5/editor-advanced` found four remaining editor
+defects. Each was reproduced against a production-style build with real JPEG
+uploads at 1280 px and 390 px before changing code. The before evidence is in
+`docs/screenshots/phase-5-fixes-2/before/`.
+
+### 1.1 — Preview and canvas use different renderers
+
+**Root cause.** There are two independent renderers. The editor paints a Konva
+stage in millimetres (`element.x`, `element.w`, `pointsToMm(fontSize)`, Konva text
+layout, Konva crop geometry). The preview walks the same Document but paints
+absolutely-positioned DOM nodes in percentages, with CSS fonts, CSS line-height,
+HTML text wrapping and a separate `PreviewPhoto` cover calculation. Their units,
+text metrics, crop geometry, borders, shadows and page background painting
+therefore diverge. The preview also filters a closed cover by element centre and
+maps page rectangles differently from the canvas. The reproduced spread showed
+the same photo at visibly different size/offset inside its frame, different text
+wrapping and different page fill. The canvas additionally paints bleed and
+editor chrome (guides, DPI badge, end-paper copy) which the preview must not
+show.
+
+**Why earlier tests missed it.** `book-preview.test.tsx` only proves that the
+dialog is portalled, navigates and exposes a loading status. The Playwright
+tests asserted the outer dialog and painted spread box, not element geometry.
+No test rendered the same Document through both surfaces, compared a text run or
+photo crop at more than one viewport, or used a pixel diff.
+
+**Fix.** Extract the Konva scene nodes into one shared renderer. The editor and
+preview will both build the same scene in millimetres and scale it only once for
+their available pixels; the preview differs by hiding guides, selection, DPI
+badges and editing chrome and by clipping to trim rather than bleed. Preview
+will keep its existing page-turn shell, share-page use and loading/error states.
+
+### 1.2 — Photo position controls are dead
+
+**Root cause.** The Inspector's "Pan across" and "Pan down" sliders write
+`crop.x` / `crop.y`, but `clampCrop` clamps `x` to `1 - w`. With the default
+full-image crop (`w = 1`, `h = 1`) every value is clamped back to `0`. The native
+range event fired with value `1`, React wrote the command, and the snapshot still
+contained `x: 0`. The renderer meanwhile treats `x` / `y` as a pan fraction over
+the image overhang, so the control model and the drawing model do not describe
+the same geometry. There is no range computation from zoom, straighten, flip,
+source aspect or frame aspect, no "no travel" state, no numeric readout and no
+drag transaction. Several neighbouring controls in the selected-photo window
+were never audited for no-ops.
+
+**Why earlier tests missed it.** Document tests exercised `set-crop` and
+`clampCrop` directly with a crop that already had a smaller `w`, never through
+the Inspector. Store tests checked the command, not the rendered image. There
+was no test that moved the visible slider, checked that the value changed, or
+compared canvas pixels before and after. Touch, keyboard, rotated frames,
+spread-wide frames and phone sheets were not covered.
+
+**Fix.** Give pan a real 0–1 range independent of crop width/height, compute the
+available travel from the shared image geometry, expose it in the control and
+disable it with a "Zoom in to move the photo" hint when there is no travel.
+Coalesce one drag into one undoable command, keep direct dragging and controls
+on the same state, and update ranges when zoom, straighten, flip, crop aspect or
+frame aspect changes.
+
+### 1.3 — Spread-wide single-photo layouts are incomplete
+
+**Root cause.** The generator only adds two one-photo spread layouts
+(`spread-1-1` full bleed and `spread-1-2` inset). There is no panoramic strip,
+no full-bleed layout with a text slot, and no left- or right-heavy layout with a
+caption side. All are absent from the spread/one-photo filter, and the layout
+definition format has no text-slot concept. Binding handling for these frames is
+also missing: wire-o must hide them, while hardcover and perfect-bound need a
+gutter warning and safe-area guide. DPI, pre-flight fold checks and the Phase 7
+print contract do not account for one image crossing the fold.
+
+**Why earlier tests missed it.** Layout tests previously asserted only that
+single-photo spreads existed at all, not the required variants, their fold
+crossing, text slots, binding visibility or target resolution. The manual
+one-photo filter saw exactly two cards. No test inspected DPI against the full
+spread width, a fold warning, or a face box crossing the fold.
+
+**Fix.** Add the five required single-photo spread layouts (with left- and
+right-heavy variants), make the frame cross the fold as one element, add text
+slots where specified, and make the layout catalogue binding-aware. Use the full
+spread width for DPI/tooltips, add dismissible gutter guidance and safe-area
+guides for hardcover/perfect-bound, hide the family for wire-o, and document the
+Phase 7 split contract.
+
+### 1.4 — Images sorting and filtering are incomplete
+
+**Root cause.** The Images panel keeps a local three-option select (`added`,
+`name`, `taken`), defaulting to added order and sorting only in one direction.
+There are no direction toggles, no usage, unused, orientation, quality or
+resolution sorts, no All/Unused/Used/Warnings/Portrait/Landscape filters and no
+count. The choice is component state, so it resets when the panel remounts and
+is not remembered per project/device. The current control has no accessible
+announcement of a change. The comparator ignores missing EXIF, ties, warning
+states and 80-plus-photo behaviour.
+
+**Why earlier tests missed it.** There are no unit tests for the Images
+comparators or filter counts, and the Playwright suite only checked that a
+three-option select existed. It never changed it, reloaded, checked persistence,
+combined it with hide-used, or exercised missing EXIF and equal values.
+
+**Fix.** Move sorting/filtering into a tested module with all required
+comparators, stable tie-breaking, missing-data rules and direction. Persist
+`{sort, direction, filter}` per project in local storage, keep hide-used and
+usage badges composed, retain sensible scroll/selection, label the control,
+announce changes, and cover 80-plus photos, missing EXIF and reload.
+
+### Round 2 verification
+
+#### 1.1 — One scene, trim-only preview
+
+- `book-scene.tsx` now owns the Konva page backgrounds and photo, text, shape,
+  sticker and QR nodes, including crop geometry, borders, shadows, adjustments
+  and text metrics.
+- `editor-canvas.tsx` and `book-preview.tsx` both render `SpreadScene` in
+  millimetres with one scale. The editor adds selection, guides, DPI badges and
+  bleed as chrome; the preview clips to trim and adds only its page-turn shell.
+- The preview is reachable at tablet widths too; the top-bar Preview button is no
+  longer hidden below `lg`.
+- Regression coverage:
+  - `book-scene.test.ts` checks rotated photo boxes, Latin/Amharic text, shapes
+    and stickers from a fixture and asserts the same boxes within 0.5 px at 360,
+    768 and 1280 widths.
+  - `editor-round2.spec.ts` compares editor and preview Konva client rectangles
+    for photos, text and shapes at 1280, 768 and 360 px and runs a resized pixel
+    diff. It covers hardcover plus separate lay-flat and Wire-O cases at all
+    three viewports.
+- Evidence: `docs/screenshots/phase-5-fixes-2/after/` contains editor, canvas and
+  preview captures at 1280, 768 and 360 px.
+
+#### 1.2 — Working photo position controls
+
+- `crop.panX/panY` are the in-frame 0–1 position. `crop.x/y/w/h` remain the source
+  crop rectangle, so face cropping and DPI keep their existing meaning.
+- `frameImageGeometry` computes cover scale and travel from the live crop, frame
+  aspect, zoom, straighten and flip. It validates all four travel-rectangle
+  corners and shrinks the range until the frame stays fully covered, which fixes
+  diagonal drags on rotated frames.
+- The Inspector and direct canvas dragging share `cropDraft`. Pointer drags commit
+  one undoable command on release; keyboard arrows commit on key up. Ranges expose
+  a percentage readout, use 44 px targets, suppress background scrolling with
+  `touch-none`, and disable with the “Zoom in to move the photo” hint when travel
+  is too small.
+- The Actions panel “Original” preset now restores the full source crop and the
+  unimplemented “Free” preset was removed instead of remaining a no-op.
+- Tests: crop unit coverage for clamping, pan independence, rotated coverage and
+  original reset; Playwright coverage for pointer movement, reload persistence,
+  one-step undo, keyboard zoom, phone controls, no page scroll and a canvas pixel
+  change.
+- Selected-photo control audit:
+
+| Control                                                   | Behaviour after audit                                                               |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| DPI badge                                                 | Read-only `frameDpi` status; reflects the live crop and frame size.                 |
+| Replace photo                                             | Opens the Images panel; no longer a dead button.                                    |
+| Pan across / Pan down                                     | Fixed `panX`/`panY`, live draft, numeric value, range from geometry, disabled hint. |
+| Zoom                                                      | Changes `crop.zoom`, recomputes pan travel, one undoable step per drag.             |
+| Border width and colour                                   | Writes `photo-frame.border`; visible immediately and undoable.                      |
+| Shadow                                                    | Toggles the frame shadow in the shared scene.                                       |
+| Reset crop                                                | Restores the full crop and centred pan.                                             |
+| Remove photo                                              | Detaches the photo while keeping the frame.                                         |
+| Duplicate / lock / delete / close                         | Selection commands; all verified by existing editor tests.                          |
+| Brightness, contrast, saturation, warmth, tint, sharpness | Adjustment sliders with live preview and one commit per drag.                       |
+| Auto enhance / Black and white                            | Preset adjustments applied through the same undoable command.                       |
+| Apply to page / book                                      | Applies current adjustments to the chosen scope.                                    |
+| Crop aspect presets                                       | Square, 4:5, 3:2 and 16:9 work; Original resets; Free removed.                      |
+| Straighten / flip                                         | Document invariants and scene geometry update immediately.                          |
+
+#### 1.3 — Spread-wide single-photo layouts
+
+- The catalogue now has six one-photo spread layouts: full bleed, inset,
+  panorama with caption, full bleed with overlay, left-heavy caption and
+  right-heavy caption. They appear under Spread + 1 photo.
+- Each layout creates one `PhotoFrameElement` against the union of both page
+  rectangles, so the frame crosses the fold. Text slots are created as ordinary
+  `TextElement`s in the same `replace-photo-frames` undo step.
+- Hardcover and perfect-bound show a dismissible gutter warning and a safe-area
+  guide when a spread element crosses the fold. Wire-O hides the Spread target and
+  forces one-page layouts.
+- DPI and the layout tooltip use the full spread width. Pre-flight flags
+  `text-crosses-fold` and `face-crosses-fold`; faces are checked only when the
+  asset has face boxes.
+- Applying a spread layout to a spread containing an end paper now returns failure
+  and keeps the store’s “non-editable end paper” notice instead of falsely
+  announcing success.
+- The Phase 7 print contract is in `docs/phase-7-renderer-contract.md`: one frame
+  in the Document, one full-width render, split at the fold at print time.
+- Tests: layout generator assertions for 46 spread layouts and six one-photo
+  spreads, target tests for fold crossing and caption undo, pre-flight text/face
+  and full-width DPI tests, and Playwright checks for all six cards, the tooltip,
+  gutter warning dismissal and reload, safe-area guide and Wire-O hiding.
+
+#### 1.4 — Sorting and filtering
+
+- `photo-sort.ts` provides Date added, Date taken, File name, Most/least used,
+  Unused first, Orientation groups, Quality and Largest resolution, each with an
+  ascending/descending direction. Missing EXIF, resolution and names stay last in
+  either direction; quality always keeps warnings last; ties are stable.
+- Filters All / Unused / Used / Warnings / Portrait / Landscape show matching
+  counts and compose with hide-used and usage badges.
+- Sort direction, key and filter persist per project in local storage, apply
+  immediately, preserve scroll, and announce changes through a live status.
+- Tests: comparator and 90-photo tests for every key with missing names, EXIF and
+  sizes; filter-count tests; persistence and corrupt-storage tests; Playwright
+  coverage for counts, name order, direction reversal, unused/hide-used
+  composition, reload persistence and axe.
+
+### Quality gate (2026-12-08)
+
+- `pnpm format:check`: pass.
+- `pnpm lint`: pass.
+- `pnpm typecheck`: 14/14 packages pass.
+- `pnpm test`: all 13 test tasks pass, including 76 web, 86 document, 7 layout,
+  57 API (2 skipped) and the worker/auth/UI suites.
+- `pnpm test:e2e:phase5`: 21/21 pass, including the phone, tablet, lay-flat,
+  hardcover, Wire-O and 10-minute performance/memory scenarios. The 40-photo
+  spread rendered at 50.6 fps and the 10-minute memory run ended at 22.6 MB
+  (peak 25.1 MB). The share-link scenario requires `SHARE_LINKS_ENABLED=true`.
+- `pnpm build`: 4/4 package builds pass.
+- `pnpm api:check`: OpenAPI and generated client are unchanged.
+- Axe checks ran on the changed Images sorting/filtering UI and existing Phase 5
+  editor surfaces through `expectNoSeriousAxeViolations`; no serious violations.
+- Storefront routes and Lighthouse budgets are unchanged by this round.
+
+### Summary
+
+Round 2 replaced the parallel preview renderer with the shared Konva scene, gave
+pan a real in-frame coordinate with coverage-aware travel, completed the
+spread-wide layout family and binding rules, and moved Images sorting/filtering
+into a tested persisted module. Regression coverage now compares editor and
+preview geometry and pixels at 360/768/1280 px, exercises the phone inspector,
+covers lay-flat, hardcover and Wire-O, and tests fold/pre-flight and sort/filter
+edge cases. The editor stays code-split and the Document remains the source of
+truth for every change.
+
+---
+
 ## Changelog
 
+- **2026-12-08** — Phase 5 fixes, round 2: shared Konva preview/canvas scene, in-frame photo pan with coverage-aware travel, six one-photo spread layouts with binding rules, and persisted Images sorting/filtering. Evidence in `docs/screenshots/phase-5-fixes-2/`; print contract in `docs/phase-7-renderer-contract.md`.
 - **2026-12-07** — Phase 5 fixes: page-targeted layouts, 48-font editor library with Ethiopic fallback, inline canvas text editing, full-screen preview and the virtualised Overview workspace. Root causes, tests, axe results and before/after screenshots recorded in `docs/screenshots/phase-5-fixes/`.
 - **2026-12-06** — Phase 5 complete: adjustments/crop/DPI, shared pre-flight, preview and share links, named history/shortcuts/tour, accent colours, first-party events, real phone editor, ADRs 0017–0021, Phase 5 Playwright/performance suites and the quality gate.
 - **2026-12-05** — Phase 4 complete: Stage 4B elements, panels, layout/theme libraries, binding-aware pages, end papers, revisioned document API, patch autosave, offline/conflict handling, Phase 4 Playwright suite, ADRs 0015–0016 and the full quality gate. Commits `37e0336..974bc4e`.
