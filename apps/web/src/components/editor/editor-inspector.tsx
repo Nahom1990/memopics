@@ -1,9 +1,14 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import {
+  CROP_ZOOM_MAX,
+  clampCrop,
   frameDpi,
+  frameImageGeometry,
+  resetCrop,
+  type Crop,
   type PhotoFrameElement,
   type TextElement,
   type TextStyle,
@@ -217,6 +222,68 @@ function dpiTone(badge: "green" | "amber" | "red"): string {
       : "bg-red-50 text-red-800 border-red-200";
 }
 
+function CropRange({
+  label,
+  value,
+  min,
+  max,
+  step,
+  disabled,
+  hint,
+  hintId,
+  onChange,
+  onBegin,
+  onEnd,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  disabled?: boolean;
+  hint?: string;
+  hintId?: string;
+  onChange: (value: number) => void;
+  onBegin: () => void;
+  onEnd: () => void;
+}) {
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-ink-600">
+        <label htmlFor={hintId ? `${hintId}-input` : undefined}>{label}</label>
+        <output className="font-mono text-[11px] tabular-nums text-ink-800">
+          {Math.round(value * 100)}%
+        </output>
+      </div>
+      <input
+        id={hintId ? `${hintId}-input` : undefined}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        disabled={disabled}
+        aria-valuetext={
+          hint ? `${Math.round(value * 100)}%. ${hint}` : `${Math.round(value * 100)}%`
+        }
+        aria-describedby={disabled && hintId ? hintId : undefined}
+        onPointerDown={onBegin}
+        onPointerUp={onEnd}
+        onPointerCancel={onEnd}
+        onKeyUp={onEnd}
+        onBlur={onEnd}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="h-11 w-full touch-none accent-brand-700 disabled:opacity-45"
+      />
+      {disabled && hint ? (
+        <p id={hintId} className="text-[10px] leading-relaxed text-ink-500">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function PhotoInspector({ element }: { element: PhotoFrameElement }) {
   const t = useCopy("editor");
   const updatePhoto = useEditorStore((state) => state.updatePhoto);
@@ -224,6 +291,55 @@ function PhotoInspector({ element }: { element: PhotoFrameElement }) {
   const asset = useEditorStore((state) =>
     element.photoId ? (state.document?.assets[element.photoId] ?? null) : null,
   );
+  const setCropDraft = useEditorStore((state) => state.setCropDraft);
+  const cropDraft = useEditorStore((state) => state.cropDraft);
+  const cropping = cropDraft?.elementId === element.id ? cropDraft.crop : null;
+  const liveCrop = cropping ?? element.crop;
+  const geometry =
+    asset?.widthPx && asset.heightPx
+      ? frameImageGeometry({
+          imageWidthPx: asset.widthPx,
+          imageHeightPx: asset.heightPx,
+          frameWidth: element.w,
+          frameHeight: element.h,
+          crop: liveCrop,
+        })
+      : null;
+  const dragRef = useRef<{ start: Crop; current: Crop } | null>(null);
+
+  function beginCropDrag() {
+    dragRef.current = { start: element.crop, current: element.crop };
+    setCropDraft({ elementId: element.id, crop: element.crop });
+  }
+
+  function changeCrop(patch: Partial<Crop>) {
+    const base = dragRef.current?.current ?? element.crop;
+    const next = clampCrop({ ...base, ...patch });
+    if (dragRef.current) {
+      dragRef.current.current = next;
+      setCropDraft({ elementId: element.id, crop: next });
+      return;
+    }
+    updatePhoto(element.id, { crop: patch });
+  }
+
+  function endCropDrag() {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    setCropDraft(null);
+    if (!drag) return;
+    const changed =
+      drag.start.panX !== drag.current.panX ||
+      drag.start.panY !== drag.current.panY ||
+      drag.start.zoom !== drag.current.zoom ||
+      drag.start.w !== drag.current.w ||
+      drag.start.h !== drag.current.h ||
+      drag.start.straighten !== drag.current.straighten ||
+      drag.start.flipX !== drag.current.flipX ||
+      drag.start.flipY !== drag.current.flipY;
+    if (changed) updatePhoto(element.id, { crop: drag.current });
+  }
+
   const dpi =
     asset?.widthPx && asset.heightPx
       ? frameDpi({
@@ -237,7 +353,7 @@ function PhotoInspector({ element }: { element: PhotoFrameElement }) {
   const dpiDescription =
     dpi?.badge === "green" ? t("dpiGood") : dpi?.badge === "amber" ? t("dpiCaution") : t("dpiLow");
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2.5" data-photo-element-id={element.id}>
       {dpi ? (
         <div className={`rounded-lg border px-2 py-1.5 text-[11px] ${dpiTone(dpi.badge)}`}>
           <p className="font-semibold">
@@ -253,41 +369,43 @@ function PhotoInspector({ element }: { element: PhotoFrameElement }) {
       >
         {t("replacePhoto")}
       </button>
-      <Field label={t("panX")}>
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.01}
-          value={element.crop.x}
-          onChange={(event) => updatePhoto(element.id, { crop: { x: Number(event.target.value) } })}
-          className="w-28 accent-brand-700"
-        />
-      </Field>
-      <Field label={t("panY")}>
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.01}
-          value={element.crop.y}
-          onChange={(event) => updatePhoto(element.id, { crop: { y: Number(event.target.value) } })}
-          className="w-28 accent-brand-700"
-        />
-      </Field>
-      <Field label={t("zoom")}>
-        <input
-          type="range"
-          min={0.5}
-          max={4}
-          step={0.05}
-          value={element.crop.zoom}
-          onChange={(event) =>
-            updatePhoto(element.id, { crop: { zoom: Number(event.target.value) } })
-          }
-          className="w-28 accent-brand-700"
-        />
-      </Field>
+      <CropRange
+        label={t("panX")}
+        value={liveCrop.panX}
+        min={0}
+        max={1}
+        step={0.01}
+        disabled={!geometry || geometry.travelX <= 0.05}
+        hint={t("panLocked")}
+        hintId={`pan-x-hint-${element.id}`}
+        onBegin={beginCropDrag}
+        onChange={(value) => changeCrop({ panX: value })}
+        onEnd={endCropDrag}
+      />
+      <CropRange
+        label={t("panY")}
+        value={liveCrop.panY}
+        min={0}
+        max={1}
+        step={0.01}
+        disabled={!geometry || geometry.travelY <= 0.05}
+        hint={t("panLocked")}
+        hintId={`pan-y-hint-${element.id}`}
+        onBegin={beginCropDrag}
+        onChange={(value) => changeCrop({ panY: value })}
+        onEnd={endCropDrag}
+      />
+      <CropRange
+        label={t("zoom")}
+        value={liveCrop.zoom}
+        min={1}
+        max={CROP_ZOOM_MAX}
+        step={0.05}
+        hintId={`zoom-hint-${element.id}`}
+        onBegin={beginCropDrag}
+        onChange={(value) => changeCrop({ zoom: value })}
+        onEnd={endCropDrag}
+      />
       <div className="grid grid-cols-2 gap-2">
         <Field label={t("border")}>
           <input
@@ -324,7 +442,7 @@ function PhotoInspector({ element }: { element: PhotoFrameElement }) {
         <button
           type="button"
           className="flex-1 rounded-md border border-line px-2 py-1.5 text-[11px] font-medium text-ink-700 hover:bg-surface-muted"
-          onClick={() => updatePhoto(element.id, { crop: { x: 0.5, y: 0.5, zoom: 1 } })}
+          onClick={() => updatePhoto(element.id, { crop: resetCrop() })}
         >
           {t("resetCrop")}
         </button>

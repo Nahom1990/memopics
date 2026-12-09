@@ -187,13 +187,13 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
         type="button"
         variant="secondary"
         size="sm"
-        className="hidden h-9 lg:inline-flex"
+        className="inline-flex h-9"
         onClick={() => setPreviewOpen(true)}
         aria-label={t("preview")}
         title={t("preview")}
       >
         <EyeIcon className="h-4 w-4" />
-        {t("preview")}
+        <span className="hidden xl:inline">{t("preview")}</span>
       </Button>
 
       <div className="hidden items-center gap-2 rounded-md border border-line bg-surface-muted px-2.5 py-1.5 md:flex">

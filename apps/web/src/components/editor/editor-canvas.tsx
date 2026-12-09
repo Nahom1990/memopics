@@ -2,7 +2,6 @@
 
 import type Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
-import QRCode from "qrcode";
 import {
   useEffect,
   useLayoutEffect,
@@ -12,51 +11,32 @@ import {
   type DragEvent as ReactDragEvent,
   type RefObject,
 } from "react";
-import {
-  Ellipse,
-  Group,
-  Image as KonvaImage,
-  Layer,
-  Line,
-  Rect,
-  Stage,
-  Text as KonvaText,
-  Transformer,
-} from "react-konva";
+import { Group, Layer, Line, Rect, Stage, Text as KonvaText, Transformer } from "react-konva";
 
 import {
+  CROP_ZOOM_MAX,
+  CROP_ZOOM_MIN,
   coverGeometry,
   coverGuides,
-  frameDpi,
+  frameImageGeometry,
   interiorGeometry,
   interiorGuides,
-  pointsToMm,
   resolveAccent,
   setCropZoom,
-  resolveBackgroundColour,
   type Crop,
   type DocumentElement,
   type PhotoFrameElement,
-  type QrCodeElement,
-  type ShapeElement,
-  type PhotoBookDocument,
-  type Spread,
-  type StickerElement,
   type TextElement,
 } from "@photobook/document";
-import { patternDataUrl, stickerDataUrl } from "@photobook/layout";
-import { defaultProductRules } from "@photobook/projects";
 import type { ProjectDetail, ProjectPhoto } from "@/lib/project-client";
 
 import { useCopy } from "@/components/client-copy";
 
-import { canvasFontFamily, canvasFontStyle } from "./editor-fonts";
+import { SpreadScene, pointerShift, sceneElementBoxes } from "./book-scene";
 import { pageIndexForPoint } from "./editor-page-target";
 import { useEditorStore } from "./editor-store";
 import { EditorTextEditor } from "./editor-text-editor";
 import { elementSnapLines, pageSnapLines, snapRect, type SnapTargetLine } from "./snapping";
-import { useAdjustedImage } from "./use-adjusted-image";
-import { useImage } from "./use-image";
 
 type PointerEvent = KonvaEventObject<Event>;
 type CanvasDragEvent = KonvaEventObject<globalThis.DragEvent>;
@@ -83,603 +63,6 @@ function photoAssetInput(photo: ProjectPhoto | undefined) {
     ...(photo.height ? { heightPx: photo.height } : {}),
     ...(dpis.length > 0 ? { dpi: Math.max(...dpis) } : {}),
   };
-}
-
-function PageBackground({
-  spread,
-  page,
-  scale,
-  document,
-}: {
-  spread: Spread;
-  page: { x: number; y: number; width: number; height: number };
-  scale: number;
-  document: PhotoBookDocument;
-}) {
-  const background = spread.background;
-  const resolved = resolveBackgroundColour(document, background);
-  const baseColour =
-    background.type === "color" || background.type === "pattern"
-      ? (resolved ?? background.color)
-      : "#fffaf4";
-  const patternUrl =
-    background.type === "pattern" ? patternDataUrl(background.patternId, baseColour) : null;
-  const { image } = useImage(patternUrl);
-  return (
-    <>
-      <Rect
-        x={page.x * scale}
-        y={page.y * scale}
-        width={page.width * scale}
-        height={page.height * scale}
-        fill={background.type === "color" ? baseColour : "#fffaf4"}
-        opacity={background.type === "color" ? background.opacity : 1}
-        listening={false}
-      />
-      {background.type === "pattern" && image ? (
-        <Rect
-          x={page.x * scale}
-          y={page.y * scale}
-          width={page.width * scale}
-          height={page.height * scale}
-          fillPatternImage={image}
-          fillPatternScaleX={background.scale}
-          fillPatternScaleY={background.scale}
-          opacity={background.opacity}
-          listening={false}
-        />
-      ) : null}
-    </>
-  );
-}
-
-function useQrCode(value: string, foreground: string, background: string): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    let active = true;
-    QRCode.toDataURL(value, {
-      errorCorrectionLevel: "M",
-      margin: 1,
-      width: 512,
-      color: { dark: foreground, light: background },
-    })
-      .then((next) => {
-        if (active) setUrl(next);
-      })
-      .catch(() => {
-        if (active) setUrl(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [value, foreground, background]);
-  return url;
-}
-
-function pointerShift(event: PointerEvent): boolean {
-  return "shiftKey" in event.evt && Boolean((event.evt as MouseEvent).shiftKey);
-}
-
-function frameImageGeometry(element: PhotoFrameElement, image: HTMLImageElement, scale: number) {
-  const frameWidth = element.w * scale;
-  const frameHeight = element.h * scale;
-  const imageScale = Math.max(frameWidth / image.naturalWidth, frameHeight / image.naturalHeight);
-  const zoom = Math.max(1, element.crop.zoom);
-  let width = image.naturalWidth * imageScale * zoom;
-  let height = image.naturalHeight * imageScale * zoom;
-  const radians = (Math.min(15, Math.max(-15, element.crop.straighten ?? 0)) * Math.PI) / 180;
-  if (Math.abs(radians) > 0.0001) {
-    const cos = Math.abs(Math.cos(radians));
-    const sin = Math.abs(Math.sin(radians));
-    const extra = Math.max(
-      1,
-      frameWidth / Math.max(1, width * cos + height * sin),
-      frameHeight / Math.max(1, width * sin + height * cos),
-    );
-    width *= extra;
-    height *= extra;
-  }
-  return {
-    width,
-    height,
-    x: -(width - frameWidth) * element.crop.x,
-    y: -(height - frameHeight) * element.crop.y,
-    frameWidth,
-    frameHeight,
-  };
-}
-
-function dpiColour(badge: "green" | "amber" | "red"): string {
-  if (badge === "green") return "#2f7d5b";
-  if (badge === "amber") return "#b7791f";
-  return "#b23b2f";
-}
-
-function dpiMessage(badge: "green" | "amber" | "red"): string {
-  if (badge === "green") return "Sharp enough to print at this size.";
-  if (badge === "amber") return "A little soft at this size. It will print, but not tack-sharp.";
-  return "Too low for this size. Make the photo smaller or choose a larger one.";
-}
-
-function PhotoFrameNode({
-  element,
-  scale,
-  photo,
-  onPointerDown,
-  onDragStart,
-  onDragMove,
-  onDragEnd,
-  onEnterCrop,
-  register,
-  draggable,
-  cropping,
-  lowQuality,
-}: {
-  element: PhotoFrameElement;
-  scale: number;
-  photo: ProjectPhoto | undefined;
-  onPointerDown: (event: PointerEvent) => void;
-  onDragStart: (event: CanvasDragEvent) => void;
-  onDragMove: (event: CanvasDragEvent) => void;
-  onDragEnd: (event: CanvasDragEvent) => void;
-  onEnterCrop: () => void;
-  register: (node: Konva.Group | null) => void;
-  draggable: boolean;
-  cropping: boolean;
-  lowQuality: boolean;
-}) {
-  const url = photo?.previewUrl ?? photo?.thumbUrl ?? null;
-  const t = useCopy("editor");
-  const frameWidth = element.w * scale;
-  const frameHeight = element.h * scale;
-  const deviceRatio = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
-  const compact = typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
-  const edgeCap = compact ? 1100 : 1800;
-  const desiredEdge = Math.min(
-    edgeCap,
-    Math.max(
-      160,
-      Math.max(frameWidth, frameHeight) * deviceRatio * (lowQuality ? (compact ? 0.5 : 0.65) : 1.5),
-    ),
-  );
-  const { image, canvas, error } = useAdjustedImage(url, element.adjustments, {
-    maxEdge: desiredEdge,
-    quality: lowQuality ? "low" : "full",
-  });
-  const [showDpiHelp, setShowDpiHelp] = useState(false);
-  const geometry = image ? frameImageGeometry(element, image, scale) : null;
-  const borderWidth = element.border.widthMm * scale;
-  const dpi =
-    photo?.width && photo.height
-      ? frameDpi({
-          widthPx: photo.width,
-          heightPx: photo.height,
-          frameWidthMm: element.w,
-          frameHeightMm: element.h,
-          crop: element.crop,
-          good: defaultProductRules.dpi.good,
-          caution: defaultProductRules.dpi.caution,
-        })
-      : null;
-  const badgeText = dpi ? `${dpi.dpi} DPI` : "";
-  const badgeWidth = Math.max(38, badgeText.length * 5.6 + 12);
-
-  return (
-    <Group
-      ref={register}
-      x={element.x * scale}
-      y={element.y * scale}
-      rotation={element.rotation}
-      opacity={element.opacity}
-      draggable={draggable}
-      onMouseDown={onPointerDown}
-      onTouchStart={onPointerDown}
-      onDblClick={onEnterCrop}
-      onDragStart={onDragStart}
-      onDragMove={onDragMove}
-      onDragEnd={onDragEnd}
-    >
-      {element.shadow ? (
-        <Rect
-          width={frameWidth}
-          height={frameHeight}
-          fill="#fffaf4"
-          shadowColor="#1f1a17"
-          shadowBlur={10}
-          shadowOpacity={0.24}
-          shadowOffsetY={4}
-          listening={false}
-        />
-      ) : null}
-      <Group clipX={0} clipY={0} clipWidth={frameWidth} clipHeight={frameHeight}>
-        {geometry && image ? (
-          <Group
-            x={frameWidth / 2}
-            y={frameHeight / 2}
-            rotation={element.crop.straighten ?? 0}
-            scaleX={element.crop.flipX ? -1 : 1}
-            scaleY={element.crop.flipY ? -1 : 1}
-          >
-            <KonvaImage
-              image={canvas ?? image}
-              x={geometry.x - frameWidth / 2}
-              y={geometry.y - frameHeight / 2}
-              width={geometry.width}
-              height={geometry.height}
-              listening={false}
-            />
-          </Group>
-        ) : (
-          <>
-            <Rect
-              width={frameWidth}
-              height={frameHeight}
-              fill={error ? "#f2e4db" : "#e9ddce"}
-              listening={false}
-            />
-            <KonvaText
-              text={photo ? t("photoUnavailable") : t("dropPhoto")}
-              width={frameWidth}
-              height={frameHeight}
-              align="center"
-              verticalAlign="middle"
-              fontSize={Math.max(10, Math.min(16, frameHeight / 8))}
-              fill="#6f6863"
-              listening={false}
-            />
-          </>
-        )}
-      </Group>
-      {borderWidth > 0 ? (
-        <Rect
-          width={frameWidth}
-          height={frameHeight}
-          stroke={element.border.color}
-          strokeWidth={borderWidth}
-          listening={false}
-        />
-      ) : null}
-      {cropping ? (
-        <Group listening={false}>
-          <Rect
-            width={frameWidth}
-            height={frameHeight}
-            stroke="#fffaf4"
-            strokeWidth={1.5}
-            dash={[6, 4]}
-            shadowColor="#1f1a17"
-            shadowBlur={3}
-            shadowOpacity={0.5}
-          />
-          {[1, 2].map((step) => (
-            <Line
-              key={`crop-v-${step}`}
-              points={[(frameWidth * step) / 3, 0, (frameWidth * step) / 3, frameHeight]}
-              stroke="#fffaf4"
-              strokeWidth={0.7}
-              opacity={0.7}
-            />
-          ))}
-          {[1, 2].map((step) => (
-            <Line
-              key={`crop-h-${step}`}
-              points={[0, (frameHeight * step) / 3, frameWidth, (frameHeight * step) / 3]}
-              stroke="#fffaf4"
-              strokeWidth={0.7}
-              opacity={0.7}
-            />
-          ))}
-        </Group>
-      ) : null}
-      {dpi ? (
-        <Group
-          x={Math.max(2, frameWidth - badgeWidth - 4)}
-          y={4}
-          onMouseEnter={() => setShowDpiHelp(true)}
-          onMouseLeave={() => setShowDpiHelp(false)}
-          onTouchStart={() => setShowDpiHelp((value) => !value)}
-        >
-          <Rect
-            width={badgeWidth}
-            height={16}
-            fill="#fffaf4"
-            opacity={0.94}
-            cornerRadius={8}
-            stroke={dpiColour(dpi.badge)}
-            strokeWidth={1}
-          />
-          <KonvaText
-            text={badgeText}
-            width={badgeWidth}
-            height={16}
-            align="center"
-            verticalAlign="middle"
-            fontSize={9}
-            fontStyle="bold"
-            fill={dpiColour(dpi.badge)}
-          />
-          {showDpiHelp ? (
-            <Group y={20}>
-              <Rect
-                width={Math.min(190, Math.max(120, frameWidth - 8))}
-                height={34}
-                fill="#1f1a17"
-                opacity={0.9}
-                cornerRadius={6}
-              />
-              <KonvaText
-                text={`${dpiMessage(dpi.badge)} ${dpi.dpi} DPI at this print size.`}
-                x={6}
-                y={4}
-                width={Math.min(190, Math.max(120, frameWidth - 8)) - 12}
-                height={26}
-                fontSize={8}
-                fill="#fffaf4"
-                wrap="word"
-              />
-            </Group>
-          ) : null}
-        </Group>
-      ) : null}
-      <Rect width={frameWidth} height={frameHeight} fill="rgba(0,0,0,0.001)" />
-    </Group>
-  );
-}
-
-function StickerNode({
-  element,
-  scale,
-  onPointerDown,
-  onDragStart,
-  onDragMove,
-  onDragEnd,
-  register,
-  draggable,
-}: {
-  element: StickerElement;
-  scale: number;
-  onPointerDown: (event: PointerEvent) => void;
-  onDragStart: (event: CanvasDragEvent) => void;
-  onDragMove: (event: CanvasDragEvent) => void;
-  onDragEnd: (event: CanvasDragEvent) => void;
-  register: (node: Konva.Group | null) => void;
-  draggable: boolean;
-}) {
-  const url = stickerDataUrl(element.assetId, element.tint);
-  const { image, error } = useImage(url);
-  const width = element.w * scale;
-  const height = element.h * scale;
-  return (
-    <Group
-      ref={register}
-      x={element.x * scale}
-      y={element.y * scale}
-      rotation={element.rotation}
-      opacity={element.opacity}
-      draggable={draggable}
-      onMouseDown={onPointerDown}
-      onTouchStart={onPointerDown}
-      onDragStart={onDragStart}
-      onDragMove={onDragMove}
-      onDragEnd={onDragEnd}
-    >
-      {image ? (
-        <KonvaImage image={image} width={width} height={height} listening={false} />
-      ) : (
-        <Rect
-          width={width}
-          height={height}
-          fill={error ? "#f2e4db" : "#f5e8dd"}
-          stroke="#b24f2d"
-          dash={[5, 4]}
-          listening={false}
-        />
-      )}
-      <Rect width={width} height={height} fill="rgba(0,0,0,0.001)" />
-    </Group>
-  );
-}
-
-function QrCodeNode({
-  element,
-  scale,
-  onPointerDown,
-  onDragStart,
-  onDragMove,
-  onDragEnd,
-  register,
-  draggable,
-}: {
-  element: QrCodeElement;
-  scale: number;
-  onPointerDown: (event: PointerEvent) => void;
-  onDragStart: (event: CanvasDragEvent) => void;
-  onDragMove: (event: CanvasDragEvent) => void;
-  onDragEnd: (event: CanvasDragEvent) => void;
-  register: (node: Konva.Group | null) => void;
-  draggable: boolean;
-}) {
-  const url = useQrCode(element.url, element.foreground, element.background);
-  const { image } = useImage(url);
-  const width = element.w * scale;
-  const height = element.h * scale;
-  return (
-    <Group
-      ref={register}
-      x={element.x * scale}
-      y={element.y * scale}
-      rotation={element.rotation}
-      opacity={element.opacity}
-      draggable={draggable}
-      onMouseDown={onPointerDown}
-      onTouchStart={onPointerDown}
-      onDragStart={onDragStart}
-      onDragMove={onDragMove}
-      onDragEnd={onDragEnd}
-    >
-      <Rect width={width} height={height} fill={element.background} listening={false} />
-      {image ? (
-        <KonvaImage image={image} width={width} height={height} listening={false} />
-      ) : (
-        <Rect
-          width={width}
-          height={height}
-          stroke={element.foreground}
-          dash={[4, 4]}
-          listening={false}
-        />
-      )}
-      <Rect width={width} height={height} fill="rgba(0,0,0,0.001)" />
-    </Group>
-  );
-}
-
-function TextNode({
-  element,
-  scale,
-  onPointerDown,
-  onEnterEdit,
-  onDragStart,
-  onDragMove,
-  onDragEnd,
-  register,
-  draggable,
-  editing,
-  color,
-}: {
-  element: TextElement;
-  scale: number;
-  onPointerDown: (event: PointerEvent) => void;
-  onEnterEdit: (event: { clientX: number; clientY: number }) => void;
-  onDragStart: (event: CanvasDragEvent) => void;
-  onDragMove: (event: CanvasDragEvent) => void;
-  onDragEnd: (event: CanvasDragEvent) => void;
-  register: (node: Konva.Group | null) => void;
-  draggable: boolean;
-  editing: boolean;
-  color: string;
-}) {
-  return (
-    <Group
-      ref={register}
-      x={element.x * scale}
-      y={element.y * scale}
-      rotation={element.rotation}
-      opacity={element.opacity}
-      draggable={draggable}
-      onMouseDown={onPointerDown}
-      onTouchStart={onPointerDown}
-      onDblClick={(event) => {
-        event.cancelBubble = true;
-        onEnterEdit({ clientX: event.evt.clientX, clientY: event.evt.clientY });
-      }}
-      onDblTap={(event) => {
-        event.cancelBubble = true;
-        const touch = event.evt.changedTouches[0] ?? event.evt.touches[0];
-        onEnterEdit(
-          touch ? { clientX: touch.clientX, clientY: touch.clientY } : { clientX: 0, clientY: 0 },
-        );
-      }}
-      onDragStart={onDragStart}
-      onDragMove={onDragMove}
-      onDragEnd={onDragEnd}
-    >
-      <KonvaText
-        text={element.content}
-        width={element.w * scale}
-        height={element.h * scale}
-        fontSize={pointsToMm(element.style.fontSizePt) * scale}
-        fontFamily={canvasFontFamily(element.style.fontFamily, element.style.fontFallbackFamily)}
-        fontStyle={canvasFontStyle(element.style)}
-        fill={color}
-        align={element.style.align}
-        verticalAlign={element.style.verticalAlign}
-        lineHeight={element.style.lineHeight}
-        letterSpacing={pointsToMm(element.style.letterSpacingPt) * scale}
-        shadowColor="#1f1a17"
-        shadowBlur={element.style.shadow ? 4 : 0}
-        shadowOpacity={element.style.shadow ? 0.24 : 0}
-        shadowOffsetY={element.style.shadow ? 1 : 0}
-        wrap="word"
-        listening={false}
-        visible={!editing}
-      />
-      <Rect width={element.w * scale} height={element.h * scale} fill="rgba(0,0,0,0.001)" />
-    </Group>
-  );
-}
-
-function ShapeNode({
-  element,
-  scale,
-  onPointerDown,
-  onDragStart,
-  onDragMove,
-  onDragEnd,
-  register,
-  draggable,
-  fill,
-}: {
-  element: ShapeElement;
-  scale: number;
-  onPointerDown: (event: PointerEvent) => void;
-  onDragStart: (event: CanvasDragEvent) => void;
-  onDragMove: (event: CanvasDragEvent) => void;
-  onDragEnd: (event: CanvasDragEvent) => void;
-  register: (node: Konva.Group | null) => void;
-  draggable: boolean;
-  fill: string;
-}) {
-  const width = element.w * scale;
-  const height = element.h * scale;
-  return (
-    <Group
-      ref={register}
-      x={element.x * scale}
-      y={element.y * scale}
-      rotation={element.rotation}
-      opacity={element.opacity}
-      draggable={draggable}
-      onMouseDown={onPointerDown}
-      onTouchStart={onPointerDown}
-      onDragStart={onDragStart}
-      onDragMove={onDragMove}
-      onDragEnd={onDragEnd}
-    >
-      {element.shape === "rectangle" ? (
-        <Rect
-          width={width}
-          height={height}
-          fill={fill}
-          stroke={element.stroke}
-          strokeWidth={element.strokeWidthMm * scale}
-          cornerRadius={element.radiusMm * scale}
-          listening={false}
-        />
-      ) : null}
-      {element.shape === "ellipse" ? (
-        <Ellipse
-          x={width / 2}
-          y={height / 2}
-          radiusX={width / 2}
-          radiusY={height / 2}
-          fill={fill}
-          stroke={element.stroke}
-          strokeWidth={element.strokeWidthMm * scale}
-          listening={false}
-        />
-      ) : null}
-      {element.shape === "line" ? (
-        <Line
-          points={[0, height / 2, width, height / 2]}
-          stroke={element.stroke}
-          strokeWidth={Math.max(1, element.strokeWidthMm * scale)}
-          listening={false}
-        />
-      ) : null}
-      <Rect width={width} height={height} fill="rgba(0,0,0,0.001)" />
-    </Group>
-  );
 }
 
 function useElementSize(ref: RefObject<HTMLDivElement | null>) {
@@ -737,6 +120,7 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
   const lowQuality = useEditorStore((state) => state.previewLowQuality);
   const adjustmentPreview = useEditorStore((state) => state.adjustmentPreview);
   const cropDraft = useEditorStore((state) => state.cropDraft);
+  const setCropDraft = useEditorStore((state) => state.setCropDraft);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -769,16 +153,31 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
   const [cropPreview, setCropPreview] = useState<{ elementId: string; crop: Crop } | null>(null);
   const cropDragRef = useRef<{
     elementId: string;
-    elementW: number;
-    elementH: number;
     startClientX: number;
     startClientY: number;
     crop: Crop;
+    travelXMm: number;
+    travelYMm: number;
   } | null>(null);
   const cropCommitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const photos = useMemo(
     () => new Map(project.photos.map((photo) => [photo.id, photo])),
+    [project.photos],
+  );
+  const scenePhotos = useMemo(
+    () =>
+      new Map(
+        project.photos.map((photo) => [
+          photo.id,
+          {
+            previewUrl: photo.previewUrl,
+            thumbUrl: photo.thumbUrl,
+            widthPx: photo.width,
+            heightPx: photo.height,
+          },
+        ]),
+      ),
     [project.photos],
   );
 
@@ -921,6 +320,7 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
       if (event.key !== "Escape") return;
       setCropModeId(null);
       setCropPreview(null);
+      setCropDraft(null);
       cropDragRef.current = null;
     }
     window.addEventListener("keydown", onKeyDown);
@@ -928,7 +328,7 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
       window.removeEventListener("keydown", onKeyDown);
       if (cropCommitRef.current) clearTimeout(cropCommitRef.current);
     };
-  }, []);
+  }, [setCropDraft]);
 
   useEffect(() => {
     const transformer = transformerRef.current;
@@ -977,18 +377,31 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
 
   function startCropDrag(element: PhotoFrameElement, event: PointerEvent) {
     const mouse = event.evt as MouseEvent;
+    const crop = cropPreview?.elementId === element.id ? cropPreview.crop : element.crop;
+    const photo = element.photoId ? photos.get(element.photoId) : undefined;
+    const geometry =
+      photo?.width && photo.height
+        ? frameImageGeometry({
+            imageWidthPx: photo.width,
+            imageHeightPx: photo.height,
+            frameWidth: element.w,
+            frameHeight: element.h,
+            crop,
+          })
+        : null;
+    if (!geometry || (geometry.travelX <= 0.05 && geometry.travelY <= 0.05)) {
+      setNotice(t("panLocked"));
+    }
     cropDragRef.current = {
       elementId: element.id,
-      elementW: element.w,
-      elementH: element.h,
       startClientX: mouse.clientX,
       startClientY: mouse.clientY,
-      crop: cropPreview?.elementId === element.id ? cropPreview.crop : element.crop,
+      crop,
+      travelXMm: geometry?.travelX ?? 0,
+      travelYMm: geometry?.travelY ?? 0,
     };
-    setCropPreview({
-      elementId: element.id,
-      crop: cropPreview?.elementId === element.id ? cropPreview.crop : element.crop,
-    });
+    setCropPreview({ elementId: element.id, crop });
+    setCropDraft({ elementId: element.id, crop });
   }
 
   function handleCropMove(event: KonvaEventObject<MouseEvent>) {
@@ -996,14 +409,19 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
     if (!drag) return;
     const dxMm = (event.evt.clientX - drag.startClientX) / scale;
     const dyMm = (event.evt.clientY - drag.startClientY) / scale;
-    setCropPreview({
-      elementId: drag.elementId,
-      crop: {
-        ...drag.crop,
-        x: Math.max(0, Math.min(1, drag.crop.x - dxMm / Math.max(1, drag.elementW))),
-        y: Math.max(0, Math.min(1, drag.crop.y - dyMm / Math.max(1, drag.elementH))),
-      },
-    });
+    const next = {
+      ...drag.crop,
+      panX:
+        drag.travelXMm > 0.05
+          ? Math.max(0, Math.min(1, drag.crop.panX + dxMm / drag.travelXMm))
+          : drag.crop.panX,
+      panY:
+        drag.travelYMm > 0.05
+          ? Math.max(0, Math.min(1, drag.crop.panY + dyMm / drag.travelYMm))
+          : drag.crop.panY,
+    };
+    setCropPreview({ elementId: drag.elementId, crop: next });
+    setCropDraft({ elementId: drag.elementId, crop: next });
   }
 
   function commitCrop() {
@@ -1011,15 +429,18 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
     if (!preview) return;
     updatePhoto(preview.elementId, { crop: preview.crop });
     setCropPreview(null);
+    setCropDraft(null);
     cropDragRef.current = null;
   }
 
   function scheduleCropCommit(next: { elementId: string; crop: Crop }) {
     setCropPreview(next);
+    setCropDraft(next);
     if (cropCommitRef.current) clearTimeout(cropCommitRef.current);
     cropCommitRef.current = setTimeout(() => {
       updatePhoto(next.elementId, { crop: next.crop });
       setCropPreview(null);
+      setCropDraft(null);
       cropCommitRef.current = null;
     }, 500);
   }
@@ -1223,7 +644,10 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
       );
       if (element) {
         const current = cropPreview?.elementId === cropModeId ? cropPreview.crop : element.crop;
-        const nextZoom = Math.max(0.5, Math.min(4, current.zoom * (1 - event.evt.deltaY * 0.0015)));
+        const nextZoom = Math.max(
+          CROP_ZOOM_MIN,
+          Math.min(CROP_ZOOM_MAX, current.zoom * (1 - event.evt.deltaY * 0.0015)),
+        );
         scheduleCropCommit({
           elementId: cropModeId,
           crop: { ...current, zoom: nextZoom },
@@ -1369,12 +793,32 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
   const keepRatio =
     selectedElements.length > 0 &&
     selectedElements.every((element) => element.type === "photo-frame");
+  const trimOriginXMm = activeCanvasView.viewOriginXMm + activeCanvasView.bleedMm;
+  const trimOriginYMm = activeCanvasView.viewOriginYMm + activeCanvasView.bleedMm;
+  const sceneBoxes = sceneElementBoxes(
+    activeSpread,
+    scale,
+    activeCanvasView.viewOriginXMm,
+    activeCanvasView.viewOriginYMm,
+  ).map((box) => ({
+    ...box,
+    x: box.x + pan.x + offset.x,
+    y: box.y + pan.y + offset.y,
+  }));
+  const trimRect = {
+    x: pan.x + offset.x + (trimOriginXMm - activeCanvasView.viewOriginXMm) * scale,
+    y: pan.y + offset.y + (trimOriginYMm - activeCanvasView.viewOriginYMm) * scale,
+    w: (activeCanvasView.viewWidthMm - activeCanvasView.bleedMm * 2) * scale,
+    h: (activeCanvasView.viewHeightMm - activeCanvasView.bleedMm * 2) * scale,
+  };
 
   return (
     <div
       ref={containerRef}
       className="relative h-full w-full touch-none overflow-hidden"
       role="application"
+      data-scene-boxes={JSON.stringify(sceneBoxes)}
+      data-trim-rect={JSON.stringify(trimRect)}
       aria-label="Photo book design canvas"
       tabIndex={-1}
       aria-describedby="canvas-help"
@@ -1443,31 +887,39 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
               shadowOffsetY={8}
               listening={false}
             />
-            {canvasView.pageRects.map((page, index) => (
-              <Group key={`page-${index}-${page.x}-${page.y}`}>
-                <PageBackground spread={spread} page={page} scale={scale} document={document} />
-                <Rect
-                  x={page.x * scale}
-                  y={page.y * scale}
-                  width={page.width * scale}
-                  height={page.height * scale}
-                  stroke="#d6c7b6"
-                  strokeWidth={0.8}
-                  listening={false}
-                />
-              </Group>
-            ))}
-            {view.kind === "cover" && canvasView.pageRects[1] ? (
-              <Rect
-                x={canvasView.pageRects[1].x * scale}
-                y={canvasView.pageRects[1].y * scale}
-                width={canvasView.pageRects[1].width * scale}
-                height={canvasView.pageRects[1].height * scale}
-                fill="#3a3532"
-                opacity={0.14}
-                listening={false}
-              />
-            ) : null}
+            <SpreadScene
+              document={document}
+              spread={spread}
+              scale={scale}
+              pageRects={canvasView.pageRects}
+              photos={scenePhotos}
+              showPageBorder
+              visibleElementIds={new Set(visibleElements.map((element) => element.id))}
+              chrome={{
+                dpiBadges: true,
+                cropModeId,
+                editingTextId,
+                lowQuality,
+                gutterGuide: true,
+              }}
+              overrides={{ crop: cropPreview ?? cropDraft, adjustments: adjustmentPreview }}
+              handlers={{
+                onPointerDown: handlePointerDown,
+                onDragStart: handleDragStart,
+                onDragMove: handleDragMove,
+                onDragEnd: handleDragEnd,
+                onEnterCrop: beginCrop,
+                onEnterEdit: (element, point) => beginTextEditing(element.id, point),
+                register: (id, node) => registerNode(id)(node),
+                draggable: (element) =>
+                  !element.locked &&
+                  !spreadLocked &&
+                  !elementOnEndPaper(element) &&
+                  !spacePressed &&
+                  !middlePressed &&
+                  cropModeId !== element.id,
+              }}
+            />
             {guidesVisible
               ? guides.map((guide) => (
                   <Line
@@ -1520,87 +972,17 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
               visible={false}
               listening={false}
             />
-
-            {visibleElements
-              .slice()
-              .sort((a, b) => a.z - b.z)
-              .map((element) => {
-                const rendered =
-                  element.type === "photo-frame"
-                    ? {
-                        ...element,
-                        crop:
-                          cropPreview?.elementId === element.id
-                            ? cropPreview.crop
-                            : cropDraft?.elementId === element.id
-                              ? cropDraft.crop
-                              : element.crop,
-                        adjustments: adjustmentPreview?.elementIds.includes(element.id)
-                          ? {
-                              ...element.adjustments,
-                              ...adjustmentPreview.adjustments,
-                            }
-                          : element.adjustments,
-                      }
-                    : element;
-                const common = {
-                  scale,
-                  onPointerDown: (event: PointerEvent) => handlePointerDown(element, event),
-                  onDragStart: (event: CanvasDragEvent) => handleDragStart(element, event),
-                  onDragMove: (event: CanvasDragEvent) => handleDragMove(element, event),
-                  onDragEnd: (event: CanvasDragEvent) => handleDragEnd(element, event),
-                  register: registerNode(element.id),
-                  draggable:
-                    !element.locked &&
-                    !spreadLocked &&
-                    !elementOnEndPaper(element) &&
-                    !spacePressed &&
-                    !middlePressed &&
-                    cropModeId !== element.id,
-                };
-                if (rendered.type === "photo-frame") {
-                  return (
-                    <PhotoFrameNode
-                      key={rendered.id}
-                      element={rendered}
-                      photo={rendered.photoId ? photos.get(rendered.photoId) : undefined}
-                      onEnterCrop={() => beginCrop(rendered)}
-                      cropping={cropModeId === rendered.id}
-                      lowQuality={lowQuality}
-                      {...common}
-                    />
-                  );
-                }
-                if (rendered.type === "text") {
-                  return (
-                    <TextNode
-                      key={rendered.id}
-                      element={rendered}
-                      color={resolveAccent(document, rendered.accentSlot, rendered.style.color)}
-                      editing={editingTextId === rendered.id}
-                      onEnterEdit={(point) => beginTextEditing(rendered.id, point)}
-                      {...common}
-                    />
-                  );
-                }
-                if (rendered.type === "shape") {
-                  return (
-                    <ShapeNode
-                      key={rendered.id}
-                      element={rendered}
-                      fill={resolveAccent(document, rendered.accentSlot, rendered.fill)}
-                      {...common}
-                    />
-                  );
-                }
-                if (rendered.type === "sticker") {
-                  return <StickerNode key={rendered.id} element={rendered} {...common} />;
-                }
-                if (rendered.type === "qr-code") {
-                  return <QrCodeNode key={rendered.id} element={rendered} {...common} />;
-                }
-                return null;
-              })}
+            {view.kind === "cover" && canvasView.pageRects[1] ? (
+              <Rect
+                x={canvasView.pageRects[1].x * scale}
+                y={canvasView.pageRects[1].y * scale}
+                width={canvasView.pageRects[1].width * scale}
+                height={canvasView.pageRects[1].height * scale}
+                fill="#3a3532"
+                opacity={0.14}
+                listening={false}
+              />
+            ) : null}
             {spreadLocked ? (
               <Group listening={false}>
                 <Rect

@@ -598,7 +598,6 @@ export function EditorOverview({
                             entry.kind === "interior" && document.product.binding !== "layflat"
                           }
                           label={entry.title}
-                          maxEdge={900}
                         />
                       </div>
                       <div className="mt-1.5 flex min-w-0 items-center gap-1.5 px-1 pb-0.5">

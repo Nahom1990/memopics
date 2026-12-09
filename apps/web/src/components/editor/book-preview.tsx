@@ -3,16 +3,9 @@
 import {
   coverGeometry,
   interiorGeometry,
-  pointsToMm,
-  resolveAccent,
-  resolveBackgroundColour,
-  type DocumentElement,
   type PhotoBookDocument,
-  type PhotoFrameElement,
   type Spread,
 } from "@photobook/document";
-import { patternDataUrl, stickerDataUrl } from "@photobook/layout";
-import QRCode from "qrcode";
 import {
   Component,
   useCallback,
@@ -24,11 +17,11 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { Group, Layer, Stage } from "react-konva";
 
 import { useCopy } from "@/components/client-copy";
 
-import { fontCssStack } from "./editor-fonts";
-import { useAdjustedImage } from "./use-adjusted-image";
+import { SpreadScene, sceneElementBoxes, type ScenePhoto } from "./book-scene";
 import { useMediaQuery } from "./use-media-query";
 
 interface Frame {
@@ -53,27 +46,8 @@ function frameFor(document: PhotoBookDocument, spread: Spread): Frame {
       heightMm: cover.backRect.height,
       originXMm: left,
       originYMm: top,
-      pageRects: [
-        {
-          x: cover.backRect.x - left,
-          y: 0,
-          width: cover.backRect.width,
-          height: cover.backRect.height,
-        },
-        {
-          x: cover.spineRect.x - left,
-          y: 0,
-          width: cover.spineRect.width,
-          height: cover.spineRect.height,
-        },
-        {
-          x: cover.frontRect.x - left,
-          y: 0,
-          width: cover.frontRect.width,
-          height: cover.frontRect.height,
-        },
-      ],
-      spineXMm: cover.backRect.width,
+      pageRects: cover.pageRects.map((rect) => ({ ...rect })),
+      spineXMm: cover.spineRect.x + cover.spineRect.width / 2 - left,
       kind: "cover",
     };
   }
@@ -88,249 +62,6 @@ function frameFor(document: PhotoBookDocument, spread: Spread): Frame {
   };
 }
 
-function useQr(value: string, foreground: string, background: string): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    let active = true;
-    QRCode.toDataURL(value, {
-      errorCorrectionLevel: "M",
-      margin: 1,
-      width: 384,
-      color: { dark: foreground, light: background },
-    })
-      .then((next) => {
-        if (active) setUrl(next);
-      })
-      .catch(() => {
-        if (active) setUrl(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [value, foreground, background]);
-  return url;
-}
-
-function PreviewCanvas({
-  canvas,
-  className,
-  style,
-}: {
-  canvas: HTMLCanvasElement | null;
-  className?: string;
-  style?: React.CSSProperties;
-}) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const target = ref.current;
-    if (!target) return;
-    target.width = canvas?.width ?? 1;
-    target.height = canvas?.height ?? 1;
-    const context = target.getContext("2d");
-    if (!context) return;
-    context.clearRect(0, 0, target.width, target.height);
-    if (canvas) context.drawImage(canvas, 0, 0);
-    target.style.visibility = canvas ? "visible" : "hidden";
-  }, [canvas]);
-  return <canvas ref={ref} className={className} style={style} aria-hidden />;
-}
-
-function PreviewPhoto({
-  element,
-  url,
-  frame,
-  maxEdge,
-  quality,
-}: {
-  element: PhotoFrameElement;
-  url: string | null;
-  frame: Frame;
-  maxEdge: number;
-  quality: "full" | "low";
-}) {
-  const widthPercent = (element.w / frame.widthMm) * 100;
-  const heightPercent = (element.h / frame.heightMm) * 100;
-  const { canvas } = useAdjustedImage(url, element.adjustments, {
-    maxEdge,
-    quality,
-  });
-  if (!canvas) {
-    return (
-      <div
-        className="bg-sand-200 absolute overflow-hidden rounded-[2px]"
-        style={{
-          left: `${((element.x - frame.originXMm) / frame.widthMm) * 100}%`,
-          top: `${((element.y - frame.originYMm) / frame.heightMm) * 100}%`,
-          width: `${widthPercent}%`,
-          height: `${heightPercent}%`,
-          transform: `rotate(${element.rotation}deg)`,
-          opacity: element.opacity,
-          zIndex: element.z + 1,
-        }}
-      />
-    );
-  }
-  const imageAspect = canvas.width / Math.max(1, canvas.height);
-  const frameAspect = element.w / Math.max(1, element.h);
-  const coverWidth = imageAspect > frameAspect ? (imageAspect / frameAspect) * 100 : 100;
-  const coverHeight = imageAspect > frameAspect ? 100 : (frameAspect / imageAspect) * 100;
-  const zoom = Math.max(1, element.crop.zoom);
-  const renderedWidth = coverWidth * zoom;
-  const renderedHeight = coverHeight * zoom;
-  const left = -(renderedWidth - 100) * element.crop.x;
-  const top = -(renderedHeight - 100) * element.crop.y;
-  return (
-    <div
-      className="absolute overflow-hidden"
-      style={{
-        left: `${((element.x - frame.originXMm) / frame.widthMm) * 100}%`,
-        top: `${((element.y - frame.originYMm) / frame.heightMm) * 100}%`,
-        width: `${widthPercent}%`,
-        height: `${heightPercent}%`,
-        transform: `rotate(${element.rotation}deg)`,
-        opacity: element.opacity,
-        zIndex: element.z + 1,
-        borderRadius: element.border.widthMm > 0 ? `${element.border.widthMm}mm` : 0,
-        border:
-          element.border.widthMm > 0
-            ? `${element.border.widthMm}mm solid ${element.border.color}`
-            : undefined,
-        boxShadow: element.shadow ? "0 6px 18px rgba(31,26,23,0.25)" : undefined,
-      }}
-    >
-      <PreviewCanvas
-        canvas={canvas}
-        style={{
-          position: "absolute",
-          left: `${left}%`,
-          top: `${top}%`,
-          width: `${renderedWidth}%`,
-          height: `${renderedHeight}%`,
-          transform: `rotate(${element.crop.straighten ?? 0}deg) scaleX(${element.crop.flipX ? -1 : 1}) scaleY(${element.crop.flipY ? -1 : 1})`,
-        }}
-      />
-    </div>
-  );
-}
-
-function PreviewElement({
-  element,
-  document,
-  frame,
-  photoUrl,
-  maxEdge,
-  quality,
-}: {
-  element: DocumentElement;
-  document: PhotoBookDocument;
-  frame: Frame;
-  photoUrl: (id: string) => string | null;
-  maxEdge: number;
-  quality: "full" | "low";
-}) {
-  const shared: React.CSSProperties = {
-    left: `${((element.x - frame.originXMm) / frame.widthMm) * 100}%`,
-    top: `${((element.y - frame.originYMm) / frame.heightMm) * 100}%`,
-    width: `${(element.w / frame.widthMm) * 100}%`,
-    height: `${(element.h / frame.heightMm) * 100}%`,
-    transform: `rotate(${element.rotation}deg)`,
-    opacity: element.opacity,
-    zIndex: element.z + 1,
-  };
-  if (element.type === "photo-frame") {
-    return (
-      <PreviewPhoto
-        element={element}
-        url={element.photoId ? photoUrl(element.photoId) : null}
-        frame={frame}
-        maxEdge={maxEdge}
-        quality={quality}
-      />
-    );
-  }
-  if (element.type === "text") {
-    const color = resolveAccent(document, element.accentSlot, element.style.color);
-    return (
-      <div
-        className="absolute overflow-hidden whitespace-pre-wrap"
-        style={{
-          ...shared,
-          color,
-          fontFamily: fontCssStack(element.style.fontFamily, element.style.fontFallbackFamily),
-          fontWeight: element.style.weight,
-          fontStyle: element.style.italic ? "italic" : "normal",
-          textAlign: element.style.align,
-          lineHeight: element.style.lineHeight,
-          letterSpacing: `${(pointsToMm(element.style.letterSpacingPt) / frame.heightMm) * 100}cqh`,
-          fontSize: `${(pointsToMm(element.style.fontSizePt) / frame.heightMm) * 100}cqh`,
-          display: "flex",
-          flexDirection: "column",
-          justifyContent:
-            element.style.verticalAlign === "middle"
-              ? "center"
-              : element.style.verticalAlign === "bottom"
-                ? "flex-end"
-                : "flex-start",
-          textShadow: element.style.shadow ? "0 1px 3px rgba(31,26,23,0.3)" : undefined,
-          wordBreak: "break-word",
-        }}
-      >
-        {element.content}
-      </div>
-    );
-  }
-  if (element.type === "shape") {
-    const fill = resolveAccent(document, element.accentSlot, element.fill);
-    return (
-      <div
-        className="absolute"
-        style={{
-          ...shared,
-          backgroundColor: fill,
-          border:
-            element.strokeWidthMm > 0
-              ? `${(element.strokeWidthMm / frame.heightMm) * 100}cqh solid ${element.stroke}`
-              : undefined,
-          borderRadius:
-            element.shape === "ellipse"
-              ? "9999px"
-              : `${(element.radiusMm / frame.heightMm) * 100}cqh`,
-        }}
-      />
-    );
-  }
-  if (element.type === "sticker") {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={stickerDataUrl(element.assetId, element.tint)}
-        alt=""
-        className="absolute object-contain"
-        style={shared}
-        draggable={false}
-      />
-    );
-  }
-  if (element.type === "qr-code") {
-    return <PreviewQr element={element} style={shared} />;
-  }
-  return null;
-}
-
-function PreviewQr({
-  element,
-  style,
-}: {
-  element: { url: string; foreground: string; background: string };
-  style: React.CSSProperties;
-}) {
-  const url = useQr(element.url, element.foreground, element.background);
-  if (!url) return null;
-  // The QR image is generated locally as a data URL; next/image cannot optimise it.
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={url} alt="" className="absolute" style={style} draggable={false} />;
-}
-
 export function SpreadView({
   document,
   spread,
@@ -339,7 +70,6 @@ export function SpreadView({
   closedCoverOnly,
   className,
   style,
-  maxEdge = 1400,
   quality = "full",
 }: {
   document: PhotoBookDocument;
@@ -349,7 +79,6 @@ export function SpreadView({
   closedCoverOnly?: boolean;
   className?: string;
   style?: React.CSSProperties;
-  maxEdge?: number;
   quality?: "full" | "low";
 }) {
   const baseFrame = useMemo(() => frameFor(document, spread), [document, spread]);
@@ -359,75 +88,97 @@ export function SpreadView({
     if (!front) return baseFrame;
     return {
       ...baseFrame,
-      originXMm: baseFrame.originXMm + front.x,
+      originXMm: front.x,
       widthMm: front.width,
-      pageRects: baseFrame.pageRects.map((rect) => ({ ...rect, x: rect.x - front.x })),
+      heightMm: front.height,
+      spineXMm: null,
     };
   }, [baseFrame, closedCoverOnly]);
-  const background = spread.background;
-  const resolved = resolveBackgroundColour(document, background);
-  const baseColour =
-    background.type === "color" || background.type === "pattern"
-      ? (resolved ?? background.color)
-      : "#fffaf4";
-  const backgroundStyle: React.CSSProperties =
-    background.type === "pattern"
-      ? {
-          backgroundColor: "#fffaf4",
-          backgroundImage: `url("${patternDataUrl(background.patternId, baseColour)}")`,
-          backgroundSize: `${background.scale * 80}px`,
-        }
-      : { backgroundColor: background.type === "color" ? baseColour : "#fffaf4" };
+  const visibleElementIds = useMemo(() => {
+    if (!closedCoverOnly) return null;
+    const front = baseFrame.pageRects[2];
+    if (!front) return null;
+    return new Set(
+      spread.elements
+        .filter((element) => {
+          const center = element.x + element.w / 2;
+          return center >= front.x && center <= front.x + front.width;
+        })
+        .map((element) => element.id),
+    );
+  }, [baseFrame.pageRects, closedCoverOnly, spread.elements]);
+  const photos = useMemo(() => {
+    const ids = new Set<string>();
+    for (const element of spread.elements) {
+      if (element.type === "photo-frame" && element.photoId) ids.add(element.photoId);
+    }
+    return new Map<string, ScenePhoto>([...ids].map((id) => [id, { previewUrl: photoUrl(id) }]));
+  }, [photoUrl, spread.elements]);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
 
-  const visible = closedCoverOnly
-    ? spread.elements.filter((element) => {
-        const center = element.x + element.w / 2;
-        const front = baseFrame.pageRects[2];
-        if (!front) return true;
-        const left = baseFrame.originXMm + front.x;
-        return center >= left && center <= left + front.width;
-      })
-    : spread.elements;
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const update = () => {
+      const rect = host.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) return;
+      setSize((current) =>
+        Math.abs(current.width - rect.width) < 1 && Math.abs(current.height - rect.height) < 1
+          ? current
+          : { width: rect.width, height: rect.height },
+      );
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
+  const scale = size.width > 0 ? size.width / frame.widthMm : 0;
+  const boxes = useMemo(
+    () =>
+      scale > 0
+        ? sceneElementBoxes(spread, scale, frame.originXMm, frame.originYMm).filter(
+            (box) => !visibleElementIds || visibleElementIds.has(box.id),
+          )
+        : [],
+    [frame.originXMm, frame.originYMm, scale, spread, visibleElementIds],
+  );
 
   return (
     <div
+      ref={hostRef}
+      data-preview-frame={`${frame.widthMm}x${frame.heightMm}`}
+      data-scene-boxes={JSON.stringify(boxes)}
       className={`relative overflow-hidden rounded-[2px] bg-cream shadow-lift ${className ?? ""}`}
       style={{
         aspectRatio: `${frame.widthMm} / ${frame.heightMm}`,
-        containerType: "size",
-        ...backgroundStyle,
         ...style,
       }}
     >
-      {frame.pageRects.map((page, index) => (
-        <div
-          key={`page-${index}`}
-          className="absolute border border-ink-950/5"
-          style={{
-            left: `${(page.x / frame.widthMm) * 100}%`,
-            top: `${(page.y / frame.heightMm) * 100}%`,
-            width: `${(page.width / frame.widthMm) * 100}%`,
-            height: `${(page.height / frame.heightMm) * 100}%`,
-            backgroundColor: background.type === "color" ? `${baseColour}` : undefined,
-            opacity: background.type === "color" ? background.opacity : 1,
-            zIndex: 0,
-          }}
-        />
-      ))}
-      {visible
-        .slice()
-        .sort((left, right) => left.z - right.z)
-        .map((element) => (
-          <PreviewElement
-            key={element.id}
-            element={element}
-            document={document}
-            frame={frame}
-            photoUrl={photoUrl}
-            maxEdge={maxEdge}
-            quality={quality}
-          />
-        ))}
+      {size.width > 0 ? (
+        <Stage width={size.width} height={size.height} listening={false}>
+          <Layer>
+            <Group x={-frame.originXMm * scale} y={-frame.originYMm * scale}>
+              <SpreadScene
+                document={document}
+                spread={spread}
+                scale={scale}
+                pageRects={baseFrame.pageRects}
+                photos={photos}
+                visibleElementIds={visibleElementIds}
+                chrome={{
+                  dpiBadges: false,
+                  cropModeId: null,
+                  editingTextId: null,
+                  lowQuality: quality === "low",
+                }}
+              />
+            </Group>
+          </Layer>
+        </Stage>
+      ) : null}
       {showGutter && frame.spineXMm !== null ? (
         <div
           className="pointer-events-none absolute inset-y-0 w-8 -translate-x-1/2 bg-gradient-to-r from-transparent via-ink-950/10 to-transparent"
@@ -446,7 +197,6 @@ export function FitSpread({
   showGutter,
   closedCoverOnly,
   label,
-  maxEdge = 1400,
   quality = "full",
 }: {
   document: PhotoBookDocument;
@@ -455,7 +205,6 @@ export function FitSpread({
   showGutter: boolean;
   closedCoverOnly?: boolean;
   label: string;
-  maxEdge?: number;
   quality?: "full" | "low";
 }) {
   const frame = useMemo(() => frameFor(document, spread), [document, spread]);
@@ -492,7 +241,6 @@ export function FitSpread({
           photoUrl={photoUrl}
           showGutter={showGutter}
           closedCoverOnly={closedCoverOnly ?? false}
-          maxEdge={maxEdge}
           quality={quality}
           style={{ width: size.width, height: size.height }}
         />
