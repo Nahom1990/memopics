@@ -131,7 +131,7 @@ export type DocumentCommand =
       type: "replace-photo-frames";
       spreadId: string;
       removeElementIds: string[];
-      elements: PhotoFrameElement[];
+      elements: DocumentElement[];
       layoutId?: string;
       assets?: Record<string, Asset>;
     }
@@ -571,7 +571,9 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
         next.z = nextZ;
         nextZ += 1;
         spread.elements.push(next);
-        ensurePhotoAsset(document, next.photoId, command.assets?.[next.photoId ?? ""]);
+        if (next.type === "photo-frame") {
+          ensurePhotoAsset(document, next.photoId, command.assets?.[next.photoId ?? ""]);
+        }
       }
       if (command.layoutId) spread.layoutId = command.layoutId;
       return;
@@ -773,6 +775,8 @@ export function photoElement(
       w: 1,
       h: 1,
       zoom: 1,
+      panX: 0.5,
+      panY: 0.5,
       straighten: 0,
       flipX: false,
       flipY: false,

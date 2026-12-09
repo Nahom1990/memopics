@@ -12,6 +12,7 @@ import {
   fixCropForFace,
   flipCrop,
   frameDpi,
+  frameImageGeometry,
   resetCrop,
   setCropStraighten,
   setCropZoom,
@@ -30,6 +31,14 @@ describe("crop math", () => {
     expect(visibleCropWindow(crop).w).toBeCloseTo(0.5);
   });
 
+  it("keeps pan independent of the source crop rectangle", () => {
+    const crop = clampCrop({ w: 1, h: 1, panX: 1, panY: 0.25 });
+    expect(crop.panX).toBe(1);
+    expect(crop.panY).toBe(0.25);
+    expect(clampCrop({ panX: -2, panY: 3 })).toMatchObject({ panX: 0, panY: 1 });
+    expect(defaultCrop).toMatchObject({ panX: 0.5, panY: 0.5 });
+  });
+
   it("applies every aspect preset with the requested visible pixel ratio", () => {
     for (const preset of cropAspectPresets) {
       if (preset.ratio === null) continue;
@@ -41,6 +50,13 @@ describe("crop math", () => {
       expect(crop.y + crop.h).toBeLessThanOrEqual(1.0001);
       expect(cropAspect(crop, image.width, image.height)).toBeCloseTo(preset.ratio, 4);
     }
+  });
+
+  it("resets to the full image for the original preset and has no no-op free preset", () => {
+    const cropped = clampCrop({ x: 0.2, y: 0.3, w: 0.4, h: 0.5, zoom: 2 });
+    const original = applyCropAspect(cropped, "original", image.width, image.height);
+    expect(original).toMatchObject({ x: 0, y: 0, w: 1, h: 1, zoom: 1, panX: 0.5, panY: 0.5 });
+    expect(cropAspectPresets.map((preset) => preset.id)).not.toContain("free");
   });
 
   it("keeps a centred crop centre when changing aspect", () => {
@@ -81,6 +97,78 @@ describe("crop math", () => {
     expect(status.cutFaces).toHaveLength(1);
     const fixed = fixCropForFace(crop, face);
     expect(faceCropStatus(fixed, [face]).cutsFace).toBe(false);
+  });
+});
+
+describe("frame image geometry", () => {
+  const geometry = (frameWidth: number, frameHeight: number, crop = defaultCrop) =>
+    frameImageGeometry({
+      imageWidthPx: 3000,
+      imageHeightPx: 2000,
+      frameWidth,
+      frameHeight,
+      crop,
+    });
+
+  it("locks an exact-aspect image at zoom one", () => {
+    const result = geometry(300, 200);
+    expect(result.travelX).toBeCloseTo(0, 4);
+    expect(result.travelY).toBeCloseTo(0, 4);
+    expect(result.offsetX).toBe(0);
+    expect(result.offsetY).toBe(0);
+  });
+
+  it("allows travel only on the overflowing axis", () => {
+    const result = geometry(200, 200);
+    expect(result.travelX).toBeGreaterThan(1);
+    expect(result.travelY).toBeCloseTo(0, 4);
+    expect(result.offsetX).toBe(0);
+    const left = geometry(200, 200, clampCrop({ panX: 0 }));
+    expect(left.offsetX).toBeLessThan(0);
+    const right = geometry(200, 200, clampCrop({ panX: 1 }));
+    expect(right.offsetX).toBeGreaterThan(0);
+  });
+
+  it("opens both axes when zooming in", () => {
+    const result = geometry(300, 200, clampCrop({ zoom: 2 }));
+    expect(result.travelX).toBeGreaterThan(1);
+    expect(result.travelY).toBeGreaterThan(1);
+  });
+
+  it("recomputes travel for straighten without exposing frame corners", () => {
+    const result = geometry(300, 200, clampCrop({ straighten: 12 }));
+    expect(result.travelX).toBeGreaterThanOrEqual(0);
+    expect(result.travelY).toBeGreaterThanOrEqual(0);
+    const corners = [
+      [-150, -100],
+      [150, -100],
+      [150, 100],
+      [-150, 100],
+    ] as const;
+    for (const panX of [0, 0.5, 1]) {
+      for (const panY of [0, 0.5, 1]) {
+        const value = geometry(300, 200, clampCrop({ straighten: 12, panX, panY }));
+        const cos = Math.cos(value.angleRadians);
+        const sin = Math.sin(value.angleRadians);
+        for (const [px, py] of corners) {
+          const dx = px - value.offsetX;
+          const dy = py - value.offsetY;
+          const qx = cos * dx + sin * dy;
+          const qy = -sin * dx + cos * dy;
+          expect(Math.abs(qx)).toBeLessThanOrEqual(value.sourceWidth / 2 + 0.001);
+          expect(Math.abs(qy)).toBeLessThanOrEqual(value.sourceHeight / 2 + 0.001);
+        }
+      }
+    }
+  });
+
+  it("uses the source crop aspect and ignores flip for travel", () => {
+    const square = applyCropAspect(defaultCrop, "square", 3000, 2000);
+    const result = geometry(300, 200, square);
+    expect(result.travelY).toBeGreaterThan(1);
+    const flipped = geometry(300, 200, clampCrop({ ...square, flipX: true, flipY: true }));
+    expect(flipped.travelX).toBeCloseTo(result.travelX, 6);
+    expect(flipped.travelY).toBeCloseTo(result.travelY, 6);
   });
 });
 

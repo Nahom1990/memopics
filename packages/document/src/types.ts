@@ -27,6 +27,9 @@ export const cropSchema = z.object({
   w: z.number().positive().max(1).default(1),
   h: z.number().positive().max(1).default(1),
   zoom: z.number().positive().max(10).default(1),
+  /** Pan of the cropped image inside its frame, 0 = top/left, 1 = bottom/right. */
+  panX: z.number().min(0).max(1).default(0.5),
+  panY: z.number().min(0).max(1).default(0.5),
   /** Straighten angle in degrees, -15..15. */
   straighten: z.number().min(-15).max(15).default(0),
   flipX: z.boolean().default(false),

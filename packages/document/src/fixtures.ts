@@ -12,7 +12,7 @@ const photoFrame = (id: string, photoId: string, x = 20, y = 20) => ({
   locked: false,
   opacity: 1,
   photoId,
-  crop: { x: 0, y: 0, w: 1, h: 1, zoom: 1 },
+  crop: { x: 0, y: 0, w: 1, h: 1, zoom: 1, panX: 0.5, panY: 0.5 },
   adjustments: {
     brightness: 0,
     contrast: 0,

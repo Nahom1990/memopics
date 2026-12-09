@@ -1,5 +1,5 @@
 import { coverGeometry, interiorGeometry, type CanvasGeometry, type RectMm } from "./units";
-import { frameDpi } from "./crop";
+import { faceCropStatus, frameDpi, frameImageGeometry } from "./crop";
 import { isPhotoFrame, type DocumentElement, type PhotoBookDocument, type Spread } from "./types";
 import {
   coverWrapFits,
@@ -130,6 +130,50 @@ function safeRectForPage(
     width: Math.max(0, rect.width - leftInset - rightInset),
     height: Math.max(0, rect.height - geometry.safeMm * 2),
   };
+}
+
+function transformedFaceRects(
+  document: PhotoBookDocument,
+  element: DocumentElement & { type: "photo-frame" },
+): RectMm[] {
+  if (!element.photoId) return [];
+  const asset = document.assets[element.photoId];
+  if (!asset?.faceBoxes || asset.faceBoxes.length === 0) return [];
+  const geometry = frameImageGeometry({
+    imageWidthPx: asset.widthPx,
+    imageHeightPx: asset.heightPx,
+    frameWidth: element.w,
+    frameHeight: element.h,
+    crop: element.crop,
+  });
+  const cos = Math.cos(geometry.angleRadians);
+  const sin = Math.sin(geometry.angleRadians);
+  const projected = asset.faceBoxes.flatMap((face) => {
+    const status = faceCropStatus(element.crop, [face]);
+    if (!status.containsFace && !status.cutsFace) return [];
+    const x = element.crop.flipX ? 1 - (face.x + face.w) : face.x;
+    const y = element.crop.flipY ? 1 - (face.y + face.h) : face.y;
+    const corners = [
+      [x, y],
+      [x + face.w, y],
+      [x + face.w, y + face.h],
+      [x, y + face.h],
+    ] as const;
+    const points = corners.map(([nx, ny]) => {
+      const localX = geometry.imageX + nx * geometry.imageWidth;
+      const localY = geometry.imageY + ny * geometry.imageHeight;
+      return {
+        x: element.x + element.w / 2 + geometry.offsetX + cos * localX - sin * localY,
+        y: element.y + element.h / 2 + geometry.offsetY + sin * localX + cos * localY,
+      };
+    });
+    const left = Math.min(...points.map((point) => point.x));
+    const top = Math.min(...points.map((point) => point.y));
+    const right = Math.max(...points.map((point) => point.x));
+    const bottom = Math.max(...points.map((point) => point.y));
+    return [{ x: left, y: top, width: right - left, height: bottom - top }];
+  });
+  return projected;
 }
 
 function allSpreads(document: PhotoBookDocument): Spread[] {
@@ -398,6 +442,52 @@ export function preflight(
               pageIndex,
               elementId: element.id,
               fixable: true,
+            });
+          }
+        }
+      }
+
+      if (
+        spread.kind === "interior" &&
+        document.product.binding === "hardcover" &&
+        interiorGeometryValue.pagesPerSpread === 2
+      ) {
+        const fold = interiorGeometryValue.spreadWidthMm / 2;
+        const crossesFold = (rect: RectMm) => rect.x < fold && rect.x + rect.width > fold;
+        if (
+          element.type === "text" &&
+          (element.style.textStyle === "title" || element.style.textStyle === "subtitle") &&
+          textHasContent(element) &&
+          crossesFold(elementBox)
+        ) {
+          push(issues, {
+            code: "text-crosses-fold",
+            severity: "warning",
+            message: "Important text crosses the centre fold and can disappear in the gutter.",
+            remedy: "Move the text fully onto one page, or keep it outside the gutter guide.",
+            path: `${path}.fold`,
+            spreadId: spread.id,
+            pageIndex,
+            elementId: element.id,
+            fixable: true,
+            meta: { foldMm: fold },
+          });
+        }
+        if (isPhotoFrame(element) && crossesFold(elementBox)) {
+          const faces = transformedFaceRects(document, element);
+          if (faces.some(crossesFold)) {
+            push(issues, {
+              code: "face-crosses-fold",
+              severity: "warning",
+              message: "A face crosses the centre fold and can fall into the gutter.",
+              remedy: "Pan or crop the photo so the face sits on one side of the fold.",
+              path: `${path}.faces.fold`,
+              spreadId: spread.id,
+              pageIndex,
+              elementId: element.id,
+              photoId: element.photoId ?? undefined,
+              fixable: true,
+              meta: { foldMm: fold },
             });
           }
         }

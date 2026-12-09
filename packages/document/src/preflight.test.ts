@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   coverGeometry,
   createStarterDocument,
+  interiorGeometry,
   orderGate,
   preflight,
   summarisePreflight,
   textElement,
+  photoElement,
   type PhotoBookDocument,
 } from "./index";
 import { defaultProductRules, type ProductConfig } from "@photobook/projects";
@@ -106,6 +108,30 @@ describe("preflight rules", () => {
     expect(preflight(documentAtDpi(180)).some((issue) => issue.code === "caution-dpi")).toBe(true);
   });
 
+  it("measures DPI against the full spread width for one frame across the fold", () => {
+    const document = cleanDocument();
+    const spread = document.spreads[firstInteriorSpreadIndex(document)]!;
+    const geometry = interiorGeometry(document);
+    const asset = document.assets[Object.keys(document.assets)[0]!]!;
+    spread.elements = [
+      photoElement({
+        id: "wide-frame",
+        photoId: asset.photoId,
+        x: 0,
+        y: 0,
+        w: geometry.spreadWidthMm,
+        h: geometry.spreadHeightMm,
+      }),
+    ];
+    asset.widthPx = Math.round((geometry.pageWidthMm / 25.4) * 200);
+    asset.heightPx = Math.round((geometry.spreadHeightMm / 25.4) * 200);
+    const issue = preflight(document).find(
+      (entry) => entry.elementId === "wide-frame" && entry.code === "low-dpi",
+    );
+    expect(issue).toBeDefined();
+    expect(Number(issue?.meta?.dpi)).toBeLessThan(150);
+  });
+
   it("flags repeated use of one photo", () => {
     const document = cleanDocument();
     const photoId = Object.keys(document.assets)[0]!;
@@ -158,6 +184,62 @@ describe("preflight rules", () => {
     tiny.style.fontSizePt = 5;
     spread.elements.push(tiny);
     expect(codes(document)).toContain("text-too-small");
+  });
+
+  it("flags important text crossing the fold, but not body text", () => {
+    const document = cleanDocument();
+    const spread = document.spreads[firstInteriorSpreadIndex(document)]!;
+    const geometry = interiorGeometry(document);
+    const fold = geometry.spreadWidthMm / 2;
+    const title = textElement({
+      id: "fold-title",
+      x: fold - 20,
+      y: 30,
+      w: 40,
+      h: 20,
+      content: "Across the fold",
+    });
+    title.style.textStyle = "title";
+    spread.elements.push(title);
+    const body = textElement({
+      id: "fold-body",
+      x: fold - 20,
+      y: 60,
+      w: 40,
+      h: 20,
+      content: "Body copy",
+    });
+    spread.elements.push(body);
+    const issues = preflight(document);
+    expect(
+      issues.some(
+        (issue) => issue.elementId === "fold-title" && issue.code === "text-crosses-fold",
+      ),
+    ).toBe(true);
+    expect(
+      issues.some((issue) => issue.elementId === "fold-body" && issue.code === "text-crosses-fold"),
+    ).toBe(false);
+  });
+
+  it("flags faces crossing the fold only when the asset has face boxes", () => {
+    const document = cleanDocument();
+    const spread = document.spreads[firstInteriorSpreadIndex(document)]!;
+    const geometry = interiorGeometry(document);
+    const asset = document.assets[Object.keys(document.assets)[0]!]!;
+    spread.elements = [
+      photoElement({
+        id: "spread-wide-frame",
+        photoId: asset.photoId,
+        x: 0,
+        y: 0,
+        w: geometry.spreadWidthMm,
+        h: geometry.spreadHeightMm,
+      }),
+    ];
+    asset.faceBoxes = null;
+    expect(codes(document)).not.toContain("face-crosses-fold");
+    asset.faceBoxes = [{ x: 0.4, y: 0.35, w: 0.2, h: 0.2 }];
+    expect(codes(document)).toContain("face-crosses-fold");
   });
 
   it("flags a missing cover title", () => {
