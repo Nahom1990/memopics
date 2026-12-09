@@ -9,6 +9,18 @@ export interface LayoutFrame {
   h: number;
 }
 
+export interface LayoutTextSlot extends LayoutFrame {
+  content: string;
+  style?: {
+    fontSizePt?: number;
+    weight?: number;
+    color?: string;
+    align?: "left" | "center" | "right";
+    verticalAlign?: "top" | "middle" | "bottom";
+    shadow?: boolean;
+  };
+}
+
 export interface LayoutDefinition {
   id: string;
   kind: LayoutKind;
@@ -17,6 +29,8 @@ export interface LayoutDefinition {
   orientation: LayoutOrientation;
   tags: string[];
   frames: LayoutFrame[];
+  /** Optional caption or overlay text created with the layout. */
+  textSlots?: LayoutTextSlot[];
   target?: CoverTarget;
 }
 
