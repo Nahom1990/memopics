@@ -90,6 +90,15 @@ export default defineConfig({
       },
     },
     {
+      name: "round2",
+      testMatch: /editor-round2\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: "chrome",
+        viewport: { width: 1280, height: 900 },
+      },
+    },
+    {
       name: "phone",
       testMatch: /editor-phone\.spec\.ts/,
       use: { ...devices["Pixel 7"], channel: "chrome" },

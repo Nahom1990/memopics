@@ -51,6 +51,7 @@ export async function createProjectWithPhotos(
     dismissTour?: boolean;
     size?: { width: number; height: number };
     pageCount?: number;
+    binding?: "layflat" | "hardcover" | "wireo";
   } = {},
 ): Promise<string> {
   await page.addInitScript(() => {
@@ -65,6 +66,14 @@ export async function createProjectWithPhotos(
     else document.addEventListener("DOMContentLoaded", hide, { once: true });
   });
   await page.goto("/start?template=custom-blank-classic");
+  if (options.binding) {
+    const labels = {
+      layflat: "Lay-flat",
+      hardcover: "Classic hardcover",
+      wireo: "Wire-O",
+    } as const;
+    await page.getByRole("radio", { name: labels[options.binding], exact: true }).check();
+  }
   if (options.pageCount) {
     const pages = page.getByLabel("Page count");
     await pages.fill(String(options.pageCount));
