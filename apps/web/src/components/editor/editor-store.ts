@@ -157,7 +157,7 @@ interface EditorStore {
     layout: LayoutDefinition,
     target?: LayoutTarget,
     availablePhotos?: PhotoAssetInput[],
-  ): void;
+  ): boolean;
   duplicateSelected(): void;
   removeSelected(): void;
   toggleLockSelected(): void;
@@ -583,7 +583,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     );
     if (!geometry) {
       set({ notice: "End papers cannot be edited." });
-      return;
+      return false;
     }
     const element = textElement({
       content,
@@ -614,7 +614,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     );
     if (!geometry) {
       set({ notice: "End papers cannot be edited." });
-      return;
+      return false;
     }
     const element = photoElement({ photoId, ...geometry, w: 90, h: 90 });
     if (
@@ -667,7 +667,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     );
     if (!geometry) {
       set({ notice: "End papers cannot be edited." });
-      return;
+      return false;
     }
     const element = shapeElement(shape, { ...geometry, w: 60, h: 40 });
     if (state.execute({ type: "add-element", spreadId, element })) {
@@ -690,7 +690,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     );
     if (!geometry) {
       set({ notice: "End papers cannot be edited." });
-      return;
+      return false;
     }
     const element = stickerElement(assetId, { ...geometry, w: 40, h: 40, tint });
     if (state.execute({ type: "add-element", spreadId, element })) {
@@ -729,7 +729,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     );
     if (!geometry) {
       set({ notice: "End papers cannot be edited." });
-      return;
+      return false;
     }
     const element = qrCodeElement(url, { ...geometry, w: 40, h: 40 });
     if (state.execute({ type: "add-element", spreadId, element })) {
@@ -896,9 +896,9 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   },
   applyLayout(layout, target, availablePhotos = []) {
     const state = get();
-    if (!state.document) return;
+    if (!state.document) return false;
     const spread = currentSpread(state);
-    if (!spread) return;
+    if (!spread) return false;
     const targetInput = {
       document: state.document,
       view: state.view,
@@ -928,16 +928,16 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
 
     if (state.view.kind === "cover" && layout.kind !== "cover") {
       set({ notice: "Choose a cover layout while the cover is open." });
-      return;
+      return false;
     }
     if (state.view.kind !== "cover" && layout.kind === "cover") {
       set({ notice: "Open the cover to apply a cover layout." });
-      return;
+      return false;
     }
     if (state.view.kind !== "cover" && layout.kind === "spread") {
       if (spread.pages.some((page) => page.endPaper)) {
         set({ notice: "Spread layouts cannot cross a non-editable end paper." });
-        return;
+        return false;
       }
       applyTarget = pageTargetForMode(targetInput, "both");
     }
@@ -946,7 +946,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       applyTarget.pages.some((page) => spread.pages[page]?.endPaper)
     ) {
       set({ notice: "End papers cannot be edited." });
-      return;
+      return false;
     }
 
     const assets = Object.fromEntries(
@@ -970,12 +970,28 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       }
     } else {
       const geometry = interiorGeometry(state.document);
-      for (const page of applyTarget.pages) {
-        const rect = geometry.pageRects[page];
-        if (rect) regions.push({ rect, photos: [] });
+      if (layout.kind === "spread") {
+        const rects = applyTarget.pages
+          .map((page) => geometry.pageRects[page])
+          .filter((rect): rect is NonNullable<typeof rect> => Boolean(rect));
+        if (rects.length > 0) {
+          const left = Math.min(...rects.map((rect) => rect.x));
+          const top = Math.min(...rects.map((rect) => rect.y));
+          const right = Math.max(...rects.map((rect) => rect.x + rect.width));
+          const bottom = Math.max(...rects.map((rect) => rect.y + rect.height));
+          regions.push({
+            rect: { x: left, y: top, width: right - left, height: bottom - top },
+            photos: [],
+          });
+        }
+      } else {
+        for (const page of applyTarget.pages) {
+          const rect = geometry.pageRects[page];
+          if (rect) regions.push({ rect, photos: [] });
+        }
       }
     }
-    if (regions.length === 0) return;
+    if (regions.length === 0) return false;
 
     const removeElementIds: string[] = [];
     for (const region of regions) {
@@ -1001,7 +1017,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     );
 
     let fallbackIndex = 0;
-    const elements = regions.flatMap((region) => {
+    const elements: DocumentElement[] = regions.flatMap((region) => {
       const photos =
         region.photos.length > 0
           ? region.photos
@@ -1017,6 +1033,32 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
         }),
       );
     });
+    if (layout.textSlots?.length && regions.length > 0) {
+      const left = Math.min(...regions.map((region) => region.rect.x));
+      const top = Math.min(...regions.map((region) => region.rect.y));
+      const right = Math.max(...regions.map((region) => region.rect.x + region.rect.width));
+      const bottom = Math.max(...regions.map((region) => region.rect.y + region.rect.height));
+      const rect = { x: left, y: top, width: right - left, height: bottom - top };
+      for (const slot of layout.textSlots) {
+        elements.push(
+          textElement({
+            content: slot.content,
+            x: rect.x + slot.x * rect.width,
+            y: rect.y + slot.y * rect.height,
+            w: Math.max(8, slot.w * rect.width),
+            h: Math.max(8, slot.h * rect.height),
+            style: {
+              ...(slot.style?.fontSizePt ? { fontSizePt: slot.style.fontSizePt } : {}),
+              ...(slot.style?.weight ? { weight: slot.style.weight } : {}),
+              ...(slot.style?.color ? { color: slot.style.color } : {}),
+              ...(slot.style?.align ? { align: slot.style.align } : {}),
+              ...(slot.style?.verticalAlign ? { verticalAlign: slot.style.verticalAlign } : {}),
+              ...(slot.style?.shadow !== undefined ? { shadow: slot.style.shadow } : {}),
+            },
+          }),
+        );
+      }
+    }
 
     if (
       state.execute({
@@ -1029,7 +1071,9 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       })
     ) {
       set({ selectedIds: [] });
+      return true;
     }
+    return false;
   },
 
   duplicateSelected() {

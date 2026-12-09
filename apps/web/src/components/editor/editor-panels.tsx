@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { accentContrastGuidance, defaultThemes } from "@photobook/document";
+import { accentContrastGuidance, defaultThemes, pagesPerSpread } from "@photobook/document";
 import {
   backgroundPatterns,
   layoutPhotoCounts,
@@ -24,7 +24,7 @@ import {
   DialogTitle,
 } from "@photobook/ui";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useCopy } from "@/components/client-copy";
 import {
@@ -42,6 +42,19 @@ import {
   type InteriorPageMode,
 } from "./editor-page-target";
 import { useEditorStore } from "./editor-store";
+import {
+  defaultDirectionFor,
+  filterPhotos,
+  photoFilterCounts,
+  photoFilterKeys,
+  photoViewSortLabelKey,
+  readPhotoView,
+  sortPhotos,
+  writePhotoView,
+  type PhotoFilter,
+  type PhotoSortKey,
+  type PhotoViewState,
+} from "./photo-sort";
 
 const FAVOURITES_KEY = "luma:background-favourites";
 const FEEDBACK_KEY = "luma:layout-feedback";
@@ -101,7 +114,7 @@ export function ImagesPanel({ project }: { project: ProjectDetail }) {
   const addPhoto = useEditorStore((state) => state.addPhoto);
   const detachPhoto = useEditorStore((state) => state.detachPhoto);
   const setNotice = useEditorStore((state) => state.setNotice);
-  const [sort, setSort] = useState<"added" | "name" | "taken">("added");
+  const [viewState, setViewState] = useState<PhotoViewState>(() => readPhotoView(project.id));
   const [hideUsed, setHideUsed] = useState(false);
   const [dense, setDense] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<ProjectPhoto | null>(null);
@@ -121,26 +134,51 @@ export function ImagesPanel({ project }: { project: ProjectDetail }) {
     return counts;
   }, [document]);
 
-  const photos = useMemo(() => {
-    const list = project.photos.filter((photo) => photo.state !== "failed");
-    if (sort === "name") {
-      return list.sort((left, right) => left.filename.localeCompare(right.filename));
-    }
-    if (sort === "taken") {
-      return list.sort((left, right) => {
-        if (!left.capturedAt && !right.capturedAt) return 0;
-        if (!left.capturedAt) return 1;
-        if (!right.capturedAt) return -1;
-        return right.capturedAt.localeCompare(left.capturedAt);
-      });
-    }
-    return list;
-  }, [project.photos, sort]);
-
+  const photos = useMemo(
+    () =>
+      sortPhotos(
+        project.photos.filter((photo) => photo.state !== "failed"),
+        usage,
+        viewState,
+      ),
+    [project.photos, usage, viewState],
+  );
+  const filteredPhotos = useMemo(
+    () => filterPhotos(photos, usage, viewState.filter),
+    [photos, usage, viewState.filter],
+  );
   const visiblePhotos = hideUsed
-    ? photos.filter((photo) => (usage.get(photo.id) ?? 0) === 0)
-    : photos;
+    ? filteredPhotos.filter((photo) => (usage.get(photo.id) ?? 0) === 0)
+    : filteredPhotos;
   const usedPhotos = photos.filter((photo) => (usage.get(photo.id) ?? 0) > 0).length;
+  const filterCounts = useMemo(() => photoFilterCounts(photos, usage), [photos, usage]);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollTopRef = useRef(0);
+
+  useEffect(() => {
+    writePhotoView(project.id, viewState);
+  }, [project.id, viewState]);
+
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+    element.scrollTop = Math.min(scrollTopRef.current, Math.max(0, element.scrollHeight));
+  }, [viewState]);
+
+  function setSortKey(key: PhotoSortKey) {
+    setViewState((current) => ({ ...current, key, direction: defaultDirectionFor(key) }));
+  }
+
+  function toggleDirection() {
+    setViewState((current) => ({
+      ...current,
+      direction: current.direction === "asc" ? "desc" : "asc",
+    }));
+  }
+
+  function setFilter(filter: PhotoFilter) {
+    setViewState((current) => ({ ...current, filter }));
+  }
   const deleteUsage = pendingDelete ? (usage.get(pendingDelete.id) ?? 0) : 0;
 
   async function confirmDelete() {
@@ -168,18 +206,58 @@ export function ImagesPanel({ project }: { project: ProjectDetail }) {
       />
 
       <div className="space-y-2 border-b border-line px-3 py-2">
-        <label className="flex items-center justify-between gap-2 text-[11px] font-medium text-ink-600">
-          <span>{t("sortPhotos")}</span>
-          <select
-            value={sort}
-            onChange={(event) => setSort(event.target.value as typeof sort)}
-            className="min-h-8 rounded-md border border-line bg-surface-raised px-2 text-xs text-ink-900"
-          >
-            <option value="added">{t("sortAdded")}</option>
-            <option value="name">{t("sortName")}</option>
-            <option value="taken">{t("sortTaken")}</option>
-          </select>
-        </label>
+        <div className="space-y-2">
+          <div className="flex items-end gap-1.5">
+            <label className="flex min-w-0 flex-1 flex-col gap-1 text-[11px] font-medium text-ink-600">
+              <span>{t("sortPhotos")}</span>
+              <select
+                value={viewState.key}
+                onChange={(event) => setSortKey(event.target.value as PhotoSortKey)}
+                className="min-h-9 w-full rounded-md border border-line bg-surface-raised px-2 text-xs text-ink-900"
+              >
+                <option value="added">{t("sortAdded")}</option>
+                <option value="taken">{t("sortTaken")}</option>
+                <option value="name">{t("sortName")}</option>
+                <option value="used">{t("sortMostUsed")}</option>
+                <option value="unused">{t("sortUnusedFirst")}</option>
+                <option value="orientation">{t("sortOrientation")}</option>
+                <option value="quality">{t("sortQuality")}</option>
+                <option value="resolution">{t("sortResolution")}</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={toggleDirection}
+              aria-label={viewState.direction === "asc" ? t("sortAscending") : t("sortDescending")}
+              title={viewState.direction === "asc" ? t("sortAscending") : t("sortDescending")}
+              className="inline-flex min-h-9 items-center gap-1 rounded-md border border-line bg-surface-raised px-2 text-xs font-semibold text-ink-800 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+            >
+              <span aria-hidden>{viewState.direction === "asc" ? "↑" : "↓"}</span>
+              <span>{viewState.direction === "asc" ? t("ascending") : t("descending")}</span>
+            </button>
+          </div>
+          <label className="flex flex-col gap-1 text-[11px] font-medium text-ink-600">
+            <span>{t("filterPhotos")}</span>
+            <select
+              value={viewState.filter}
+              onChange={(event) => setFilter(event.target.value as PhotoFilter)}
+              className="min-h-9 w-full rounded-md border border-line bg-surface-raised px-2 text-xs text-ink-900"
+            >
+              {photoFilterKeys.map((filter) => (
+                <option key={filter} value={filter}>
+                  {t(`filter_${filter}`)} ({filterCounts[filter]})
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="sr-only" role="status" aria-live="polite">
+            {t("sortAnnouncement", {
+              sort: t(photoViewSortLabelKey(viewState.key)),
+              direction: viewState.direction === "asc" ? t("ascending") : t("descending"),
+              count: visiblePhotos.length,
+            })}
+          </p>
+        </div>
         <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-ink-600">
           <label className="inline-flex items-center gap-1.5">
             <input
@@ -200,10 +278,20 @@ export function ImagesPanel({ project }: { project: ProjectDetail }) {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-y-auto p-3"
+        onScroll={(event) => {
+          scrollTopRef.current = event.currentTarget.scrollTop;
+        }}
+      >
         {visiblePhotos.length === 0 ? (
           <div className="rounded-lg border border-dashed border-line bg-surface-muted p-4 text-sm text-ink-600">
-            {photos.length === 0 ? t("noPhotos") : t("allPhotosUsed")}
+            {photos.length === 0
+              ? t("noPhotos")
+              : hideUsed
+                ? t("allPhotosUsed")
+                : t("noPhotosMatch")}
           </div>
         ) : (
           <ul className={`grid gap-2 ${dense ? "grid-cols-3" : "grid-cols-2"}`}>
@@ -526,6 +614,18 @@ function LayoutPreview({ layout }: { layout: LayoutDefinition }) {
           }}
         />
       ))}
+      {layout.textSlots?.map((slot, index) => (
+        <span
+          key={`${layout.id}-text-${index}`}
+          className="absolute rounded-[1px] bg-ink-700/35"
+          style={{
+            left: `${slot.x * 100}%`,
+            top: `${(slot.y + slot.h / 2) * 100}%`,
+            width: `${slot.w * 100}%`,
+            height: "1.5px",
+          }}
+        />
+      ))}
     </span>
   );
 }
@@ -547,6 +647,18 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
   >("all");
   const [target, setTarget] = useState<CoverTarget | "all">("all");
   const [rated, setRated] = useState<string | null>(null);
+  const [gutterDismissed, setGutterDismissed] = useState(() => {
+    try {
+      return window.localStorage.getItem(`luma:gutter-warning:${project.id}`) === "dismissed";
+    } catch {
+      return false;
+    }
+  });
+  const binding = project.productConfig?.binding ?? document?.product.binding ?? null;
+  const perfectBound = binding === "hardcover";
+  const wireo = binding === "wireo";
+  const fullSpreadWidthMm = document ? document.product.trimWidthMm * pagesPerSpread(document) : 0;
+  const layoutDpiPx = fullSpreadWidthMm > 0 ? Math.ceil((fullSpreadWidthMm / 25.4) * 200) : 0;
   const targetInput = document
     ? { document, view, pageMode, activePage, lastClickedPage, selectedIds }
     : null;
@@ -576,6 +688,21 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
   }, [resolved?.kind, resolved?.mode, resolved?.label]);
 
   useEffect(() => {
+    // Wire-O is a single-page product; spread layouts cannot be printed.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (wireo && kind === "spread") setKind("one-page");
+  }, [kind, wireo]);
+
+  function dismissGutterWarning() {
+    setGutterDismissed(true);
+    try {
+      window.localStorage.setItem(`luma:gutter-warning:${project.id}`, "dismissed");
+    } catch {
+      // Best-effort dismissal.
+    }
+  }
+
+  useEffect(() => {
     // A spread layout always fills both pages.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (kind === "spread") setInteriorMode("both");
@@ -596,12 +723,12 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
   const filtered = useMemo(
     () =>
       layoutsFor({
-        kind,
+        kind: wireo && kind === "spread" ? "one-page" : kind,
         ...(photoCount === "all" ? {} : { photoCount }),
         orientation,
         ...(kind === "cover" ? { target } : {}),
       }),
-    [kind, photoCount, orientation, target],
+    [kind, photoCount, orientation, target, wireo],
   );
   const counts = layoutPhotoCounts(kind);
   const availablePhotos = project.photos
@@ -630,7 +757,7 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
           {(
             [
               ["one-page", t("layoutOnePage")],
-              ["spread", t("layoutSpread")],
+              ...(wireo ? [] : [["spread", t("layoutSpread")] as const]),
               ["cover", t("layoutCover")],
             ] as const
           ).map(([value, label]) => (
@@ -738,6 +865,22 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
             <p className="mt-1 text-[10px] text-ink-500">{t("defaultTargetHint")}</p>
           ) : null}
         </div>
+        {kind === "spread" && perfectBound && !gutterDismissed ? (
+          <div
+            role="status"
+            className="border-amber-300 bg-amber-50 text-amber-950 flex items-start gap-2 rounded-lg border p-2 text-[11px] leading-relaxed"
+          >
+            <p className="min-w-0 flex-1">{t("gutterWarning")}</p>
+            <button
+              type="button"
+              onClick={dismissGutterWarning}
+              aria-label={t("dismiss")}
+              className="text-amber-950 hover:bg-amber-100 focus-visible:ring-amber-700 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2"
+            >
+              ×
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
@@ -752,10 +895,12 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
                 <button
                   type="button"
                   className="block w-full rounded-lg border border-line bg-surface-raised p-2 text-left hover:border-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                  title={layoutDpiPx > 0 ? t("layoutDpiHint", { px: layoutDpiPx }) : undefined}
                   onClick={() => {
                     if (!applyTarget) return;
-                    applyLayout(layout, applyTarget, availablePhotos);
-                    setNotice(t("layoutAppliedTo", { target: applyTarget.label }));
+                    if (applyLayout(layout, applyTarget, availablePhotos)) {
+                      setNotice(t("layoutAppliedTo", { target: applyTarget.label }));
+                    }
                   }}
                 >
                   <LayoutPreview layout={layout} />

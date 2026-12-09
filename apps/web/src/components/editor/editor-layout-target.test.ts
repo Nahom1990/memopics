@@ -1,5 +1,5 @@
 import { createStarterDocument, interiorGeometry } from "@photobook/document";
-import { layouts } from "@photobook/layout";
+import { layoutById, layouts } from "@photobook/layout";
 import type { ProductConfig } from "@photobook/projects";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -91,6 +91,39 @@ describe("layout page targeting", () => {
     expect(after.elements).not.toEqual(before.elements);
     expect(after.layoutId).toBe(layout.id);
 
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().document!.spreads[1]).toEqual(before);
+  });
+
+  it("applies one spread-wide frame that crosses the fold", () => {
+    useEditorStore.getState().setView({ kind: "interior", index: 1 });
+    const layout = layoutById("spread-1-1")!;
+    const target = pageTargetForMode(input(), "both");
+    useEditorStore.getState().applyLayout(layout, target, photos);
+    const document = useEditorStore.getState().document!;
+    const spread = document.spreads[1]!;
+    const geometry = interiorGeometry(document);
+    const frames = spread.elements.filter((element) => element.type === "photo-frame");
+    expect(frames).toHaveLength(1);
+    const frame = frames[0]!;
+    expect(frame.x).toBeCloseTo(0, 3);
+    expect(frame.w).toBeCloseTo(geometry.spreadWidthMm, 3);
+    expect(frame.x).toBeLessThan(geometry.spreadWidthMm / 2);
+    expect(frame.x + frame.w).toBeGreaterThan(geometry.spreadWidthMm / 2);
+  });
+
+  it("creates caption text slots with the layout and undoes them together", () => {
+    useEditorStore.getState().setView({ kind: "interior", index: 1 });
+    const before = structuredClone(useEditorStore.getState().document!.spreads[1]!);
+    const layout = layoutById("spread-1-3")!;
+    const target = pageTargetForMode(input(), "both");
+    useEditorStore.getState().applyLayout(layout, target, photos);
+    const after = useEditorStore.getState().document!.spreads[1]!;
+    const caption = after.elements.find(
+      (element) => element.type === "text" && element.content === "Add a caption",
+    );
+    expect(caption).toBeDefined();
+    expect(after.elements.filter((element) => element.type === "photo-frame")).toHaveLength(1);
     useEditorStore.getState().undo();
     expect(useEditorStore.getState().document!.spreads[1]).toEqual(before);
   });
