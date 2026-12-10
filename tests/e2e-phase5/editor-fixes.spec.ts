@@ -58,7 +58,12 @@ test.describe("Phase 5 editor fixes", () => {
     );
     expect(fontCount).toBeGreaterThanOrEqual(30);
     await page.getByRole("button", { name: "Amharic" }).click();
-    await expect(page.getByText("Abyssinica SIL").first()).toBeVisible();
+    await expect(
+      page
+        .getByRole("complementary", { name: "Selection tools" })
+        .getByText("Abyssinica SIL")
+        .first(),
+    ).toBeVisible();
     await expectNoSeriousAxeViolations(page);
 
     await page.getByLabel("Edit text on canvas").fill("ሰላም ዓለም");

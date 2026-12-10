@@ -99,6 +99,15 @@ export default defineConfig({
       },
     },
     {
+      name: "round3",
+      testMatch: /editor-(round3|fixes3-screenshots)\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: "chrome",
+        viewport: { width: 1280, height: 900 },
+      },
+    },
+    {
       name: "phone",
       testMatch: /editor-phone\.spec\.ts/,
       use: { ...devices["Pixel 7"], channel: "chrome" },
