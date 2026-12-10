@@ -58,3 +58,40 @@ frameWidth, frameHeight, crop })` from `@photobook/document` or port its maths
   white seam, duplicated pixels or a second crop.
 - Keep the original single-frame Document as the source of truth for reprints and
   share links. The split is a render-time artifact.
+
+## Text layout and wrapping contract
+
+Preview and Phase 7 must consume the same Document text fields and reproduce the
+editor's Konva layout. Do not apply a second wrapping algorithm.
+
+- A `TextElement` is a fixed box (`x`, `y`, `w`, `h`). `style.fontSizePt` is the
+  only source of glyph size. Edge handles change `w` or `h` only; they never
+  change font size, line height, letter spacing or glyph proportions. Corner
+  handles scale the box and `style.fontSizePt` together in one document command.
+- Text is laid out in millimetres from `pointsToMm(style.fontSizePt)`. Line
+  height is `style.lineHeight × font size`. Letter spacing is
+  `pointsToMm(style.letterSpacingPt)` per grapheme. Text is clipped to the box;
+  the editor shows an overflow marker and the tooltip
+  `Text is cut off, enlarge the box`. Phase 7 must clip, not shrink glyphs.
+- `style.autoFit` (labelled **Auto-grow height** in the editor) means the box
+  height follows the measured text. The editor writes the measured height back
+  to the Document; Phase 7 must use the stored `h`.
+- Word wrapping matches Konva 10 `wrap="word"`: a break opportunity exists at a
+  space, after a dash that is not part of a longer dash run, and next to CJK
+  characters (excluding CJK no-line-start/no-line-end punctuation). Lines are
+  measured with the canvas font metrics after `canvasTextContent()` has inserted
+  a break opportunity after Ethiopic word separators U+1361–U+1368. A trailing
+  space at the break is trimmed; the next line starts on the first non-space
+  grapheme.
+- Ethiopic text uses grapheme clusters, not UTF-16 code units. Font fallback is
+  `style.fontFallbackFamily`; the editor records Noto Sans Ethiopic when a
+  Latin-only family is selected. Phase 7 must load the same family and fallback.
+- Alignment is `left`, `center`, `right` or `justify`. Justification distributes
+  space between words inside the fixed width; the last line of a paragraph is
+  left-aligned (Konva's `justify` behaviour). Vertical alignment is `top`,
+  `middle` or `bottom` inside the fixed height.
+- Rotation is around the box's top-left corner. The wrapper and Phase 7 must
+  rotate the complete laid-out box, not reflow text after rotation.
+- Exporters must never read Konva node `scaleX`/`scaleY`; the Document rectangle
+  and font size are authoritative. The editor resets node scale to 1 after every
+  transform.
