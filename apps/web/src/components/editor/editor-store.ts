@@ -25,6 +25,7 @@ import {
   type ShapeElement,
   type Spread,
   type StickerElement,
+  type TextElement,
   type TextStyle,
   type Theme,
   type ZDirection,
@@ -123,6 +124,8 @@ interface EditorStore {
     patch: { content?: string; style?: Partial<TextStyle>; h?: number },
   ): void;
   applyTextPreset(elementId: string, preset: TextStyle["textStyle"]): void;
+  applyTextStyleToAll(elementId: string): void;
+  resizeSelectedText(dwMm: number, dhMm: number): void;
   updatePhoto(
     elementId: string,
     patch: {
@@ -798,6 +801,44 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
           themePreset?.fontFamily ??
           (isDisplay ? document.theme.fontPairing.display : document.theme.fontPairing.body),
       },
+    });
+  },
+  applyTextStyleToAll(elementId) {
+    const state = get();
+    const document = state.document;
+    if (!document) return;
+    const elements = [document.cover, ...document.spreads].flatMap((spread) => spread.elements);
+    const source = elements.find((entry) => entry.id === elementId);
+    if (source?.type !== "text") return;
+    const targetIds = elements
+      .filter((entry): entry is TextElement => entry.type === "text")
+      .map((entry) => entry.id);
+    state.execute({
+      type: "update-text-style",
+      elementIds: targetIds,
+      style: structuredClone(source.style),
+    });
+  },
+  resizeSelectedText(dwMm, dhMm) {
+    const state = get();
+    const document = state.document;
+    if (!document) return;
+    const elements = [document.cover, ...document.spreads].flatMap((spread) => spread.elements);
+    const selected = elements.filter(
+      (entry): entry is TextElement =>
+        entry.type === "text" && state.selectedIds.includes(entry.id) && !entry.locked,
+    );
+    if (selected.length === 0) return;
+    state.execute({
+      type: "set-elements-rect",
+      elements: selected.map((element) => ({
+        elementId: element.id,
+        x: element.x,
+        y: element.y,
+        w: Math.max(4, element.w + dwMm),
+        h: Math.max(4, element.h + dhMm),
+        rotation: element.rotation,
+      })),
     });
   },
   updatePhoto(elementId, patch) {

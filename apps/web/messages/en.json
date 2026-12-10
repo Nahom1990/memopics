@@ -797,6 +797,21 @@
     "noPhotosMatch": "No photos match this filter.",
     "gutterWarning": "This spread photo crosses the centre fold. On a classic hardcover the gutter can hide 5 mm either side; keep faces and important text inside the safe guide.",
     "dismiss": "Dismiss",
-    "layoutDpiHint": "Best for photos wider than {px} px"
+    "layoutDpiHint": "Best for photos wider than {px} px",
+    "fontSize": "Font size",
+    "align": "Text alignment",
+    "editText": "Edit text",
+    "autoGrowHeight": "Auto-grow height",
+    "textToolbar": "Text formatting toolbar",
+    "applyToAllText": "Apply to all text",
+    "textOverflow": "Text is cut off, enlarge the box",
+    "resizeTextLeft": "Resize text from the left",
+    "resizeTextRight": "Resize text from the right",
+    "resizeTextTop": "Resize text from the top",
+    "resizeTextBottom": "Resize text from the bottom",
+    "resizeTextTopLeft": "Resize text from the top left",
+    "resizeTextTopRight": "Resize text from the top right",
+    "resizeTextBottomLeft": "Resize text from the bottom left",
+    "resizeTextBottomRight": "Resize text from the bottom right"
   }
 }

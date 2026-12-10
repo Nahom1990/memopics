@@ -400,6 +400,13 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
         if (store.selectedIds.length === 0) return;
         event.preventDefault();
         const step = event.shiftKey ? 10 : 1;
+        if (event.altKey) {
+          if (key === "arrowleft") store.resizeSelectedText(-step, 0);
+          if (key === "arrowright") store.resizeSelectedText(step, 0);
+          if (key === "arrowup") store.resizeSelectedText(0, -step);
+          if (key === "arrowdown") store.resizeSelectedText(0, step);
+          return;
+        }
         if (key === "arrowleft") store.nudge(-step, 0);
         if (key === "arrowright") store.nudge(step, 0);
         if (key === "arrowup") store.nudge(0, -step);

@@ -3,7 +3,7 @@
 import type Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import QRCode from "qrcode";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Ellipse, Group, Image as KonvaImage, Line, Rect, Text as KonvaText } from "react-konva";
 
 import {
@@ -53,6 +53,8 @@ export interface SceneHandlers {
   onEnterEdit?: (element: TextElement, point: { clientX: number; clientY: number }) => void;
   register?: (elementId: string, node: Konva.Group | null) => void;
   draggable?: (element: DocumentElement) => boolean;
+  /** Editor-only measurement hook. Preview never receives handlers. */
+  onAutoGrow?: (element: TextElement, heightMm: number) => void;
 }
 
 export interface SceneChrome {
@@ -61,11 +63,25 @@ export interface SceneChrome {
   editingTextId?: string | null;
   lowQuality?: boolean;
   gutterGuide?: boolean;
+  selectedIds?: Set<string>;
+  overflowLabel?: string;
+}
+
+export interface SceneTextOverride {
+  elementId: string;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  rotation?: number;
+  fontSizePt?: number;
 }
 
 export interface ScenePhotoOverrides {
   crop?: { elementId: string; crop: Crop } | null;
   adjustments?: { elementIds: string[]; adjustments: Partial<PhotoAdjustments> } | null;
+  /** Live text geometry while a DOM grip is being dragged. */
+  text?: SceneTextOverride | null;
 }
 
 export interface SceneProps {
@@ -166,6 +182,16 @@ function dpiMessage(badge: "green" | "amber" | "red"): string {
   if (badge === "green") return "Sharp enough to print at this size.";
   if (badge === "amber") return "A little soft at this size. It will print, but not tack-sharp.";
   return "Too low for this size. Make the photo smaller or choose a larger one.";
+}
+
+/**
+ * Konva wraps on spaces, dashes and CJK characters. Ethiopic word separators
+ * need an explicit break opportunity; the separator itself stays visible.
+ * Preview and the Phase 7 renderer use the same rule (documented in
+ * docs/phase-7-renderer-contract.md).
+ */
+export function canvasTextContent(content: string): string {
+  return content.replace(/([\u1361-\u1368])(?=\S)/g, "$1 ");
 }
 
 function PhotoFrameNode({
@@ -440,7 +466,6 @@ function StickerNode({
           listening={false}
         />
       )}
-      {interactive ? <Rect width={width} height={height} fill="rgba(0,0,0,0.001)" /> : null}
     </Group>
   );
 }
@@ -507,6 +532,57 @@ function TextNode({
   color: string;
 }) {
   const interactive = Boolean(handlers?.onPointerDown);
+  const selected = chrome?.selectedIds?.has(element.id) ?? false;
+  const [hovered, setHovered] = useState(false);
+  const [overflow, setOverflow] = useState(false);
+  const [overflowHover, setOverflowHover] = useState(false);
+  const measureRef = useRef<Konva.Text>(null);
+  const width = element.w * scale;
+  const height = element.h * scale;
+  const text = canvasTextContent(element.content);
+  const fontFamily = canvasFontFamily(element.style.fontFamily, element.style.fontFallbackFamily);
+  const fontStyle = canvasFontStyle(element.style);
+  const fontSize = pointsToMm(element.style.fontSizePt) * scale;
+  const letterSpacing = pointsToMm(element.style.letterSpacingPt) * scale;
+
+  useEffect(() => {
+    if (!interactive) return;
+    let frame = 0;
+    const measure = () => {
+      const node = measureRef.current;
+      if (!node) return;
+      const naturalHeightMm = node.height() / scale;
+      if (!Number.isFinite(naturalHeightMm) || naturalHeightMm < 1) return;
+      const clipped = naturalHeightMm > element.h + 0.35;
+      setOverflow(clipped && !element.style.autoFit);
+      if (
+        element.style.autoFit &&
+        handlers?.onAutoGrow &&
+        Math.abs(naturalHeightMm - element.h) > 0.35
+      ) {
+        handlers.onAutoGrow(element, naturalHeightMm);
+      }
+    };
+    measure();
+    frame = requestAnimationFrame(measure);
+    return () => cancelAnimationFrame(frame);
+  }, [
+    element,
+    element.content,
+    element.h,
+    element.style.autoFit,
+    element.style.fontFamily,
+    element.style.fontFallbackFamily,
+    element.style.fontSizePt,
+    element.style.italic,
+    element.style.lineHeight,
+    element.style.letterSpacingPt,
+    element.style.weight,
+    handlers,
+    interactive,
+    scale,
+  ]);
+
   return (
     <Group
       id={element.id}
@@ -520,6 +596,8 @@ function TextNode({
       draggable={interactive && (handlers?.draggable?.(element) ?? true)}
       onMouseDown={(event) => handlers?.onPointerDown?.(element, event)}
       onTouchStart={(event) => handlers?.onPointerDown?.(element, event)}
+      onMouseEnter={() => interactive && !selected && setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       onDblClick={(event) => {
         if (!handlers?.onEnterEdit) return;
         event.cancelBubble = true;
@@ -542,17 +620,17 @@ function TextNode({
       onDragEnd={(event) => handlers?.onDragEnd?.(element, event)}
     >
       <KonvaText
-        text={element.content}
-        width={element.w * scale}
-        height={element.h * scale}
-        fontSize={pointsToMm(element.style.fontSizePt) * scale}
-        fontFamily={canvasFontFamily(element.style.fontFamily, element.style.fontFallbackFamily)}
-        fontStyle={canvasFontStyle(element.style)}
+        text={text}
+        width={width}
+        height={height}
+        fontSize={fontSize}
+        fontFamily={fontFamily}
+        fontStyle={fontStyle}
         fill={color}
         align={element.style.align}
         verticalAlign={element.style.verticalAlign}
         lineHeight={element.style.lineHeight}
-        letterSpacing={pointsToMm(element.style.letterSpacingPt) * scale}
+        letterSpacing={letterSpacing}
         shadowColor="#1f1a17"
         shadowBlur={element.style.shadow ? 4 : 0}
         shadowOpacity={element.style.shadow ? 0.24 : 0}
@@ -562,7 +640,59 @@ function TextNode({
         visible={chrome?.editingTextId !== element.id}
       />
       {interactive ? (
-        <Rect width={element.w * scale} height={element.h * scale} fill="rgba(0,0,0,0.001)" />
+        <KonvaText
+          ref={measureRef}
+          text={text}
+          width={width}
+          fontSize={fontSize}
+          fontFamily={fontFamily}
+          fontStyle={fontStyle}
+          lineHeight={element.style.lineHeight}
+          letterSpacing={letterSpacing}
+          wrap="word"
+          opacity={0}
+          listening={false}
+        />
+      ) : null}
+      {interactive ? <Rect width={width} height={height} fill="rgba(0,0,0,0.001)" /> : null}
+      {hovered && !selected ? (
+        <Rect
+          x={-2}
+          y={-2}
+          width={width + 4}
+          height={height + 4}
+          stroke="#b26a45"
+          strokeWidth={1}
+          dash={[4, 3]}
+          opacity={0.75}
+          listening={false}
+        />
+      ) : null}
+      {overflow && interactive ? (
+        <Group
+          name="text-overflow-marker"
+          x={Math.max(0, width - 11)}
+          y={Math.max(0, height - 11)}
+          onMouseEnter={() => setOverflowHover(true)}
+          onMouseLeave={() => setOverflowHover(false)}
+        >
+          <Rect width={11} height={11} fill="#b7791f" cornerRadius={2} opacity={0.92} />
+          <Line points={[2, 8, 8, 8, 5.5, 3]} closed fill="#fffaf4" listening={false} />
+          {overflowHover ? (
+            <Group name="text-overflow-tooltip" x={-170} y={-32} listening={false}>
+              <Rect width={164} height={24} fill="#2b211c" cornerRadius={4} opacity={0.95} />
+              <KonvaText
+                text={chrome?.overflowLabel ?? "Text is cut off, enlarge the box"}
+                x={7}
+                y={6}
+                width={150}
+                fontSize={10}
+                fill="#fffaf4"
+                listening={false}
+              />
+            </Group>
+          ) : null}
+        </Group>
       ) : null}
     </Group>
   );
@@ -677,20 +807,33 @@ export function SpreadScene({
         .slice()
         .sort((left, right) => left.z - right.z)
         .map((element) => {
-          const rendered =
-            element.type === "photo-frame"
-              ? {
-                  ...element,
-                  crop:
-                    overrides?.crop?.elementId === element.id ? overrides.crop.crop : element.crop,
-                  adjustments: overrides?.adjustments?.elementIds.includes(element.id)
-                    ? {
-                        ...element.adjustments,
-                        ...overrides.adjustments.adjustments,
-                      }
-                    : element.adjustments,
-                }
-              : element;
+          let rendered: DocumentElement = element;
+          if (element.type === "photo-frame") {
+            rendered = {
+              ...element,
+              crop: overrides?.crop?.elementId === element.id ? overrides.crop.crop : element.crop,
+              adjustments: overrides?.adjustments?.elementIds.includes(element.id)
+                ? {
+                    ...element.adjustments,
+                    ...overrides.adjustments.adjustments,
+                  }
+                : element.adjustments,
+            };
+          } else if (element.type === "text" && overrides?.text?.elementId === element.id) {
+            const draft = overrides.text;
+            rendered = {
+              ...element,
+              x: draft.x ?? element.x,
+              y: draft.y ?? element.y,
+              w: draft.w ?? element.w,
+              h: draft.h ?? element.h,
+              rotation: draft.rotation ?? element.rotation,
+              style: {
+                ...element.style,
+                ...(draft.fontSizePt !== undefined ? { fontSizePt: draft.fontSizePt } : {}),
+              },
+            };
+          }
           if (rendered.type === "photo-frame") {
             return (
               <PhotoFrameNode

@@ -3,6 +3,7 @@
 import type Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -32,9 +33,11 @@ import type { ProjectDetail, ProjectPhoto } from "@/lib/project-client";
 
 import { useCopy } from "@/components/client-copy";
 
-import { SpreadScene, pointerShift, sceneElementBoxes } from "./book-scene";
+import { SpreadScene, pointerShift, sceneElementBoxes, type SceneTextOverride } from "./book-scene";
 import { pageIndexForPoint } from "./editor-page-target";
 import { useEditorStore } from "./editor-store";
+import { TextTransformOverlay } from "./editor-text-overlay";
+import { TextToolbar } from "./editor-text-toolbar";
 import { EditorTextEditor } from "./editor-text-editor";
 import { elementSnapLines, pageSnapLines, snapRect, type SnapTargetLine } from "./snapping";
 
@@ -125,6 +128,10 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
+  const transformEndRef = useRef<() => void>(() => {});
+  const transformEndPendingRef = useRef(false);
+  const boundTransformNodesRef = useRef(new WeakSet<Konva.Group>());
+  const [textDraft, setTextDraft] = useState<SceneTextOverride | null>(null);
   const verticalGuideRef = useRef<Konva.Line>(null);
   const horizontalGuideRef = useRef<Konva.Line>(null);
   const nodeRefs = useRef(new Map<string, Konva.Group>());
@@ -279,6 +286,32 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
     () => visibleElements.filter((element) => selectedIds.includes(element.id)),
     [visibleElements, selectedIds],
   );
+
+  const selectedText = useMemo(() => {
+    if (selectedElements.length !== 1) return null;
+    const element = selectedElements[0];
+    return element?.type === "text" ? element : null;
+  }, [selectedElements]);
+
+  const updateTextDraft = useCallback(
+    (
+      elementId: string,
+      rect: { x: number; y: number; w: number; h: number; fontSizePt: number } | null,
+    ) => {
+      setTextDraft((current) => {
+        if (!rect) return current?.elementId === elementId ? null : current;
+        return {
+          elementId,
+          x: rect.x,
+          y: rect.y,
+          w: rect.w,
+          h: rect.h,
+          fontSizePt: rect.fontSizePt,
+        };
+      });
+    },
+    [],
+  );
   const editingElement = useMemo(
     () =>
       editingTextId
@@ -341,10 +374,26 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
     transformer.getLayer()?.batchDraw();
   }, [selectedElements, scale, pageMode, view]);
 
+  function scheduleTransformEnd() {
+    if (transformEndPendingRef.current) return;
+    transformEndPendingRef.current = true;
+    window.setTimeout(() => {
+      transformEndPendingRef.current = false;
+      transformEndRef.current();
+    }, 0);
+  }
+
   function registerNode(id: string) {
     return (node: Konva.Group | null) => {
-      if (node) nodeRefs.current.set(id, node);
-      else nodeRefs.current.delete(id);
+      if (!node) {
+        nodeRefs.current.delete(id);
+        return;
+      }
+      nodeRefs.current.set(id, node);
+      if (!boundTransformNodesRef.current.has(node)) {
+        boundTransformNodesRef.current.add(node);
+        node.on("transformend", scheduleTransformEnd);
+      }
     };
   }
 
@@ -621,6 +670,7 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
       const scaleY = node.scaleY();
       node.scaleX(1);
       node.scaleY(1);
+      const corner = Math.abs(scaleX - 1) > 0.0001 && Math.abs(scaleY - 1) > 0.0001;
       return [
         {
           elementId: id,
@@ -629,11 +679,32 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
           w: Math.max(4, element.w * scaleX),
           h: Math.max(4, element.h * scaleY),
           rotation: node.rotation(),
+          ...(element.type === "text" && corner
+            ? {
+                fontSizePt: Math.max(
+                  4,
+                  Math.min(240, element.style.fontSizePt * Math.sqrt(scaleX * scaleY)),
+                ),
+              }
+            : {}),
         },
       ];
     });
     if (entries.length > 0) execute({ type: "set-elements-rect", elements: entries });
   }
+
+  useLayoutEffect(() => {
+    transformEndRef.current = handleTransformEnd;
+  });
+
+  const handleAutoGrow = useCallback(
+    (element: TextElement, heightMm: number) => {
+      if (!element.style.autoFit) return;
+      if (Math.abs(heightMm - element.h) <= 0.35) return;
+      updateText(element.id, { h: Math.max(4, Math.round(heightMm * 10) / 10) });
+    },
+    [updateText],
+  );
 
   function handleWheel(event: KonvaEventObject<WheelEvent>) {
     event.evt.preventDefault();
@@ -792,7 +863,7 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
   }
   const keepRatio =
     selectedElements.length > 0 &&
-    selectedElements.every((element) => element.type === "photo-frame");
+    selectedElements.every((element) => element.type === "photo-frame" || element.type === "text");
   const trimOriginXMm = activeCanvasView.viewOriginXMm + activeCanvasView.bleedMm;
   const trimOriginYMm = activeCanvasView.viewOriginYMm + activeCanvasView.bleedMm;
   const sceneBoxes = sceneElementBoxes(
@@ -830,8 +901,9 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
     >
       <p id="canvas-help" className="sr-only">
         Design canvas. Use arrow keys to move the selection, shift plus arrow keys for larger steps.
-        Press delete to remove, Control or Command D to duplicate, Control or Command C and V to
-        copy and paste. Hold space and drag to pan; pinch to zoom.
+        Alt or Option plus arrow keys resize a selected text box. Text grips resize with arrow keys,
+        shift for larger steps. Press delete to remove, Control or Command D to duplicate, Control
+        or Command C and V to copy and paste. Hold space and drag to pan; pinch to zoom.
       </p>
       <Stage
         ref={stageRef}
@@ -853,7 +925,6 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
             updatePan({ x: event.target.x(), y: event.target.y() });
           }
         }}
-        onTransformEnd={() => handleTransformEnd()}
         onMouseDown={(event) => {
           if (event.evt.button === 1) {
             setMiddlePressed(true);
@@ -901,8 +972,14 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
                 editingTextId,
                 lowQuality,
                 gutterGuide: true,
+                selectedIds: new Set(selectedIds),
+                overflowLabel: t("textOverflow"),
               }}
-              overrides={{ crop: cropPreview ?? cropDraft, adjustments: adjustmentPreview }}
+              overrides={{
+                crop: cropPreview ?? cropDraft,
+                adjustments: adjustmentPreview,
+                text: textDraft,
+              }}
               handlers={{
                 onPointerDown: handlePointerDown,
                 onDragStart: handleDragStart,
@@ -911,6 +988,7 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
                 onEnterCrop: beginCrop,
                 onEnterEdit: (element, point) => beginTextEditing(element.id, point),
                 register: (id, node) => registerNode(id)(node),
+                onAutoGrow: handleAutoGrow,
                 draggable: (element) =>
                   !element.locked &&
                   !spreadLocked &&
@@ -1071,6 +1149,28 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
           caret={textEditCaret}
           onCommit={commitTextEdit}
           onFinish={finishTextEdit}
+        />
+      ) : null}
+      {selectedText ? (
+        <TextTransformOverlay
+          element={selectedText}
+          scale={scale}
+          contentX={contentX}
+          contentY={contentY}
+          pan={pan}
+          editing={editingTextId === selectedText.id}
+          onDraftChange={updateTextDraft}
+        />
+      ) : null}
+      {selectedText ? (
+        <TextToolbar
+          element={selectedText}
+          scale={scale}
+          contentX={contentX}
+          contentY={contentY}
+          pan={pan}
+          container={size}
+          editing={editingTextId === selectedText.id}
         />
       ) : null}
       <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink-950/80 px-3 py-1.5 text-[11px] font-medium text-cream shadow-soft">

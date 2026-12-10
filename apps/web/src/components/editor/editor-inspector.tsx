@@ -207,7 +207,7 @@ function TextInspector({ element }: { element: TextElement }) {
             onChange={(event) => patchStyle({ autoFit: event.target.checked })}
             className="h-3.5 w-3.5 accent-brand-700"
           />
-          {t("autoFit")}
+          {t("autoGrowHeight")}
         </label>
       </div>
     </div>
