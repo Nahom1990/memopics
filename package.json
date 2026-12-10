@@ -42,7 +42,8 @@
     "test:postgres": "RUN_POSTGRES_INTEGRATION=true pnpm --filter @photobook/db test:postgres && RUN_POSTGRES_INTEGRATION=true pnpm --filter @photobook/api test:postgres",
     "images:optimize": "node scripts/optimize-images.mjs",
     "lighthouse": "node scripts/lighthouse.mjs",
-    "test:e2e:phase5": "playwright test -c playwright.phase5.config.ts"
+    "test:e2e:phase5": "playwright test -c playwright.phase5.config.ts",
+    "audit:geometry": "dotenv -e .env -- tsx apps/api/scripts/audit-element-geometry.mts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
