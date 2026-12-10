@@ -45,11 +45,11 @@ export const faceBoxSchema = z.object({
 
 export const elementBaseFields = {
   id: z.string().min(1).max(120),
-  x: z.number(),
-  y: z.number(),
-  w: z.number().positive(),
-  h: z.number().positive(),
-  rotation: z.number().default(0),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  w: z.number().finite().positive(),
+  h: z.number().finite().positive(),
+  rotation: z.number().finite().default(0),
   z: z.number().int().min(0).default(0),
   locked: z.boolean().default(false),
   opacity: z.number().min(0).max(1).default(1),
@@ -80,7 +80,7 @@ export const textStyleSchema = z.object({
   fontFamily: z.string().min(1).max(120).default("Manrope"),
   /** Explicit fallback recorded for scripts the selected family does not cover. */
   fontFallbackFamily: z.string().min(1).max(120).nullable().default(null),
-  fontSizePt: z.number().min(4).max(240).default(12),
+  fontSizePt: z.number().finite().min(4).max(240).default(12),
   weight: z.number().int().min(100).max(900).default(400),
   italic: z.boolean().default(false),
   color: hexColorSchema.default("#1f2937"),

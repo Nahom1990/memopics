@@ -65,6 +65,8 @@ export type DocumentCommand =
         w: number;
         h: number;
         rotation: number;
+        /** New font size for a text element, written in the same undo step. */
+        fontSizePt?: number;
       }>;
     }
   | { type: "set-element-locked"; elementIds: string[]; locked: boolean }
@@ -96,6 +98,11 @@ export type DocumentCommand =
       content?: string;
       style?: Partial<TextStyle>;
       h?: number;
+    }
+  | {
+      type: "update-text-style";
+      elementIds: string[];
+      style: Partial<TextStyle>;
     }
   | {
       type: "update-photo";
@@ -231,6 +238,15 @@ function cleanNumber(value: number, fallback = 0): number {
   return Number.isFinite(value) ? value : fallback;
 }
 
+function assertFiniteRect(x: number, y: number, w: number, h: number): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    throw new CommandError("Element position must use finite numbers.");
+  }
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+    throw new CommandError("Element width and height must be finite positive numbers.");
+  }
+}
+
 function sanitiseTextContent(content: string): string {
   // Strip control characters that can corrupt rendering or downstream text fields.
   // eslint-disable-next-line no-control-regex
@@ -305,11 +321,17 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
     case "set-element-rect": {
       const { element } = findElement(document, command.elementId);
       if (element.locked) throw new CommandError("This element is locked.");
-      element.x = cleanNumber(command.x, element.x);
-      element.y = cleanNumber(command.y, element.y);
-      element.w = Math.max(1, cleanNumber(command.w, element.w));
-      element.h = Math.max(1, cleanNumber(command.h, element.h));
-      if (command.rotation !== undefined) element.rotation = cleanNumber(command.rotation);
+      assertFiniteRect(command.x, command.y, command.w, command.h);
+      element.x = command.x;
+      element.y = command.y;
+      element.w = command.w;
+      element.h = command.h;
+      if (command.rotation !== undefined) {
+        if (!Number.isFinite(command.rotation)) {
+          throw new CommandError("Element rotation must be a finite number.");
+        }
+        element.rotation = command.rotation;
+      }
       return;
     }
     case "rotate-element": {
@@ -322,11 +344,21 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       for (const entry of command.elements) {
         const { element } = findElement(document, entry.elementId);
         if (element.locked) continue;
-        element.x = cleanNumber(entry.x, element.x);
-        element.y = cleanNumber(entry.y, element.y);
-        element.w = Math.max(1, cleanNumber(entry.w, element.w));
-        element.h = Math.max(1, cleanNumber(entry.h, element.h));
-        element.rotation = cleanNumber(entry.rotation, element.rotation);
+        assertFiniteRect(entry.x, entry.y, entry.w, entry.h);
+        if (!Number.isFinite(entry.rotation)) {
+          throw new CommandError("Element rotation must be a finite number.");
+        }
+        element.x = entry.x;
+        element.y = entry.y;
+        element.w = entry.w;
+        element.h = entry.h;
+        element.rotation = entry.rotation;
+        if (element.type === "text" && entry.fontSizePt !== undefined) {
+          element.style.fontSizePt = Math.max(
+            4,
+            Math.min(240, cleanNumber(entry.fontSizePt, element.style.fontSizePt)),
+          );
+        }
       }
       return;
     }
@@ -463,6 +495,14 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       if (command.style) element.style = { ...element.style, ...structuredClone(command.style) };
       if (command.h !== undefined) {
         element.h = Math.max(4, Math.min(1000, cleanNumber(command.h, element.h)));
+      }
+      return;
+    }
+    case "update-text-style": {
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        if (element.type !== "text" || element.locked) continue;
+        element.style = { ...element.style, ...structuredClone(command.style) };
       }
       return;
     }
@@ -648,6 +688,26 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
   }
 }
 
+export function assertElementGeometry(document: PhotoBookDocument): void {
+  for (const spread of [document.cover, ...document.spreads]) {
+    for (const element of spread.elements) {
+      if (
+        !Number.isFinite(element.x) ||
+        !Number.isFinite(element.y) ||
+        !Number.isFinite(element.w) ||
+        !Number.isFinite(element.h) ||
+        !Number.isFinite(element.rotation) ||
+        element.w <= 0 ||
+        element.h <= 0
+      ) {
+        throw new Error(
+          `Invalid geometry on ${element.id}: x=${element.x} y=${element.y} w=${element.w} h=${element.h} rotation=${element.rotation}`,
+        );
+      }
+    }
+  }
+}
+
 export function applyCommand(
   document: PhotoBookDocument,
   command: DocumentCommand,
@@ -661,6 +721,9 @@ export function applyCommand(
     const parsed = documentSchema.safeParse(candidate);
     if (!parsed.success) {
       throw new CommandError(parsed.error.issues.map((issue) => issue.message).join("; "));
+    }
+    if (typeof process === "undefined" || process.env.NODE_ENV !== "production") {
+      assertElementGeometry(parsed.data);
     }
     return { document: parsed.data, patches, inversePatches };
   }
@@ -692,6 +755,7 @@ export const commandLabels: Record<DocumentCommand["type"], string> = {
   "set-product": "Product settings",
   "set-cover-spine": "Spine width",
   "update-text": "Edit text",
+  "update-text-style": "Apply text style",
   "update-photo": "Edit photo",
   "update-shape": "Edit shape",
   "update-sticker": "Edit sticker",

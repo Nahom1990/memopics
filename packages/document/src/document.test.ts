@@ -154,10 +154,82 @@ describe("commands and history", () => {
     expect(history.autosavePatches()).toEqual([]);
   });
 
+  it("rejects transform commands with invalid dimensions", () => {
+    const document = starter();
+    const id = firstPhotoId(document);
+    for (const patch of [
+      { x: 1, y: 1, w: 0, h: 10 },
+      { x: 1, y: 1, w: -2, h: 10 },
+      { x: Number.NaN, y: 1, w: 10, h: 10 },
+      { x: 1, y: 1, w: 10, h: Number.POSITIVE_INFINITY },
+    ]) {
+      expect(() =>
+        applyCommand(document, {
+          type: "set-element-rect",
+          elementId: id,
+          rotation: 0,
+          ...patch,
+        }),
+      ).toThrow(/finite positive|finite number/);
+    }
+  });
+
   it("rejects commands that reference missing elements", () => {
     expect(() =>
       applyCommand(starter(), { type: "move-elements", elementIds: ["missing"], dxMm: 1, dyMm: 1 }),
     ).toThrow(/does not exist/);
+  });
+
+  it("writes text font size and geometry in one transform command", () => {
+    const document = starter();
+    const element = textElement({ content: "Resize me", w: 80, h: 22 });
+    const added = applyCommand(document, {
+      type: "add-element",
+      spreadId: document.spreads[0]!.id,
+      element,
+    });
+    const resized = applyCommand(added.document, {
+      type: "set-elements-rect",
+      elements: [
+        {
+          elementId: element.id,
+          x: 12,
+          y: 16,
+          w: 120,
+          h: 33,
+          rotation: 7,
+          fontSizePt: 21,
+        },
+      ],
+    });
+    const found = resized.document.spreads[0]!.elements.find((entry) => entry.id === element.id);
+    expect(found).toMatchObject({ x: 12, y: 16, w: 120, h: 33, rotation: 7 });
+    expect(found?.type === "text" ? found.style.fontSizePt : null).toBe(21);
+  });
+
+  it("applies a text style to many boxes in one undoable command", () => {
+    const document = starter();
+    const first = textElement({ content: "One" });
+    const second = textElement({ content: "Two" });
+    const added = applyCommand(document, {
+      type: "add-elements",
+      spreadId: document.spreads[0]!.id,
+      elements: [first, second],
+    });
+    const styled = applyCommand(added.document, {
+      type: "update-text-style",
+      elementIds: [first.id, second.id],
+      style: { color: "#123456", align: "justify" },
+    });
+    for (const id of [first.id, second.id]) {
+      const found = styled.document.spreads[0]!.elements.find((entry) => entry.id === id);
+      expect(found?.type === "text" ? found.style : null).toMatchObject({
+        color: "#123456",
+        align: "justify",
+      });
+    }
+    const undone = applyPatches(styled.document, styled.inversePatches);
+    expect(undone).toEqual(added.document);
   });
 
   it("sanitises text content", () => {
@@ -221,6 +293,21 @@ describe("validation", () => {
     const issues = validateDocument(broken);
     expect(issues.some((issue) => issue.code === "missing-photo")).toBe(true);
     expect(issues.some((issue) => issue.code === "spine-mismatch")).toBe(true);
+  });
+
+  it("rejects non-finite, zero and negative element geometry", () => {
+    const document = starter();
+    for (const patch of [
+      { w: 0 },
+      { h: -4 },
+      { x: Number.NaN },
+      { y: Number.POSITIVE_INFINITY },
+      { w: Number.NEGATIVE_INFINITY },
+    ]) {
+      const broken = structuredClone(document);
+      Object.assign(broken.spreads[0]!.elements[0]!, patch);
+      expect(documentSchema.safeParse(broken).success).toBe(false);
+    }
   });
 
   it("accepts boundaries for all supported sizes", () => {
