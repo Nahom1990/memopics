@@ -4,6 +4,7 @@ import { getMessages, getTranslations } from "next-intl/server";
 import { ClientCopyProvider } from "@/components/client-copy";
 import { CookieConsentLoader } from "@/components/cookie-consent-loader";
 import { JsonLd } from "@/components/json-ld";
+import { SiteChrome } from "@/components/site-chrome";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { fraunces, manrope, notoSansEthiopic, notoSerifEthiopic } from "@/fonts";
@@ -78,20 +79,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     >
       <body>
         <ClientCopyProvider messages={messages}>
-          <div className="flex min-h-dvh flex-col">
-            <a
-              href="#main"
-              className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-md focus:bg-surface-raised focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-lift"
-            >
-              {nav("skip")}
-            </a>
-            <SiteHeader brand={settings.brand.name} />
-            <main id="main" tabIndex={-1}>
-              {children}
-            </main>
-            <SiteFooter settings={settings} />
-            <CookieConsentLoader />
-          </div>
+          <SiteChrome
+            header={<SiteHeader brand={settings.brand.name} />}
+            footer={<SiteFooter settings={settings} />}
+            utilities={<CookieConsentLoader />}
+            skipLink={nav("skip")}
+          >
+            {children}
+          </SiteChrome>
         </ClientCopyProvider>
         <JsonLd data={organization} />
       </body>
