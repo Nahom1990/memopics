@@ -63,8 +63,10 @@ export const users = pgTable(
     image: text("image"),
     role: userRoleEnum("role").default("customer").notNull(),
     twoFactorEnabled: boolean("two_factor_enabled").default(false).notNull(),
-    // Scaffold only. Encrypt this value with a KMS-backed key in Phase 9.
+    // AES-256-GCM ciphertext. The plaintext TOTP secret never leaves the auth package.
     twoFactorSecret: text("two_factor_secret"),
+    lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -103,6 +105,9 @@ export const sessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     expires: timestamp("expires", { withTimezone: true }).notNull(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
+    twoFactorVerifiedAt: timestamp("two_factor_verified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index("sessions_user_id_idx").on(table.userId)],
 );
@@ -115,6 +120,75 @@ export const verificationTokens = pgTable(
     expires: timestamp("expires", { withTimezone: true }).notNull(),
   },
   (table) => [primaryKey({ columns: [table.identifier, table.token] })],
+);
+
+export const twoFactorRecoveryCodes = pgTable(
+  "two_factor_recovery_codes",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("two_factor_recovery_codes_hash_unique").on(table.userId, table.codeHash),
+    index("two_factor_recovery_codes_user_id_idx").on(table.userId),
+  ],
+);
+
+export const adminSetupTokens = pgTable(
+  "admin_setup_tokens",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("admin_setup_tokens_token_hash_unique").on(table.tokenHash),
+    index("admin_setup_tokens_user_id_idx").on(table.userId),
+    index("admin_setup_tokens_expires_at_idx").on(table.expiresAt),
+  ],
+);
+
+export const adminInvitations = pgTable(
+  "admin_invitations",
+  {
+    id: id(),
+    email: text("email").notNull(),
+    role: userRoleEnum("role").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    invitedBy: uuid("invited_by").references(() => users.id, { onDelete: "set null" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "set null" }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("admin_invitations_token_hash_unique").on(table.tokenHash),
+    index("admin_invitations_email_idx").on(table.email),
+    index("admin_invitations_expires_at_idx").on(table.expiresAt),
+  ],
+);
+
+export const authAttempts = pgTable(
+  "auth_attempts",
+  {
+    identifier: text("identifier").primaryKey(),
+    failureCount: integer("failure_count").default(0).notNull(),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    lastFailureAt: timestamp("last_failure_at", { withTimezone: true }),
+    updatedAt: updatedAt(),
+  },
+  (table) => [index("auth_attempts_locked_until_idx").on(table.lockedUntil)],
 );
 
 export const guestSessions = pgTable(
@@ -563,6 +637,10 @@ export const schema = {
   accounts,
   sessions,
   verificationTokens,
+  twoFactorRecoveryCodes,
+  adminSetupTokens,
+  adminInvitations,
+  authAttempts,
   guestSessions,
   catalogGroups,
   series,

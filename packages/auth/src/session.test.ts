@@ -68,6 +68,7 @@ describe("resolveApiSession", () => {
       sessionToken: "session-token",
       userId: user!.id,
       expires: new Date(Date.now() + 60_000),
+      twoFactorVerifiedAt: new Date(),
     });
 
     const session = await resolveApiSession(db, "authjs.session-token=session-token");
