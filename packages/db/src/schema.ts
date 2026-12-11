@@ -417,6 +417,43 @@ export const documentVersions = pgTable(
   ],
 );
 
+export const projectShareLinks = pgTable(
+  "project_share_links",
+  {
+    id: id(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    tokenPrefix: text("token_prefix").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    lastViewedAt: timestamp("last_viewed_at", { withTimezone: true }),
+    viewCount: integer("view_count").default(0).notNull(),
+  },
+  (table) => [
+    index("project_share_links_project_id_idx").on(table.projectId),
+    index("project_share_links_expires_at_idx").on(table.expiresAt),
+    check("share_links_view_count_nonnegative", sql`${table.viewCount} >= 0`),
+  ],
+);
+
+export const productEvents = pgTable(
+  "product_events",
+  {
+    id: id(),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    properties: jsonb("properties").$type<Record<string, unknown>>().default({}).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index("product_events_project_id_created_at_idx").on(table.projectId, table.createdAt),
+    index("product_events_created_at_idx").on(table.createdAt),
+  ],
+);
+
 export const uploadSessions = pgTable(
   "upload_sessions",
   {
@@ -539,6 +576,8 @@ export const schema = {
   photoDerivatives,
   documents,
   documentVersions,
+  projectShareLinks,
+  productEvents,
   uploadSessions,
   featureFlags,
   files,
@@ -560,5 +599,7 @@ export type Photo = typeof photos.$inferSelect;
 export type PhotoDerivative = typeof photoDerivatives.$inferSelect;
 export type Document = typeof documents.$inferSelect;
 export type DocumentVersion = typeof documentVersions.$inferSelect;
+export type ProjectShareLink = typeof projectShareLinks.$inferSelect;
+export type ProductEvent = typeof productEvents.$inferSelect;
 export type UploadSession = typeof uploadSessions.$inferSelect;
 export type FeatureFlag = typeof featureFlags.$inferSelect;

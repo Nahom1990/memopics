@@ -54,6 +54,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.join(projectRoot, "../.."),
   reactStrictMode: true,
+  devIndicators: false,
   poweredByHeader: false,
   // Playwright and health checks use 127.0.0.1; Next only allows localhost by
   // default for dev-only assets such as HMR.

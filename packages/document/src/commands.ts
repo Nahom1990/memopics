@@ -9,11 +9,15 @@ import {
 
 import { coverWrapMm, getBinding } from "@photobook/projects";
 
+import { clampAdjustments } from "./adjustments";
+import { clampCrop } from "./crop";
+import { normaliseDocument } from "./normalise";
 import type {
   Asset,
   Background,
   Crop,
   DocumentElement,
+  Milestone,
   PhotoAdjustments,
   PhotoBookDocument,
   PhotoFrameElement,
@@ -61,6 +65,8 @@ export type DocumentCommand =
         w: number;
         h: number;
         rotation: number;
+        /** New font size for a text element, written in the same undo step. */
+        fontSizePt?: number;
       }>;
     }
   | { type: "set-element-locked"; elementIds: string[]; locked: boolean }
@@ -86,7 +92,18 @@ export type DocumentCommand =
   | { type: "move-spread"; spreadId: string; toIndex: number }
   | { type: "set-product"; product: Product }
   | { type: "set-cover-spine"; widthMm: number }
-  | { type: "update-text"; elementId: string; content?: string; style?: Partial<TextStyle> }
+  | {
+      type: "update-text";
+      elementId: string;
+      content?: string;
+      style?: Partial<TextStyle>;
+      h?: number;
+    }
+  | {
+      type: "update-text-style";
+      elementIds: string[];
+      style: Partial<TextStyle>;
+    }
   | {
       type: "update-photo";
       elementId: string;
@@ -109,17 +126,27 @@ export type DocumentCommand =
       patch: Partial<Pick<QrCodeElement, "url" | "foreground" | "background" | "opacity">>;
     }
   | { type: "set-element-opacity"; elementIds: string[]; opacity: number }
+  | {
+      type: "set-adjustments";
+      elementIds: string[];
+      adjustments: Partial<PhotoAdjustments>;
+    }
+  | { type: "set-crop"; elementIds: string[]; crop: Partial<Crop> }
   | { type: "swap-photo-ids"; firstElementId: string; secondElementId: string }
   | { type: "detach-photo"; photoId: string }
   | {
       type: "replace-photo-frames";
       spreadId: string;
       removeElementIds: string[];
-      elements: PhotoFrameElement[];
+      elements: DocumentElement[];
       layoutId?: string;
       assets?: Record<string, Asset>;
     }
   | { type: "apply-theme"; theme: Theme }
+  | { type: "set-accent-colors"; accentColors: string[] }
+  | { type: "set-element-accent"; elementIds: string[]; slot: 0 | 1 | 2 | null }
+  | { type: "add-milestone"; milestone: Milestone }
+  | { type: "remove-milestone"; milestoneId: string }
   | { type: "set-cover"; cover: Spread };
 
 export interface CommandResult {
@@ -211,6 +238,15 @@ function cleanNumber(value: number, fallback = 0): number {
   return Number.isFinite(value) ? value : fallback;
 }
 
+function assertFiniteRect(x: number, y: number, w: number, h: number): void {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    throw new CommandError("Element position must use finite numbers.");
+  }
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+    throw new CommandError("Element width and height must be finite positive numbers.");
+  }
+}
+
 function sanitiseTextContent(content: string): string {
   // Strip control characters that can corrupt rendering or downstream text fields.
   // eslint-disable-next-line no-control-regex
@@ -285,11 +321,17 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
     case "set-element-rect": {
       const { element } = findElement(document, command.elementId);
       if (element.locked) throw new CommandError("This element is locked.");
-      element.x = cleanNumber(command.x, element.x);
-      element.y = cleanNumber(command.y, element.y);
-      element.w = Math.max(1, cleanNumber(command.w, element.w));
-      element.h = Math.max(1, cleanNumber(command.h, element.h));
-      if (command.rotation !== undefined) element.rotation = cleanNumber(command.rotation);
+      assertFiniteRect(command.x, command.y, command.w, command.h);
+      element.x = command.x;
+      element.y = command.y;
+      element.w = command.w;
+      element.h = command.h;
+      if (command.rotation !== undefined) {
+        if (!Number.isFinite(command.rotation)) {
+          throw new CommandError("Element rotation must be a finite number.");
+        }
+        element.rotation = command.rotation;
+      }
       return;
     }
     case "rotate-element": {
@@ -302,11 +344,21 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       for (const entry of command.elements) {
         const { element } = findElement(document, entry.elementId);
         if (element.locked) continue;
-        element.x = cleanNumber(entry.x, element.x);
-        element.y = cleanNumber(entry.y, element.y);
-        element.w = Math.max(1, cleanNumber(entry.w, element.w));
-        element.h = Math.max(1, cleanNumber(entry.h, element.h));
-        element.rotation = cleanNumber(entry.rotation, element.rotation);
+        assertFiniteRect(entry.x, entry.y, entry.w, entry.h);
+        if (!Number.isFinite(entry.rotation)) {
+          throw new CommandError("Element rotation must be a finite number.");
+        }
+        element.x = entry.x;
+        element.y = entry.y;
+        element.w = entry.w;
+        element.h = entry.h;
+        element.rotation = entry.rotation;
+        if (element.type === "text" && entry.fontSizePt !== undefined) {
+          element.style.fontSizePt = Math.max(
+            4,
+            Math.min(240, cleanNumber(entry.fontSizePt, element.style.fontSizePt)),
+          );
+        }
       }
       return;
     }
@@ -441,6 +493,17 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       if (element.type !== "text") throw new CommandError("That element is not text.");
       if (command.content !== undefined) element.content = sanitiseTextContent(command.content);
       if (command.style) element.style = { ...element.style, ...structuredClone(command.style) };
+      if (command.h !== undefined) {
+        element.h = Math.max(4, Math.min(1000, cleanNumber(command.h, element.h)));
+      }
+      return;
+    }
+    case "update-text-style": {
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        if (element.type !== "text" || element.locked) continue;
+        element.style = { ...element.style, ...structuredClone(command.style) };
+      }
       return;
     }
     case "update-photo": {
@@ -450,9 +513,13 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
         element.photoId = command.photoId;
         ensurePhotoAsset(document, command.photoId, command.asset);
       }
-      if (command.crop) element.crop = { ...element.crop, ...structuredClone(command.crop) };
+      if (command.crop)
+        element.crop = clampCrop({ ...element.crop, ...structuredClone(command.crop) });
       if (command.adjustments) {
-        element.adjustments = { ...element.adjustments, ...structuredClone(command.adjustments) };
+        element.adjustments = clampAdjustments({
+          ...element.adjustments,
+          ...structuredClone(command.adjustments),
+        });
       }
       if (command.border)
         element.border = { ...element.border, ...structuredClone(command.border) };
@@ -486,6 +553,25 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       }
       return;
     }
+    case "set-adjustments": {
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        if (element.type !== "photo-frame" || element.locked) continue;
+        element.adjustments = clampAdjustments({
+          ...element.adjustments,
+          ...structuredClone(command.adjustments),
+        });
+      }
+      return;
+    }
+    case "set-crop": {
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        if (element.type !== "photo-frame" || element.locked) continue;
+        element.crop = clampCrop({ ...element.crop, ...structuredClone(command.crop) });
+      }
+      return;
+    }
     case "swap-photo-ids": {
       const first = findElement(document, command.firstElementId).element;
       const second = findElement(document, command.secondElementId).element;
@@ -513,17 +599,23 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       if (spread.locked) throw new CommandError("This spread is locked.");
       const remove = new Set(command.removeElementIds);
       spread.elements = spread.elements.filter((element) => !remove.has(element.id));
+      // Keep untouched elements (including the other page) at their exact z.
+      // New frames stack above everything already on the spread.
+      let nextZ =
+        spread.elements.reduce((highest, element) => Math.max(highest, element.z), -1) + 1;
       for (const element of command.elements) {
         if (spread.elements.some((entry) => entry.id === element.id)) {
           throw new CommandError(`Element ${element.id} already exists.`);
         }
         const next = structuredClone(element);
-        next.z = spread.elements.length;
+        next.z = nextZ;
+        nextZ += 1;
         spread.elements.push(next);
-        ensurePhotoAsset(document, next.photoId, command.assets?.[next.photoId ?? ""]);
+        if (next.type === "photo-frame") {
+          ensurePhotoAsset(document, next.photoId, command.assets?.[next.photoId ?? ""]);
+        }
       }
       if (command.layoutId) spread.layoutId = command.layoutId;
-      normaliseZ(spread);
       return;
     }
     case "apply-theme": {
@@ -540,10 +632,48 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
           element.style.fontFamily =
             preset?.fontFamily ?? (isDisplay ? theme.fontPairing.display : theme.fontPairing.body);
           if (preset?.color === undefined && element.style.textStyle === "title") {
+            element.accentSlot = 0;
             element.style.color = theme.accentColors[0] ?? element.style.color;
           }
         }
       }
+      return;
+    }
+    case "set-accent-colors": {
+      if (command.accentColors.length < 2 || command.accentColors.length > 3) {
+        throw new CommandError("Choose two or three accent colours.");
+      }
+      for (const colour of command.accentColors) {
+        if (!/^#[0-9a-f]{6}$/i.test(colour)) {
+          throw new CommandError("Accent colours must be six-digit hex values.");
+        }
+      }
+      document.theme.accentColors = command.accentColors.map((colour) => colour.toLowerCase());
+      return;
+    }
+    case "set-element-accent": {
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        element.accentSlot = command.slot;
+      }
+      return;
+    }
+    case "add-milestone": {
+      if (document.milestones.some((entry) => entry.id === command.milestone.id)) {
+        throw new CommandError(`Milestone ${command.milestone.id} already exists.`);
+      }
+      if (command.milestone.label.trim().length === 0) {
+        throw new CommandError("Milestones need a name.");
+      }
+      document.milestones.push({
+        ...structuredClone(command.milestone),
+        label: command.milestone.label.trim().slice(0, 120),
+      });
+      if (document.milestones.length > 100) document.milestones.shift();
+      return;
+    }
+    case "remove-milestone": {
+      document.milestones = document.milestones.filter((entry) => entry.id !== command.milestoneId);
       return;
     }
     case "set-cover": {
@@ -554,6 +684,26 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
     default: {
       const exhaustive: never = command;
       throw new CommandError(`Unknown command: ${String(exhaustive)}`);
+    }
+  }
+}
+
+export function assertElementGeometry(document: PhotoBookDocument): void {
+  for (const spread of [document.cover, ...document.spreads]) {
+    for (const element of spread.elements) {
+      if (
+        !Number.isFinite(element.x) ||
+        !Number.isFinite(element.y) ||
+        !Number.isFinite(element.w) ||
+        !Number.isFinite(element.h) ||
+        !Number.isFinite(element.rotation) ||
+        element.w <= 0 ||
+        element.h <= 0
+      ) {
+        throw new Error(
+          `Invalid geometry on ${element.id}: x=${element.x} y=${element.y} w=${element.w} h=${element.h} rotation=${element.rotation}`,
+        );
+      }
     }
   }
 }
@@ -572,6 +722,9 @@ export function applyCommand(
     if (!parsed.success) {
       throw new CommandError(parsed.error.issues.map((issue) => issue.message).join("; "));
     }
+    if (typeof process === "undefined" || process.env.NODE_ENV !== "production") {
+      assertElementGeometry(parsed.data);
+    }
     return { document: parsed.data, patches, inversePatches };
   }
   return { document: candidate, patches, inversePatches };
@@ -579,7 +732,7 @@ export function applyCommand(
 
 export function applyPatches(document: PhotoBookDocument, patches: Patch[]): PhotoBookDocument {
   if (patches.length === 0) return document;
-  return documentSchema.parse(immerApplyPatches(document, patches));
+  return documentSchema.parse(normaliseDocument(immerApplyPatches(document, patches)));
 }
 
 export const commandLabels: Record<DocumentCommand["type"], string> = {
@@ -602,15 +755,22 @@ export const commandLabels: Record<DocumentCommand["type"], string> = {
   "set-product": "Product settings",
   "set-cover-spine": "Spine width",
   "update-text": "Edit text",
+  "update-text-style": "Apply text style",
   "update-photo": "Edit photo",
   "update-shape": "Edit shape",
   "update-sticker": "Edit sticker",
   "update-qr": "Edit QR code",
   "set-element-opacity": "Opacity",
+  "set-adjustments": "Adjust photos",
+  "set-crop": "Crop photos",
   "swap-photo-ids": "Swap photos",
   "detach-photo": "Remove photo",
   "replace-photo-frames": "Apply layout",
   "apply-theme": "Apply theme",
+  "set-accent-colors": "Accent colours",
+  "set-element-accent": "Theme accent",
+  "add-milestone": "Name milestone",
+  "remove-milestone": "Remove milestone",
   "set-cover": "Cover",
 };
 
@@ -622,7 +782,9 @@ export function createId(prefix: string): string {
   return `${prefix}-${value}`;
 }
 
-export function textElement(input: Partial<TextElement> & { id?: string }): TextElement {
+export function textElement(
+  input: Partial<Omit<TextElement, "style">> & { id?: string; style?: Partial<TextStyle> },
+): TextElement {
   return {
     id: input.id ?? createId("text"),
     type: "text",
@@ -634,9 +796,11 @@ export function textElement(input: Partial<TextElement> & { id?: string }): Text
     z: input.z ?? 0,
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
+    accentSlot: input.accentSlot ?? null,
     content: sanitiseTextContent(input.content ?? "Your words"),
     style: {
       fontFamily: "Manrope",
+      fontFallbackFamily: null,
       fontSizePt: 14,
       weight: 500,
       italic: false,
@@ -667,6 +831,7 @@ export function photoElement(
     z: input.z ?? 0,
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
+    accentSlot: input.accentSlot ?? null,
     photoId: input.photoId ?? null,
     crop: {
       x: 0,
@@ -674,6 +839,11 @@ export function photoElement(
       w: 1,
       h: 1,
       zoom: 1,
+      panX: 0.5,
+      panY: 0.5,
+      straighten: 0,
+      flipX: false,
+      flipY: false,
       ...input.crop,
     },
     adjustments: {
@@ -687,6 +857,7 @@ export function photoElement(
       sharpness: 0,
       vignette: 0,
       blackAndWhite: false,
+      presetId: null,
       ...input.adjustments,
     },
     border: { widthMm: 0, color: "#ffffff", ...input.border },
@@ -710,6 +881,7 @@ export function shapeElement(
     z: input.z ?? 0,
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
+    accentSlot: input.accentSlot ?? null,
     fill: input.fill ?? "#e7d8c9",
     stroke: input.stroke ?? "#4b4038",
     strokeWidthMm: input.strokeWidthMm ?? (shape === "line" ? 1 : 0),
@@ -724,6 +896,7 @@ export function stickerElement(
   return {
     id: input.id ?? createId("sticker"),
     type: "sticker",
+    accentSlot: input.accentSlot ?? null,
     assetId,
     tint: input.tint ?? null,
     x: input.x ?? 20,
@@ -744,6 +917,7 @@ export function qrCodeElement(
   return {
     id: input.id ?? createId("qr"),
     type: "qr-code",
+    accentSlot: input.accentSlot ?? null,
     url,
     foreground: input.foreground ?? "#1f2937",
     background: input.background ?? "#ffffff",

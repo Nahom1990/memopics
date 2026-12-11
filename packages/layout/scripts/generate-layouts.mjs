@@ -138,6 +138,96 @@ for (let n = 1; n <= 10; n += 1) {
   }
 }
 
+layouts.push({
+  id: "spread-1-1",
+  kind: "spread",
+  name: "1 photo · Full bleed",
+  photoCount: 1,
+  orientation: "mixed",
+  tags: ["spread", "photos-1", "bleed"],
+  frames: [rect(0, 0, 1, 1)],
+});
+layouts.push({
+  id: "spread-1-2",
+  kind: "spread",
+  name: "1 photo · Inset",
+  photoCount: 1,
+  orientation: "mixed",
+  tags: ["spread", "photos-1", "inset"],
+  frames: [rect(0.035, 0.06, 0.93, 0.88)],
+});
+layouts.push({
+  id: "spread-1-3",
+  kind: "spread",
+  name: "1 photo · Panorama with caption",
+  photoCount: 1,
+  orientation: "landscape",
+  tags: ["spread", "photos-1", "panorama", "caption"],
+  frames: [rect(0.035, 0.07, 0.93, 0.56)],
+  textSlots: [
+    {
+      ...rect(0.12, 0.7, 0.76, 0.16),
+      content: "Add a caption",
+      style: { fontSizePt: 16, align: "center", verticalAlign: "middle" },
+    },
+  ],
+});
+layouts.push({
+  id: "spread-1-4",
+  kind: "spread",
+  name: "1 photo · Full bleed with overlay",
+  photoCount: 1,
+  orientation: "mixed",
+  tags: ["spread", "photos-1", "bleed", "overlay", "caption"],
+  frames: [rect(0, 0, 1, 1)],
+  textSlots: [
+    {
+      ...rect(0.08, 0.7, 0.84, 0.18),
+      content: "Your story",
+      style: {
+        fontSizePt: 28,
+        weight: 700,
+        color: "#fffaf4",
+        align: "left",
+        verticalAlign: "bottom",
+        shadow: true,
+      },
+    },
+  ],
+});
+layouts.push({
+  id: "spread-1-5",
+  kind: "spread",
+  name: "1 photo · Left heavy with caption",
+  photoCount: 1,
+  orientation: "portrait",
+  tags: ["spread", "photos-1", "left-heavy", "caption"],
+  frames: [rect(0, 0, 0.62, 1)],
+  textSlots: [
+    {
+      ...rect(0.68, 0.16, 0.26, 0.42),
+      content: "Your story",
+      style: { fontSizePt: 20, weight: 600, align: "left", verticalAlign: "top" },
+    },
+  ],
+});
+layouts.push({
+  id: "spread-1-6",
+  kind: "spread",
+  name: "1 photo · Right heavy with caption",
+  photoCount: 1,
+  orientation: "portrait",
+  tags: ["spread", "photos-1", "right-heavy", "caption"],
+  frames: [rect(0.38, 0, 0.62, 1)],
+  textSlots: [
+    {
+      ...rect(0.06, 0.16, 0.26, 0.42),
+      content: "Your story",
+      style: { fontSizePt: 20, weight: 600, align: "left", verticalAlign: "top" },
+    },
+  ],
+});
+
 for (let n = 2; n <= 11; n += 1) {
   for (let variant = 0; variant < 4; variant += 1) {
     layouts.push({

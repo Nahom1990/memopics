@@ -3,12 +3,17 @@
 import { useEffect, useState } from "react";
 
 const cache = new Map<string, HTMLImageElement>();
+const corsCache = new Map<string, HTMLImageElement>();
 
-export function useImage(url: string | null | undefined): {
+export function useImage(
+  url: string | null | undefined,
+  options: { crossOrigin?: boolean } = {},
+): {
   image: HTMLImageElement | null;
   error: boolean;
 } {
-  const cached = url ? (cache.get(url) ?? null) : null;
+  const store = options.crossOrigin ? corsCache : cache;
+  const cached = url ? (store.get(url) ?? null) : null;
   const [state, setState] = useState<{
     url: string | null;
     image: HTMLImageElement | null;
@@ -16,12 +21,13 @@ export function useImage(url: string | null | undefined): {
   }>({ url: url ?? null, image: cached, error: false });
 
   useEffect(() => {
-    if (!url || cache.has(url)) return;
+    if (!url || store.has(url)) return;
     let cancelled = false;
     const next = new window.Image();
     next.decoding = "async";
+    if (options.crossOrigin) next.crossOrigin = "anonymous";
     next.onload = () => {
-      cache.set(url, next);
+      store.set(url, next);
       if (!cancelled) setState({ url, image: next, error: false });
     };
     next.onerror = () => {
@@ -31,7 +37,7 @@ export function useImage(url: string | null | undefined): {
     return () => {
       cancelled = true;
     };
-  }, [url]);
+  }, [url, options.crossOrigin, store]);
 
   if (state.url === (url ?? null)) return { image: state.image, error: state.error };
   return { image: cached, error: false };

@@ -4,7 +4,15 @@ import type { ProjectDetail } from "@/lib/project-client";
 
 import { useCopy } from "@/components/client-copy";
 
-import { ImagesIcon, LayoutIcon, PaletteIcon, StickerIcon, TemplateIcon } from "./editor-icons";
+import {
+  AdjustIcon,
+  ImagesIcon,
+  LayoutIcon,
+  PaletteIcon,
+  StickerIcon,
+  TemplateIcon,
+} from "./editor-icons";
+import { EditorAdjustPanel } from "./editor-adjust-panel";
 import {
   BackgroundsPanel,
   ImagesPanel,
@@ -20,6 +28,7 @@ const tabs: Array<{ id: EditorPanel; label: string; icon: typeof ImagesIcon }> =
   { id: "layouts", label: "layouts", icon: LayoutIcon },
   { id: "backgrounds", label: "backgrounds", icon: PaletteIcon },
   { id: "stickers", label: "stickers", icon: StickerIcon },
+  { id: "adjust", label: "adjust", icon: AdjustIcon },
 ];
 
 export function EditorLeftRail({ project }: { project: ProjectDetail }) {
@@ -89,6 +98,7 @@ export function EditorLeftRail({ project }: { project: ProjectDetail }) {
         {panel === "layouts" ? <LayoutsPanel project={project} /> : null}
         {panel === "backgrounds" ? <BackgroundsPanel /> : null}
         {panel === "stickers" ? <StickersPanel /> : null}
+        {panel === "adjust" ? <EditorAdjustPanel project={project} /> : null}
       </section>
     </aside>
   );

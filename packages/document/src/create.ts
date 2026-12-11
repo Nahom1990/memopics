@@ -192,6 +192,7 @@ export function createStarterDocument(input: CreateDocumentInput): PhotoBookDocu
     cover,
     spreads,
     assets,
+    milestones: [],
     createdAt: now,
     updatedAt: now,
   };

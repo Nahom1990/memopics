@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { defaultThemes } from "@photobook/document";
+import { accentContrastGuidance, defaultThemes, pagesPerSpread } from "@photobook/document";
 import {
   backgroundPatterns,
   layoutPhotoCounts,
@@ -24,13 +24,37 @@ import {
   DialogTitle,
 } from "@photobook/ui";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useCopy } from "@/components/client-copy";
-import { deletePhoto, type ProjectDetail, type ProjectPhoto } from "@/lib/project-client";
+import {
+  deletePhoto,
+  recordEvent,
+  type ProjectDetail,
+  type ProjectPhoto,
+} from "@/lib/project-client";
 
 import { CheckCircleIcon, PlusIcon, TrashIcon } from "./editor-icons";
+import {
+  resolvePageTarget,
+  targetForLayoutKind,
+  type CoverPageMode,
+  type InteriorPageMode,
+} from "./editor-page-target";
 import { useEditorStore } from "./editor-store";
+import {
+  defaultDirectionFor,
+  filterPhotos,
+  photoFilterCounts,
+  photoFilterKeys,
+  photoViewSortLabelKey,
+  readPhotoView,
+  sortPhotos,
+  writePhotoView,
+  type PhotoFilter,
+  type PhotoSortKey,
+  type PhotoViewState,
+} from "./photo-sort";
 
 const FAVOURITES_KEY = "luma:background-favourites";
 const FEEDBACK_KEY = "luma:layout-feedback";
@@ -90,7 +114,7 @@ export function ImagesPanel({ project }: { project: ProjectDetail }) {
   const addPhoto = useEditorStore((state) => state.addPhoto);
   const detachPhoto = useEditorStore((state) => state.detachPhoto);
   const setNotice = useEditorStore((state) => state.setNotice);
-  const [sort, setSort] = useState<"added" | "name" | "taken">("added");
+  const [viewState, setViewState] = useState<PhotoViewState>(() => readPhotoView(project.id));
   const [hideUsed, setHideUsed] = useState(false);
   const [dense, setDense] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<ProjectPhoto | null>(null);
@@ -110,26 +134,51 @@ export function ImagesPanel({ project }: { project: ProjectDetail }) {
     return counts;
   }, [document]);
 
-  const photos = useMemo(() => {
-    const list = project.photos.filter((photo) => photo.state !== "failed");
-    if (sort === "name") {
-      return list.sort((left, right) => left.filename.localeCompare(right.filename));
-    }
-    if (sort === "taken") {
-      return list.sort((left, right) => {
-        if (!left.capturedAt && !right.capturedAt) return 0;
-        if (!left.capturedAt) return 1;
-        if (!right.capturedAt) return -1;
-        return right.capturedAt.localeCompare(left.capturedAt);
-      });
-    }
-    return list;
-  }, [project.photos, sort]);
-
+  const photos = useMemo(
+    () =>
+      sortPhotos(
+        project.photos.filter((photo) => photo.state !== "failed"),
+        usage,
+        viewState,
+      ),
+    [project.photos, usage, viewState],
+  );
+  const filteredPhotos = useMemo(
+    () => filterPhotos(photos, usage, viewState.filter),
+    [photos, usage, viewState.filter],
+  );
   const visiblePhotos = hideUsed
-    ? photos.filter((photo) => (usage.get(photo.id) ?? 0) === 0)
-    : photos;
+    ? filteredPhotos.filter((photo) => (usage.get(photo.id) ?? 0) === 0)
+    : filteredPhotos;
   const usedPhotos = photos.filter((photo) => (usage.get(photo.id) ?? 0) > 0).length;
+  const filterCounts = useMemo(() => photoFilterCounts(photos, usage), [photos, usage]);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollTopRef = useRef(0);
+
+  useEffect(() => {
+    writePhotoView(project.id, viewState);
+  }, [project.id, viewState]);
+
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+    element.scrollTop = Math.min(scrollTopRef.current, Math.max(0, element.scrollHeight));
+  }, [viewState]);
+
+  function setSortKey(key: PhotoSortKey) {
+    setViewState((current) => ({ ...current, key, direction: defaultDirectionFor(key) }));
+  }
+
+  function toggleDirection() {
+    setViewState((current) => ({
+      ...current,
+      direction: current.direction === "asc" ? "desc" : "asc",
+    }));
+  }
+
+  function setFilter(filter: PhotoFilter) {
+    setViewState((current) => ({ ...current, filter }));
+  }
   const deleteUsage = pendingDelete ? (usage.get(pendingDelete.id) ?? 0) : 0;
 
   async function confirmDelete() {
@@ -157,18 +206,58 @@ export function ImagesPanel({ project }: { project: ProjectDetail }) {
       />
 
       <div className="space-y-2 border-b border-line px-3 py-2">
-        <label className="flex items-center justify-between gap-2 text-[11px] font-medium text-ink-600">
-          <span>{t("sortPhotos")}</span>
-          <select
-            value={sort}
-            onChange={(event) => setSort(event.target.value as typeof sort)}
-            className="min-h-8 rounded-md border border-line bg-surface-raised px-2 text-xs text-ink-900"
-          >
-            <option value="added">{t("sortAdded")}</option>
-            <option value="name">{t("sortName")}</option>
-            <option value="taken">{t("sortTaken")}</option>
-          </select>
-        </label>
+        <div className="space-y-2">
+          <div className="flex items-end gap-1.5">
+            <label className="flex min-w-0 flex-1 flex-col gap-1 text-[11px] font-medium text-ink-600">
+              <span>{t("sortPhotos")}</span>
+              <select
+                value={viewState.key}
+                onChange={(event) => setSortKey(event.target.value as PhotoSortKey)}
+                className="min-h-9 w-full rounded-md border border-line bg-surface-raised px-2 text-xs text-ink-900"
+              >
+                <option value="added">{t("sortAdded")}</option>
+                <option value="taken">{t("sortTaken")}</option>
+                <option value="name">{t("sortName")}</option>
+                <option value="used">{t("sortMostUsed")}</option>
+                <option value="unused">{t("sortUnusedFirst")}</option>
+                <option value="orientation">{t("sortOrientation")}</option>
+                <option value="quality">{t("sortQuality")}</option>
+                <option value="resolution">{t("sortResolution")}</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={toggleDirection}
+              aria-label={viewState.direction === "asc" ? t("sortAscending") : t("sortDescending")}
+              title={viewState.direction === "asc" ? t("sortAscending") : t("sortDescending")}
+              className="inline-flex min-h-9 items-center gap-1 rounded-md border border-line bg-surface-raised px-2 text-xs font-semibold text-ink-800 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+            >
+              <span aria-hidden>{viewState.direction === "asc" ? "↑" : "↓"}</span>
+              <span>{viewState.direction === "asc" ? t("ascending") : t("descending")}</span>
+            </button>
+          </div>
+          <label className="flex flex-col gap-1 text-[11px] font-medium text-ink-600">
+            <span>{t("filterPhotos")}</span>
+            <select
+              value={viewState.filter}
+              onChange={(event) => setFilter(event.target.value as PhotoFilter)}
+              className="min-h-9 w-full rounded-md border border-line bg-surface-raised px-2 text-xs text-ink-900"
+            >
+              {photoFilterKeys.map((filter) => (
+                <option key={filter} value={filter}>
+                  {t(`filter_${filter}`)} ({filterCounts[filter]})
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="sr-only" role="status" aria-live="polite">
+            {t("sortAnnouncement", {
+              sort: t(photoViewSortLabelKey(viewState.key)),
+              direction: viewState.direction === "asc" ? t("ascending") : t("descending"),
+              count: visiblePhotos.length,
+            })}
+          </p>
+        </div>
         <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-ink-600">
           <label className="inline-flex items-center gap-1.5">
             <input
@@ -189,10 +278,20 @@ export function ImagesPanel({ project }: { project: ProjectDetail }) {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-y-auto p-3"
+        onScroll={(event) => {
+          scrollTopRef.current = event.currentTarget.scrollTop;
+        }}
+      >
         {visiblePhotos.length === 0 ? (
           <div className="rounded-lg border border-dashed border-line bg-surface-muted p-4 text-sm text-ink-600">
-            {photos.length === 0 ? t("noPhotos") : t("allPhotosUsed")}
+            {photos.length === 0
+              ? t("noPhotos")
+              : hideUsed
+                ? t("allPhotosUsed")
+                : t("noPhotosMatch")}
           </div>
         ) : (
           <ul className={`grid gap-2 ${dense ? "grid-cols-3" : "grid-cols-2"}`}>
@@ -309,8 +408,13 @@ export function TemplatesPanel() {
   const t = useCopy("editor");
   const document = useEditorStore((state) => state.document);
   const applyTheme = useEditorStore((state) => state.applyTheme);
+  const setAccentColors = useEditorStore((state) => state.setAccentColors);
   const setNotice = useEditorStore((state) => state.setNotice);
   const [pendingTheme, setPendingTheme] = useState<(typeof defaultThemes)[number] | null>(null);
+  const accents = document?.theme.accentColors ?? defaultThemes[0]!.accentColors;
+  const [customSlot, setCustomSlot] = useState(0);
+  const [customColour, setCustomColour] = useState(accents[0] ?? "#b85c38");
+  const guidance = accentContrastGuidance(customColour);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -375,6 +479,83 @@ export function TemplatesPanel() {
             </button>
           );
         })}
+
+        <section className="rounded-xl border border-line bg-surface-raised p-3">
+          <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
+            {t("accentColours")}
+          </h3>
+          <p className="mt-1 text-[11px] leading-relaxed text-ink-600">{t("accentBody")}</p>
+          <div className="mt-2 grid grid-cols-3 gap-1.5">
+            {defaultThemes.map((theme) => (
+              <button
+                key={`accents-${theme.id}`}
+                type="button"
+                onClick={() => setAccentColors([...theme.accentColors])}
+                className="flex overflow-hidden rounded-md border border-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                aria-label={t("accentPalette", { name: t(`theme_${theme.id}`) })}
+                title={t(`theme_${theme.id}`)}
+              >
+                {theme.accentColors.map((color) => (
+                  <span key={color} className="h-6 flex-1" style={{ backgroundColor: color }} />
+                ))}
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1">
+            {accents.map((color, index) => (
+              <button
+                key={`${color}-${index}`}
+                type="button"
+                aria-pressed={customSlot === index}
+                onClick={() => {
+                  setCustomSlot(index);
+                  setCustomColour(color);
+                }}
+                className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                  customSlot === index
+                    ? "border-brand-700 bg-brand-50 text-brand-800"
+                    : "border-line text-ink-600"
+                }`}
+              >
+                {t("accentNumber", { number: index + 1 })}
+              </button>
+            ))}
+          </div>
+          <label className="mt-2 flex items-center justify-between gap-2 text-[11px] text-ink-600">
+            <span>{t("accentCustom")}</span>
+            <input
+              type="color"
+              value={customColour}
+              onChange={(event) => setCustomColour(event.target.value)}
+              className="h-8 w-12 cursor-pointer rounded border border-line bg-surface-raised p-0.5"
+              aria-label={t("accentCustom")}
+            />
+          </label>
+          <p
+            className={`mt-1 text-[10px] leading-relaxed ${
+              guidance.message === "good"
+                ? "text-emerald-700"
+                : guidance.message === "limited"
+                  ? "text-amber-700"
+                  : "text-red-700"
+            }`}
+          >
+            {t(`contrast_${guidance.message}`, {
+              ratio: Math.max(guidance.onLight, guidance.onDark).toFixed(1),
+            })}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              const next = [...accents];
+              next[customSlot] = customColour.toLowerCase();
+              setAccentColors(next);
+            }}
+            className="mt-2 w-full rounded-full bg-ink-950 px-3 py-1.5 text-[11px] font-semibold text-cream"
+          >
+            {t("accentApply")}
+          </button>
+        </section>
       </div>
       <div className="border-t border-line p-3">
         <p className="rounded-lg bg-surface-muted p-3 text-[11px] leading-relaxed text-ink-600">
@@ -433,6 +614,18 @@ function LayoutPreview({ layout }: { layout: LayoutDefinition }) {
           }}
         />
       ))}
+      {layout.textSlots?.map((slot, index) => (
+        <span
+          key={`${layout.id}-text-${index}`}
+          className="absolute rounded-[1px] bg-ink-700/35"
+          style={{
+            left: `${slot.x * 100}%`,
+            top: `${(slot.y + slot.h / 2) * 100}%`,
+            width: `${slot.w * 100}%`,
+            height: "1.5px",
+          }}
+        />
+      ))}
     </span>
   );
 }
@@ -440,6 +633,11 @@ function LayoutPreview({ layout }: { layout: LayoutDefinition }) {
 export function LayoutsPanel({ project }: { project: ProjectDetail }) {
   const t = useCopy("editor");
   const view = useEditorStore((state) => state.view);
+  const document = useEditorStore((state) => state.document);
+  const pageMode = useEditorStore((state) => state.pageMode);
+  const activePage = useEditorStore((state) => state.activePage);
+  const lastClickedPage = useEditorStore((state) => state.lastClickedPage);
+  const selectedIds = useEditorStore((state) => state.selectedIds);
   const applyLayout = useEditorStore((state) => state.applyLayout);
   const setNotice = useEditorStore((state) => state.setNotice);
   const [kind, setKind] = useState<LayoutKind>(view.kind === "cover" ? "cover" : "one-page");
@@ -449,16 +647,88 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
   >("all");
   const [target, setTarget] = useState<CoverTarget | "all">("all");
   const [rated, setRated] = useState<string | null>(null);
+  const [gutterDismissed, setGutterDismissed] = useState(() => {
+    try {
+      return window.localStorage.getItem(`luma:gutter-warning:${project.id}`) === "dismissed";
+    } catch {
+      return false;
+    }
+  });
+  const binding = project.productConfig?.binding ?? document?.product.binding ?? null;
+  const perfectBound = binding === "hardcover";
+  const wireo = binding === "wireo";
+  const fullSpreadWidthMm = document ? document.product.trimWidthMm * pagesPerSpread(document) : 0;
+  const layoutDpiPx = fullSpreadWidthMm > 0 ? Math.ceil((fullSpreadWidthMm / 25.4) * 200) : 0;
+  const targetInput = document
+    ? { document, view, pageMode, activePage, lastClickedPage, selectedIds }
+    : null;
+  const resolved = useMemo(
+    () => (targetInput ? resolvePageTarget(targetInput) : null),
+    // The target must follow page clicks and selection changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [document, view, pageMode, activePage, lastClickedPage, selectedIds],
+  );
+  const [interiorMode, setInteriorMode] = useState<InteriorPageMode>(
+    resolved?.kind === "interior" ? resolved.mode : "left",
+  );
+  const [coverMode, setCoverMode] = useState<CoverPageMode>(
+    resolved?.kind === "cover" ? resolved.mode : "front",
+  );
+  const spreadPages = document
+    ? view.kind === "cover"
+      ? 3
+      : (document.spreads[view.index]?.pages.length ?? 2)
+    : 2;
+
+  useEffect(() => {
+    // Keep the target selector in step with the page that was clicked.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (resolved?.kind === "interior") setInteriorMode(resolved.mode);
+    if (resolved?.kind === "cover") setCoverMode(resolved.mode);
+  }, [resolved?.kind, resolved?.mode, resolved?.label]);
+
+  useEffect(() => {
+    // Wire-O is a single-page product; spread layouts cannot be printed.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (wireo && kind === "spread") setKind("one-page");
+  }, [kind, wireo]);
+
+  function dismissGutterWarning() {
+    setGutterDismissed(true);
+    try {
+      window.localStorage.setItem(`luma:gutter-warning:${project.id}`, "dismissed");
+    } catch {
+      // Best-effort dismissal.
+    }
+  }
+
+  useEffect(() => {
+    // A spread layout always fills both pages.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (kind === "spread") setInteriorMode("both");
+  }, [kind]);
+
+  useEffect(() => {
+    // Mirror the cover target into the cover-layout filter.
+    if (view.kind === "cover") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTarget(coverMode === "both" ? "all" : coverMode);
+    }
+  }, [coverMode, view.kind]);
+
+  const applyTarget = targetInput
+    ? targetForLayoutKind(targetInput, kind, view.kind === "cover" ? coverMode : interiorMode)
+    : null;
 
   const filtered = useMemo(
     () =>
       layoutsFor({
-        kind,
+        kind: wireo && kind === "spread" ? "one-page" : kind,
         ...(photoCount === "all" ? {} : { photoCount }),
         orientation,
         ...(kind === "cover" ? { target } : {}),
       }),
-    [kind, photoCount, orientation, target],
+    [kind, photoCount, orientation, target, wireo],
   );
   const counts = layoutPhotoCounts(kind);
   const availablePhotos = project.photos
@@ -474,6 +744,9 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
       // Local feedback is best-effort.
     }
     setRated(entry);
+    recordEvent(project.id, "layout_rating", {
+      rating: value === "up" ? "useful" : "not_useful",
+    });
   }
 
   return (
@@ -484,7 +757,7 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
           {(
             [
               ["one-page", t("layoutOnePage")],
-              ["spread", t("layoutSpread")],
+              ...(wireo ? [] : [["spread", t("layoutSpread")] as const]),
               ["cover", t("layoutCover")],
             ] as const
           ).map(([value, label]) => (
@@ -528,26 +801,84 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
             <option value="mixed">{t("mixed")}</option>
           </select>
         </div>
-        {kind === "cover" ? (
-          <div className="grid grid-cols-3 gap-1 rounded-lg bg-surface-muted p-1">
-            {(
-              [
-                ["all", t("bothCovers")],
-                ["front", t("frontCover")],
-                ["back", t("backCover")],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                className={`rounded-md px-2 py-1.5 text-[11px] font-semibold ${
-                  target === value ? "bg-surface-raised text-ink-950 shadow-soft" : "text-ink-600"
-                }`}
-                onClick={() => setTarget(value)}
-              >
-                {label}
-              </button>
-            ))}
+        <div className="rounded-lg border border-line bg-surface-muted/60 p-2">
+          <p className="text-[11px] font-semibold text-ink-800" aria-live="polite">
+            {t("applyingTo", { target: applyTarget?.label ?? t("leftPage") })}
+          </p>
+          <div
+            className="mt-1.5 grid grid-cols-3 gap-1 rounded-md bg-surface-muted p-1"
+            role="group"
+            aria-label={t("layoutTarget")}
+          >
+            {view.kind === "cover" ? (
+              (
+                [
+                  ["back", t("backCover")],
+                  ["front", t("frontCover")],
+                  ["both", t("bothCovers")],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={coverMode === value}
+                  className={`rounded px-2 py-1.5 text-[11px] font-semibold ${
+                    coverMode === value
+                      ? "bg-surface-raised text-ink-950 shadow-soft"
+                      : "text-ink-600"
+                  }`}
+                  onClick={() => setCoverMode(value)}
+                >
+                  {label}
+                </button>
+              ))
+            ) : spreadPages > 1 ? (
+              (
+                [
+                  ["left", t("leftPage")],
+                  ["right", t("rightPage")],
+                  ["both", t("bothPages")],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={interiorMode === value}
+                  disabled={kind === "spread" && value !== "both"}
+                  className={`rounded px-2 py-1.5 text-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${
+                    interiorMode === value
+                      ? "bg-surface-raised text-ink-950 shadow-soft"
+                      : "text-ink-600"
+                  }`}
+                  onClick={() => setInteriorMode(value)}
+                >
+                  {label}
+                </button>
+              ))
+            ) : (
+              <p className="col-span-3 px-2 py-1.5 text-[11px] text-ink-600">
+                {t("singlePageTarget")}
+              </p>
+            )}
+          </div>
+          {resolved?.defaulted && applyTarget ? (
+            <p className="mt-1 text-[10px] text-ink-500">{t("defaultTargetHint")}</p>
+          ) : null}
+        </div>
+        {kind === "spread" && perfectBound && !gutterDismissed ? (
+          <div
+            role="status"
+            className="border-amber-300 bg-amber-50 text-amber-950 flex items-start gap-2 rounded-lg border p-2 text-[11px] leading-relaxed"
+          >
+            <p className="min-w-0 flex-1">{t("gutterWarning")}</p>
+            <button
+              type="button"
+              onClick={dismissGutterWarning}
+              aria-label={t("dismiss")}
+              className="text-amber-950 hover:bg-amber-100 focus-visible:ring-amber-700 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2"
+            >
+              ×
+            </button>
           </div>
         ) : null}
       </div>
@@ -564,13 +895,12 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
                 <button
                   type="button"
                   className="block w-full rounded-lg border border-line bg-surface-raised p-2 text-left hover:border-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                  title={layoutDpiPx > 0 ? t("layoutDpiHint", { px: layoutDpiPx }) : undefined}
                   onClick={() => {
-                    applyLayout(
-                      layout,
-                      kind === "cover" && target !== "all" ? target : undefined,
-                      availablePhotos,
-                    );
-                    setNotice(t("layoutApplied"));
+                    if (!applyTarget) return;
+                    if (applyLayout(layout, applyTarget, availablePhotos)) {
+                      setNotice(t("layoutAppliedTo", { target: applyTarget.label }));
+                    }
                   }}
                 >
                   <LayoutPreview layout={layout} />
@@ -739,6 +1069,55 @@ export function BackgroundsPanel() {
               className="h-8 w-12 cursor-pointer rounded border border-line bg-surface-raised p-0.5"
             />
           </label>
+          <div className="mt-3">
+            <p className="text-[11px] font-medium text-ink-600">{t("backgroundAccent")}</p>
+            <div className="mt-1 flex flex-wrap gap-1">
+              <button
+                type="button"
+                aria-pressed={
+                  background?.type !== "color" && background?.type !== "pattern"
+                    ? true
+                    : (background.accentSlot ?? null) === null
+                }
+                onClick={() => {
+                  if (background?.type === "color" || background?.type === "pattern") {
+                    setBackground({ ...background, accentSlot: null });
+                  }
+                }}
+                className="rounded-full border border-line px-2 py-0.5 text-[10px] font-medium text-ink-600"
+              >
+                {t("accentNone")}
+              </button>
+              {(document?.theme.accentColors ?? []).map((color, index) => (
+                <button
+                  key={color}
+                  type="button"
+                  aria-pressed={
+                    (background?.type === "color" || background?.type === "pattern") &&
+                    background.accentSlot === index
+                  }
+                  onClick={() => {
+                    if (background?.type === "pattern") {
+                      setBackground({ ...background, accentSlot: index });
+                    } else {
+                      setBackground({
+                        type: "color",
+                        color: activeColor,
+                        opacity: activeOpacity,
+                        accentSlot: index,
+                      });
+                    }
+                  }}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-line text-[9px] font-semibold text-ink-700"
+                  style={{ backgroundColor: color }}
+                  title={t("accentNumber", { number: index + 1 })}
+                  aria-label={t("accentNumber", { number: index + 1 })}
+                >
+                  <span className="rounded bg-white/80 px-1">{index + 1}</span>
+                </button>
+              ))}
+            </div>
+          </div>
         </section>
 
         <section>

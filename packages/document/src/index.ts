@@ -9,6 +9,11 @@ export * from "./history";
 export * from "./validation";
 export * from "./migrations";
 export * from "./create";
+export * from "./adjustments";
+export * from "./crop";
+export * from "./color";
+export * from "./preflight";
+export * from "./normalise";
 
 import { documentSchema, type PhotoBookDocument } from "./types";
 

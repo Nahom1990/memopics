@@ -1,15 +1,25 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 
-import type { PhotoFrameElement, TextElement, TextStyle } from "@photobook/document";
+import {
+  CROP_ZOOM_MAX,
+  clampCrop,
+  frameDpi,
+  frameImageGeometry,
+  resetCrop,
+  type Crop,
+  type PhotoFrameElement,
+  type TextElement,
+  type TextStyle,
+} from "@photobook/document";
 
 import { useCopy } from "@/components/client-copy";
 
+import { FontPicker } from "./editor-font-picker";
+import { containsEthiopic, isEthiopicFont, recommendedEthiopicFont } from "./editor-fonts";
 import { CopyIcon, LockIcon, TrashIcon, UnlockIcon } from "./editor-icons";
 import { useEditorStore } from "./editor-store";
-
-const fontOptions = ["Fraunces", "Manrope", "Noto Sans Ethiopic", "Noto Serif Ethiopic"];
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -24,10 +34,19 @@ function TextInspector({ element }: { element: TextElement }) {
   const t = useCopy("editor");
   const updateText = useEditorStore((state) => state.updateText);
   const applyTextPreset = useEditorStore((state) => state.applyTextPreset);
+  const editing = useEditorStore((state) => state.editingTextId === element.id);
   const style = element.style;
+  const needsEthiopicFont = containsEthiopic(element.content) && !isEthiopicFont(style.fontFamily);
 
   function patchStyle(patch: Partial<TextStyle>) {
     updateText(element.id, { style: patch });
+  }
+
+  function chooseFont(fontFamily: string) {
+    patchStyle({
+      fontFamily,
+      fontFallbackFamily: isEthiopicFont(fontFamily) ? null : recommendedEthiopicFont,
+    });
   }
 
   return (
@@ -36,9 +55,28 @@ function TextInspector({ element }: { element: TextElement }) {
         value={element.content}
         onChange={(event) => updateText(element.id, { content: event.target.value })}
         rows={3}
-        className="w-full rounded-md border border-line bg-surface-raised px-2 py-1.5 text-xs text-ink-900"
+        disabled={editing}
+        className="w-full rounded-md border border-line bg-surface-raised px-2 py-1.5 text-xs text-ink-900 disabled:opacity-70"
         aria-label={t("textContent")}
+        aria-describedby={editing ? `${element.id}-editing-hint` : undefined}
       />
+      {editing ? (
+        <p id={`${element.id}-editing-hint`} className="text-[10px] text-ink-500">
+          {t("editingOnCanvasHint")}
+        </p>
+      ) : null}
+      {needsEthiopicFont ? (
+        <div className="border-amber-200 bg-amber-50 text-amber-950 rounded-md border p-2 text-[11px]">
+          <p>{t("ethiopicFontSuggestion")}</p>
+          <button
+            type="button"
+            className="bg-amber-900 mt-1 rounded-md px-2 py-1 text-[10px] font-semibold text-white"
+            onClick={() => chooseFont(recommendedEthiopicFont)}
+          >
+            {t("useEthiopicFont")}
+          </button>
+        </div>
+      ) : null}
       <Field label={t("textPreset")}>
         <select
           value={style.textStyle}
@@ -53,19 +91,10 @@ function TextInspector({ element }: { element: TextElement }) {
           <option value="caption">{t("textCaption")}</option>
         </select>
       </Field>
-      <Field label={t("font")}>
-        <select
-          value={style.fontFamily}
-          onChange={(event) => patchStyle({ fontFamily: event.target.value })}
-          className="min-h-8 w-32 rounded-md border border-line bg-surface-raised px-1.5 text-xs"
-        >
-          {fontOptions.map((font) => (
-            <option key={font} value={font}>
-              {font}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <div className="space-y-1">
+        <span className="block text-[11px] font-medium text-ink-600">{t("font")}</span>
+        <FontPicker value={style.fontFamily} onChange={chooseFont} />
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <Field label={t("size")}>
           <input
@@ -178,9 +207,79 @@ function TextInspector({ element }: { element: TextElement }) {
             onChange={(event) => patchStyle({ autoFit: event.target.checked })}
             className="h-3.5 w-3.5 accent-brand-700"
           />
-          {t("autoFit")}
+          {t("autoGrowHeight")}
         </label>
       </div>
+    </div>
+  );
+}
+
+function dpiTone(badge: "green" | "amber" | "red"): string {
+  return badge === "green"
+    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+    : badge === "amber"
+      ? "bg-amber-50 text-amber-900 border-amber-200"
+      : "bg-red-50 text-red-800 border-red-200";
+}
+
+function CropRange({
+  label,
+  value,
+  min,
+  max,
+  step,
+  disabled,
+  hint,
+  hintId,
+  onChange,
+  onBegin,
+  onEnd,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  disabled?: boolean;
+  hint?: string;
+  hintId?: string;
+  onChange: (value: number) => void;
+  onBegin: () => void;
+  onEnd: () => void;
+}) {
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-ink-600">
+        <label htmlFor={hintId ? `${hintId}-input` : undefined}>{label}</label>
+        <output className="font-mono text-[11px] tabular-nums text-ink-800">
+          {Math.round(value * 100)}%
+        </output>
+      </div>
+      <input
+        id={hintId ? `${hintId}-input` : undefined}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        disabled={disabled}
+        aria-valuetext={
+          hint ? `${Math.round(value * 100)}%. ${hint}` : `${Math.round(value * 100)}%`
+        }
+        aria-describedby={disabled && hintId ? hintId : undefined}
+        onPointerDown={onBegin}
+        onPointerUp={onEnd}
+        onPointerCancel={onEnd}
+        onKeyUp={onEnd}
+        onBlur={onEnd}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="h-11 w-full touch-none accent-brand-700 disabled:opacity-45"
+      />
+      {disabled && hint ? (
+        <p id={hintId} className="text-[10px] leading-relaxed text-ink-500">
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -189,8 +288,80 @@ function PhotoInspector({ element }: { element: PhotoFrameElement }) {
   const t = useCopy("editor");
   const updatePhoto = useEditorStore((state) => state.updatePhoto);
   const setPanel = useEditorStore((state) => state.setPanel);
+  const asset = useEditorStore((state) =>
+    element.photoId ? (state.document?.assets[element.photoId] ?? null) : null,
+  );
+  const setCropDraft = useEditorStore((state) => state.setCropDraft);
+  const cropDraft = useEditorStore((state) => state.cropDraft);
+  const cropping = cropDraft?.elementId === element.id ? cropDraft.crop : null;
+  const liveCrop = cropping ?? element.crop;
+  const geometry =
+    asset?.widthPx && asset.heightPx
+      ? frameImageGeometry({
+          imageWidthPx: asset.widthPx,
+          imageHeightPx: asset.heightPx,
+          frameWidth: element.w,
+          frameHeight: element.h,
+          crop: liveCrop,
+        })
+      : null;
+  const dragRef = useRef<{ start: Crop; current: Crop } | null>(null);
+
+  function beginCropDrag() {
+    dragRef.current = { start: element.crop, current: element.crop };
+    setCropDraft({ elementId: element.id, crop: element.crop });
+  }
+
+  function changeCrop(patch: Partial<Crop>) {
+    const base = dragRef.current?.current ?? element.crop;
+    const next = clampCrop({ ...base, ...patch });
+    if (dragRef.current) {
+      dragRef.current.current = next;
+      setCropDraft({ elementId: element.id, crop: next });
+      return;
+    }
+    updatePhoto(element.id, { crop: patch });
+  }
+
+  function endCropDrag() {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    setCropDraft(null);
+    if (!drag) return;
+    const changed =
+      drag.start.panX !== drag.current.panX ||
+      drag.start.panY !== drag.current.panY ||
+      drag.start.zoom !== drag.current.zoom ||
+      drag.start.w !== drag.current.w ||
+      drag.start.h !== drag.current.h ||
+      drag.start.straighten !== drag.current.straighten ||
+      drag.start.flipX !== drag.current.flipX ||
+      drag.start.flipY !== drag.current.flipY;
+    if (changed) updatePhoto(element.id, { crop: drag.current });
+  }
+
+  const dpi =
+    asset?.widthPx && asset.heightPx
+      ? frameDpi({
+          widthPx: asset.widthPx,
+          heightPx: asset.heightPx,
+          frameWidthMm: element.w,
+          frameHeightMm: element.h,
+          crop: element.crop,
+        })
+      : null;
+  const dpiDescription =
+    dpi?.badge === "green" ? t("dpiGood") : dpi?.badge === "amber" ? t("dpiCaution") : t("dpiLow");
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2.5" data-photo-element-id={element.id}>
+      {dpi ? (
+        <div className={`rounded-lg border px-2 py-1.5 text-[11px] ${dpiTone(dpi.badge)}`}>
+          <p className="font-semibold">
+            {dpi.dpi} DPI · {t(`dpi_${dpi.badge}`)}
+          </p>
+          <p className="mt-0.5 leading-relaxed">{dpiDescription}</p>
+        </div>
+      ) : null}
       <button
         type="button"
         className="w-full rounded-md border border-line px-2 py-1.5 text-[11px] font-medium text-ink-700 hover:bg-surface-muted"
@@ -198,41 +369,43 @@ function PhotoInspector({ element }: { element: PhotoFrameElement }) {
       >
         {t("replacePhoto")}
       </button>
-      <Field label={t("panX")}>
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.01}
-          value={element.crop.x}
-          onChange={(event) => updatePhoto(element.id, { crop: { x: Number(event.target.value) } })}
-          className="w-28 accent-brand-700"
-        />
-      </Field>
-      <Field label={t("panY")}>
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.01}
-          value={element.crop.y}
-          onChange={(event) => updatePhoto(element.id, { crop: { y: Number(event.target.value) } })}
-          className="w-28 accent-brand-700"
-        />
-      </Field>
-      <Field label={t("zoom")}>
-        <input
-          type="range"
-          min={0.5}
-          max={4}
-          step={0.05}
-          value={element.crop.zoom}
-          onChange={(event) =>
-            updatePhoto(element.id, { crop: { zoom: Number(event.target.value) } })
-          }
-          className="w-28 accent-brand-700"
-        />
-      </Field>
+      <CropRange
+        label={t("panX")}
+        value={liveCrop.panX}
+        min={0}
+        max={1}
+        step={0.01}
+        disabled={!geometry || geometry.travelX <= 0.05}
+        hint={t("panLocked")}
+        hintId={`pan-x-hint-${element.id}`}
+        onBegin={beginCropDrag}
+        onChange={(value) => changeCrop({ panX: value })}
+        onEnd={endCropDrag}
+      />
+      <CropRange
+        label={t("panY")}
+        value={liveCrop.panY}
+        min={0}
+        max={1}
+        step={0.01}
+        disabled={!geometry || geometry.travelY <= 0.05}
+        hint={t("panLocked")}
+        hintId={`pan-y-hint-${element.id}`}
+        onBegin={beginCropDrag}
+        onChange={(value) => changeCrop({ panY: value })}
+        onEnd={endCropDrag}
+      />
+      <CropRange
+        label={t("zoom")}
+        value={liveCrop.zoom}
+        min={1}
+        max={CROP_ZOOM_MAX}
+        step={0.05}
+        hintId={`zoom-hint-${element.id}`}
+        onBegin={beginCropDrag}
+        onChange={(value) => changeCrop({ zoom: value })}
+        onEnd={endCropDrag}
+      />
       <div className="grid grid-cols-2 gap-2">
         <Field label={t("border")}>
           <input
@@ -269,7 +442,7 @@ function PhotoInspector({ element }: { element: PhotoFrameElement }) {
         <button
           type="button"
           className="flex-1 rounded-md border border-line px-2 py-1.5 text-[11px] font-medium text-ink-700 hover:bg-surface-muted"
-          onClick={() => updatePhoto(element.id, { crop: { x: 0.5, y: 0.5, zoom: 1 } })}
+          onClick={() => updatePhoto(element.id, { crop: resetCrop() })}
         >
           {t("resetCrop")}
         </button>
@@ -282,6 +455,34 @@ function PhotoInspector({ element }: { element: PhotoFrameElement }) {
         </button>
       </div>
     </div>
+  );
+}
+
+function AccentBinding({ element }: { element: { id: string; accentSlot?: number | null } }) {
+  const t = useCopy("editor");
+  const document = useEditorStore((state) => state.document);
+  const bindAccent = useEditorStore((state) => state.bindAccent);
+  if (!document) return null;
+  return (
+    <Field label={t("themeAccent")}>
+      <select
+        value={element.accentSlot ?? ""}
+        onChange={(event) =>
+          bindAccent(
+            [element.id],
+            event.target.value === "" ? null : (Number(event.target.value) as 0 | 1 | 2),
+          )
+        }
+        className="min-h-8 w-32 rounded-md border border-line bg-surface-raised px-1.5 text-xs"
+      >
+        <option value="">{t("accentNone")}</option>
+        {document.theme.accentColors.map((color, index) => (
+          <option key={color} value={index}>
+            {t("accentNumber", { number: index + 1 })} · {color}
+          </option>
+        ))}
+      </select>
+    </Field>
   );
 }
 
@@ -304,7 +505,7 @@ function QrUrlInput({ element }: { element: { id: string; url: string } }) {
   );
 }
 
-export function EditorInspector() {
+export function EditorInspector({ inline = false }: { inline?: boolean } = {}) {
   const t = useCopy("editor");
   const document = useEditorStore((state) => state.document);
   const selectedIds = useEditorStore((state) => state.selectedIds);
@@ -339,7 +540,12 @@ export function EditorInspector() {
 
   return (
     <aside
-      className="absolute right-3 top-3 z-20 max-h-[calc(100%-6rem)] w-64 overflow-y-auto rounded-xl border border-line bg-surface-raised/95 p-3 shadow-lift backdrop-blur"
+      data-editor-inspector
+      className={
+        inline
+          ? "w-full rounded-xl border border-line bg-surface-raised p-3"
+          : "absolute right-3 top-3 z-20 max-h-[calc(100%-6rem)] w-64 overflow-y-auto rounded-xl border border-line bg-surface-raised/95 p-3 shadow-lift backdrop-blur"
+      }
       aria-label={t("selectionTools")}
     >
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -382,6 +588,9 @@ export function EditorInspector() {
         </div>
       </div>
 
+      {element.type === "text" || element.type === "shape" || element.type === "sticker" ? (
+        <AccentBinding element={element} />
+      ) : null}
       {element.type === "text" ? <TextInspector element={element} /> : null}
       {element.type === "photo-frame" ? <PhotoInspector element={element} /> : null}
       {element.type === "shape" ? (

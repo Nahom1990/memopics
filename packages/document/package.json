@@ -12,11 +12,13 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "schema:export": "tsx scripts/export-schema.ts"
+    "schema:export": "tsx scripts/export-schema.ts",
+    "fixtures:adjustments": "tsx scripts/generate-adjustment-goldens.ts"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.12",
     "fast-check": "^4.11.0",
+    "sharp": "^0.35.6",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12",
     "tsx": "^4.23.15"

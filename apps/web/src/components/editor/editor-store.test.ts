@@ -232,12 +232,32 @@ describe("editor store stage 4b actions", () => {
 
     const layout = layouts.find((entry) => entry.kind === "one-page" && entry.photoCount === 2)!;
     state.setActivePage(1);
-    state.applyLayout(layout);
+    expect(state.applyLayout(layout)).toBe(true);
     state = useEditorStore.getState();
     expect(state.document!.spreads[0]!.layoutId).toBe(layout.id);
     expect(
       state.document!.spreads[0]!.elements.filter((element) => element.type === "photo-frame"),
     ).toHaveLength(2);
+  });
+
+  it("does not announce a spread layout that crosses an end paper", () => {
+    const state = useEditorStore.getState();
+    const endPaperSpread = state.document!.spreads.find((spread) =>
+      spread.pages.some((page) => page.endPaper),
+    );
+    expect(endPaperSpread).toBeDefined();
+    state.setView({
+      kind: "interior",
+      index: state.document!.spreads.indexOf(endPaperSpread!),
+    });
+    const spreadLayout = layouts.find(
+      (entry) => entry.kind === "spread" && entry.photoCount === 1,
+    )!;
+    const applied = useEditorStore.getState().applyLayout(spreadLayout);
+    const next = useEditorStore.getState();
+    expect(applied).toBe(false);
+    expect(next.notice).toMatch(/end paper/i);
+    expect(next.document!.spreads).toEqual(state.document!.spreads);
   });
 
   it("reorders spreads and preserves history when adopting a server revision", () => {

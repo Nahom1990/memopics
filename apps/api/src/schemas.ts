@@ -191,6 +191,15 @@ export const projectParamsSchema = z.object({
   id: z.string().uuid(),
 });
 
+export const shareLinkParamsSchema = z.object({
+  id: z.string().uuid(),
+  shareId: z.string().uuid(),
+});
+
+export const publicShareParamsSchema = z.object({
+  token: z.string().min(20).max(200),
+});
+
 export const uploadParamsSchema = z.object({
   id: z.string().uuid(),
   uploadId: z.string().uuid(),
@@ -280,6 +289,115 @@ export const documentVersionsResponseSchema = z.object({
       createdAt: z.string(),
     }),
   ),
+});
+
+export const preflightIssueSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  severity: z.enum(["critical", "warning", "info"]),
+  message: z.string(),
+  remedy: z.string(),
+  path: z.string(),
+  spreadId: z.string().optional(),
+  pageIndex: z.number().int().min(0).optional(),
+  elementId: z.string().optional(),
+  photoId: z.string().optional(),
+  fixable: z.boolean(),
+  meta: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+});
+
+export const preflightBodySchema = z.object({
+  /** Optional unsaved document for live checks; otherwise the saved one is used. */
+  document: z.unknown().optional(),
+});
+
+export const preflightResponseSchema = z.object({
+  issues: z.array(preflightIssueSchema),
+  summary: z.object({
+    critical: z.number().int(),
+    warning: z.number().int(),
+    info: z.number().int(),
+    total: z.number().int(),
+  }),
+  gate: z.object({
+    allowed: z.boolean(),
+    requiresConfirmation: z.boolean(),
+    blockers: z.array(z.string()),
+    warnings: z.array(z.string()),
+  }),
+});
+
+export const shareLinkCreateSchema = z.object({
+  expiresInDays: z.number().int().min(1).max(90).optional(),
+});
+
+export const shareLinkSchema = z.object({
+  id: z.string(),
+  tokenPrefix: z.string(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  revokedAt: z.string().nullable(),
+  viewCount: z.number().int(),
+  lastViewedAt: z.string().nullable(),
+  url: z.string().optional(),
+  token: z.string().optional(),
+});
+
+export const shareLinksResponseSchema = z.object({
+  items: z.array(shareLinkSchema),
+  enabled: z.boolean(),
+});
+
+export const shareRevokeResponseSchema = z.object({
+  revoked: z.literal(true),
+});
+
+export const publicShareResponseSchema = z.object({
+  title: z.string(),
+  expiresAt: z.string(),
+  document: z.record(z.string(), z.unknown()),
+  photos: z.array(
+    z.object({
+      id: z.string(),
+      url: z.string(),
+      width: z.number().int().nullable(),
+      height: z.number().int().nullable(),
+    }),
+  ),
+});
+
+export const productEventNameSchema = z.enum([
+  "layout_rating",
+  "preview_opened",
+  "preflight_shown",
+  "preflight_fixed",
+  "adjustment_used",
+  "share_link_created",
+]);
+
+export const productEventBodySchema = z.object({
+  name: productEventNameSchema,
+  properties: z
+    .object({
+      rating: z.enum(["useful", "not_useful"]).optional(),
+      presetId: z.string().max(60).optional(),
+      scope: z.enum(["photo", "page", "all"]).optional(),
+      severity: z.enum(["critical", "warning", "info"]).optional(),
+      issueCode: z.string().max(80).optional(),
+      fixed: z.boolean().optional(),
+      pageCount: z.number().int().min(1).max(500).optional(),
+      durationMs: z.number().int().min(0).max(86_400_000).optional(),
+    })
+    .strict()
+    .default({}),
+});
+
+export const productEventResponseSchema = z.object({
+  accepted: z.literal(true),
+});
+
+export const deleteEventsResponseSchema = z.object({
+  deleted: z.number().int().min(0),
 });
 
 export const projectsResponseSchema = z.object({

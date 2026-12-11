@@ -15,9 +15,13 @@ permission. See ADR 0003.
 - No third-party branding, logos, marketing imagery or icon sets are copied into this
   repository.
 - The favicon and all UI icons are original SVG paths authored for this project.
-- Fonts are self-hosted variable TTFs under `apps/web/src/fonts/` and use
-  `font-display: swap` through `next/font/local`. Licence texts are recorded in
-  `docs/font-licenses/`.
+- Fonts are self-hosted. The four original families are variable TTFs under
+  `apps/web/src/fonts/` and use `font-display: swap` through `next/font/local`.
+  The editor font library adds 44 WOFF2 files under `apps/web/public/fonts/editor/`.
+  They are subset by script (Latin or Ethiopic), lazy-loaded with `font-display:
+swap`, and injected only from the lazily loaded editor shell so the storefront
+  downloads no editor font files. Licence texts for the original four are recorded
+  in `docs/font-licenses/`; every editor font is recorded in the table below.
 - Phase 1 catalog placeholder imagery is original abstract SVG art generated in this
   repository (`apps/web/public/templates`). It contains no third-party photography.
 - The storefront serves WebP derivatives of that original art. Derivatives are
@@ -63,19 +67,73 @@ permission. See ADR 0003.
 
 ## Font licences
 
-All four font families are self-hosted variable TTFs under the SIL Open Font
-License 1.1. The complete licence texts are committed alongside this register.
+The editor offers 48 families in six style groups: Serif, Sans, Display,
+Handwriting, Monospace and Ethiopic. Ten families cover Ge’ez/Amharic; eight are
+independent Ethiopic designs and two are Noto Ethiopic families already used by
+the storefront. The editor records the chosen family and, when Ge’ez is typed in a
+Latin-only family, an explicit `fontFallbackFamily` in the Document so Phase 7 can
+resolve the same faces.
 
-| Font file                        | Family              | Licence | Licence text                                   |
-| -------------------------------- | ------------------- | ------- | ---------------------------------------------- |
-| `Fraunces-Variable.ttf`          | Fraunces            | OFL-1.1 | `docs/font-licenses/OFL-fraunces.txt`          |
-| `Manrope-Variable.ttf`           | Manrope             | OFL-1.1 | `docs/font-licenses/OFL-manrope.txt`           |
-| `NotoSansEthiopic-Variable.ttf`  | Noto Sans Ethiopic  | OFL-1.1 | `docs/font-licenses/OFL-notosansethiopic.txt`  |
-| `NotoSerifEthiopic-Variable.ttf` | Noto Serif Ethiopic | OFL-1.1 | `docs/font-licenses/OFL-notoserifethiopic.txt` |
+All files are self-hosted. The four original families are variable TTFs loaded
+through `next/font/local`. The other 44 are WOFF2 files in
+`apps/web/public/fonts/editor/`, subset by script for Latin or Ethiopic. No font
+file is requested by the storefront; `<EditorFontFaces />` is mounted only inside
+the lazily loaded editor shell.
 
-The Ethiopic families provide the Amharic/Ge’ez fallback path. The generated
-`next/font/local` fallback family is used only for metric adjustment and is not a
-separate licensed asset.
+| Family              | Licence                   | Source                                                           |
+| ------------------- | ------------------------- | ---------------------------------------------------------------- |
+| Fraunces            | SIL Open Font License 1.1 | https://github.com/undercasetype/Fraunces                        |
+| Manrope             | SIL Open Font License 1.1 | https://github.com/sharanda/manrope                              |
+| Playfair Display    | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/playfair-display   |
+| Lora                | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/lora               |
+| Libre Baskerville   | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/libre-baskerville  |
+| Crimson Pro         | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/crimson-pro        |
+| EB Garamond         | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/eb-garamond        |
+| Cormorant Garamond  | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/cormorant-garamond |
+| Source Serif 4      | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/source-serif-4     |
+| Merriweather        | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/merriweather       |
+| Inter               | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/inter              |
+| Work Sans           | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/work-sans          |
+| DM Sans             | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/dm-sans            |
+| Plus Jakarta Sans   | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/plus-jakarta-sans  |
+| Montserrat          | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/montserrat         |
+| Raleway             | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/raleway            |
+| Nunito Sans         | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/nunito-sans        |
+| Archivo             | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/archivo            |
+| Bebas Neue          | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/bebas-neue         |
+| Oswald              | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/oswald             |
+| Anton               | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/anton              |
+| Abril Fatface       | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/abril-fatface      |
+| Righteous           | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/righteous          |
+| Archivo Black       | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/archivo-black      |
+| DM Serif Display    | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/dm-serif-display   |
+| Caveat              | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/caveat             |
+| Dancing Script      | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/dancing-script     |
+| Pacifico            | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/pacifico           |
+| Great Vibes         | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/great-vibes        |
+| Satisfy             | Apache License 2.0        | https://github.com/google/fonts/tree/main/apache/satisfy         |
+| Kalam               | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/kalam              |
+| Parisienne          | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/parisienne         |
+| IBM Plex Mono       | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/ibm-plex-mono      |
+| JetBrains Mono      | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/jetbrains-mono     |
+| Space Mono          | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/space-mono         |
+| Courier Prime       | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/courier-prime      |
+| Special Elite       | Apache License 2.0        | https://github.com/google/fonts/tree/main/apache/special-elite   |
+| Cutive Mono         | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/cutive-mono        |
+| Noto Sans Ethiopic  | SIL Open Font License 1.1 | https://github.com/notofonts/ethiopic                            |
+| Noto Serif Ethiopic | SIL Open Font License 1.1 | https://github.com/notofonts/ethiopic                            |
+| Abyssinica SIL      | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/abyssinicasil      |
+| Brana               | SIL Open Font License 1.1 | https://github.com/raeytype/brana                                |
+| Hibur Mono          | SIL Open Font License 1.1 | https://github.com/typehabesha/hiburmono                         |
+| Ethiopia Jiret      | SIL Open Font License 1.1 | https://github.com/raeytype/waldba-font-collection               |
+| Ethiopic Hiwua      | SIL Open Font License 1.1 | https://github.com/raeytype/waldba-font-collection               |
+| Ethiopic Yebse      | SIL Open Font License 1.1 | https://github.com/raeytype/waldba-font-collection               |
+| Ethiopic Zelan      | SIL Open Font License 1.1 | https://github.com/raeytype/waldba-font-collection               |
+| Ethiopic Wookianos  | SIL Open Font License 1.1 | https://github.com/raeytype/waldba-font-collection               |
+
+The complete OFL-1.1 and Apache-2.0 texts are available from each source URL. The
+owner reviews all licences before public distribution; this table is an
+engineering record, not legal advice.
 
 ## Production infrastructure notes
 

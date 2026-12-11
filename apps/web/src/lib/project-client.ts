@@ -357,3 +357,154 @@ export const coverLabels: Record<CoverKey, string> = {
   "photo-wrap": "Printed photo wrap",
   linen: "Linen with window",
 };
+
+export interface PreflightIssue {
+  id: string;
+  code: string;
+  severity: "critical" | "warning" | "info";
+  message: string;
+  remedy: string;
+  path: string;
+  spreadId?: string;
+  pageIndex?: number;
+  elementId?: string;
+  photoId?: string;
+  fixable: boolean;
+  meta?: Record<string, string | number | boolean>;
+}
+
+export interface PreflightResult {
+  issues: PreflightIssue[];
+  summary: { critical: number; warning: number; info: number; total: number };
+  gate: {
+    allowed: boolean;
+    requiresConfirmation: boolean;
+    blockers: string[];
+    warnings: string[];
+  };
+}
+
+/** Runs the same pure pre-flight engine the server exposes. */
+export async function runPreflight(
+  projectId: string,
+  document?: PhotoBookDocument,
+): Promise<PreflightResult> {
+  const { data, error, response } = await browserApi.POST("/v1/projects/{id}/preflight", {
+    params: { path: { id: projectId } },
+    body: document ? { document } : {},
+  });
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "We could not check the book for print issues."));
+  }
+  return data as PreflightResult;
+}
+
+export interface ShareLink {
+  id: string;
+  tokenPrefix: string;
+  createdAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+  viewCount: number;
+  lastViewedAt: string | null;
+  url?: string;
+  token?: string;
+}
+
+export async function listShareLinks(
+  projectId: string,
+): Promise<{ items: ShareLink[]; enabled: boolean }> {
+  const { data, error, response } = await browserApi.GET("/v1/projects/{id}/share", {
+    params: { path: { id: projectId } },
+  });
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "We could not load the share links."));
+  }
+  return data as { items: ShareLink[]; enabled: boolean };
+}
+
+export async function createShareLink(
+  projectId: string,
+  expiresInDays?: number,
+): Promise<ShareLink> {
+  const { data, error, response } = await browserApi.POST("/v1/projects/{id}/share", {
+    params: { path: { id: projectId } },
+    body: expiresInDays ? { expiresInDays } : {},
+  });
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "We could not create a share link."));
+  }
+  return data as ShareLink;
+}
+
+export async function revokeShareLink(projectId: string, shareId: string): Promise<void> {
+  const { error, response } = await browserApi.DELETE("/v1/projects/{id}/share/{shareId}", {
+    params: { path: { id: projectId, shareId } },
+  });
+  if (!response.ok) {
+    throw new Error(problemMessage(error, "We could not revoke that share link."));
+  }
+}
+
+export type ProductEventName =
+  | "layout_rating"
+  | "preview_opened"
+  | "preflight_shown"
+  | "preflight_fixed"
+  | "adjustment_used"
+  | "share_link_created";
+
+export interface ProductEventProperties {
+  rating?: "useful" | "not_useful";
+  presetId?: string;
+  scope?: "photo" | "page" | "all";
+  severity?: "critical" | "warning" | "info";
+  issueCode?: string;
+  fixed?: boolean;
+  pageCount?: number;
+  durationMs?: number;
+}
+
+/** Fire-and-forget first-party event. Never blocks the editor. */
+export function recordEvent(
+  projectId: string,
+  name: ProductEventName,
+  properties: ProductEventProperties = {},
+): void {
+  void browserApi
+    .POST("/v1/projects/{id}/events", {
+      params: { path: { id: projectId } },
+      body: { name, properties },
+    })
+    .catch(() => undefined);
+}
+
+export async function deleteProjectEvents(projectId: string): Promise<number> {
+  const { data, error, response } = await browserApi.DELETE("/v1/projects/{id}/events", {
+    params: { path: { id: projectId } },
+  });
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "We could not delete the usage history."));
+  }
+  return (data as { deleted: number }).deleted;
+}
+
+export interface PublicShare {
+  title: string;
+  expiresAt: string;
+  document: PhotoBookDocument;
+  photos: Array<{ id: string; url: string; width: number | null; height: number | null }>;
+}
+
+export async function fetchPublicShare(token: string): Promise<PublicShare> {
+  const response = await fetch(apiUrl(`/v1/share/${encodeURIComponent(token)}`), {
+    headers: { accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => null)) as Problem | null;
+    throw new Error(problemMessage(problem, "This share link is no longer available."));
+  }
+  const body = (await response.json()) as PublicShare;
+  return { ...body, document: migrateDocument(body.document) };
+}

@@ -20,8 +20,11 @@ import { authRoutes } from "./routes/auth";
 import { catalogRoutes } from "./routes/catalog";
 import { contentRoutes } from "./routes/content";
 import { documentRoutes } from "./routes/documents";
+import { eventRoutes } from "./routes/events";
 import { healthRoutes } from "./routes/health";
+import { preflightRoutes } from "./routes/preflight";
 import { projectRoutes } from "./routes/projects";
+import { shareRoutes } from "./routes/share";
 import { uploadRoutes } from "./routes/uploads";
 import { closeQueues } from "./lib/queue";
 
@@ -91,7 +94,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   await app.register(rateLimit, {
     global: true,
-    max: 120,
+    max: env.RATE_LIMIT_MAX,
     timeWindow: "1 minute",
     keyGenerator: (request) => request.ip,
   });
@@ -138,6 +141,9 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(contentRoutes, { prefix: "/v1" });
   await app.register(projectRoutes, { prefix: "/v1" });
   await app.register(documentRoutes, { prefix: "/v1" });
+  await app.register(preflightRoutes, { prefix: "/v1" });
+  await app.register(shareRoutes, { prefix: "/v1" });
+  await app.register(eventRoutes, { prefix: "/v1" });
   await app.register(uploadRoutes, { prefix: "/v1" });
   await app.register(authRoutes, { prefix: "/v1/auth" });
   await app.register(adminRoutes, { prefix: "/v1/admin" });

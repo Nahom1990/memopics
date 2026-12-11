@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const CURRENT_DOCUMENT_VERSION = 1;
+export const CURRENT_DOCUMENT_VERSION = 2;
 
 export const hexColorSchema = z
   .string()
@@ -17,6 +17,8 @@ export const photoAdjustmentsSchema = z.object({
   sharpness: z.number().min(0).max(1).default(0),
   vignette: z.number().min(0).max(1).default(0),
   blackAndWhite: z.boolean().default(false),
+  /** Last preset applied. Parameters remain authoritative. */
+  presetId: z.string().min(1).max(60).nullable().default(null),
 });
 
 export const cropSchema = z.object({
@@ -25,18 +27,37 @@ export const cropSchema = z.object({
   w: z.number().positive().max(1).default(1),
   h: z.number().positive().max(1).default(1),
   zoom: z.number().positive().max(10).default(1),
+  /** Pan of the cropped image inside its frame, 0 = top/left, 1 = bottom/right. */
+  panX: z.number().min(0).max(1).default(0.5),
+  panY: z.number().min(0).max(1).default(0.5),
+  /** Straighten angle in degrees, -15..15. */
+  straighten: z.number().min(-15).max(15).default(0),
+  flipX: z.boolean().default(false),
+  flipY: z.boolean().default(false),
+});
+
+export const faceBoxSchema = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  w: z.number().positive().max(1),
+  h: z.number().positive().max(1),
 });
 
 export const elementBaseFields = {
   id: z.string().min(1).max(120),
-  x: z.number(),
-  y: z.number(),
-  w: z.number().positive(),
-  h: z.number().positive(),
-  rotation: z.number().default(0),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  w: z.number().finite().positive(),
+  h: z.number().finite().positive(),
+  rotation: z.number().finite().default(0),
   z: z.number().int().min(0).default(0),
   locked: z.boolean().default(false),
   opacity: z.number().min(0).max(1).default(1),
+  /**
+   * Theme accent token. When set, the renderer resolves the element colour from
+   * document.theme.accentColors[slot] so accent changes cascade in one command.
+   */
+  accentSlot: z.number().int().min(0).max(2).nullable().default(null),
 };
 
 const elementBaseSchema = z.object(elementBaseFields);
@@ -57,7 +78,9 @@ export const photoFrameSchema = elementBaseSchema.extend({
 
 export const textStyleSchema = z.object({
   fontFamily: z.string().min(1).max(120).default("Manrope"),
-  fontSizePt: z.number().min(4).max(240).default(12),
+  /** Explicit fallback recorded for scripts the selected family does not cover. */
+  fontFallbackFamily: z.string().min(1).max(120).nullable().default(null),
+  fontSizePt: z.number().finite().min(4).max(240).default(12),
   weight: z.number().int().min(100).max(900).default(400),
   italic: z.boolean().default(false),
   color: hexColorSchema.default("#1f2937"),
@@ -111,6 +134,7 @@ export const backgroundSchema = z.discriminatedUnion("type", [
     type: z.literal("color"),
     color: hexColorSchema.default("#fffaf4"),
     opacity: z.number().min(0).max(1).default(1),
+    accentSlot: z.number().int().min(0).max(2).nullable().optional(),
   }),
   z.object({
     type: z.literal("pattern"),
@@ -118,6 +142,7 @@ export const backgroundSchema = z.discriminatedUnion("type", [
     color: hexColorSchema.default("#e7d8c9"),
     opacity: z.number().min(0).max(1).default(0.45),
     scale: z.number().positive().max(10).default(1),
+    accentSlot: z.number().int().min(0).max(2).nullable().optional(),
   }),
   z.object({ type: z.literal("none") }),
 ]);
@@ -155,6 +180,7 @@ export const productSchema = z.object({
 
 export const textStyleOverridesSchema = z.object({
   fontFamily: z.string().min(1).max(120).optional(),
+  fontFallbackFamily: z.string().min(1).max(120).nullable().optional(),
   fontSizePt: z.number().min(4).max(240).optional(),
   weight: z.number().int().min(100).max(900).optional(),
   italic: z.boolean().optional(),
@@ -190,10 +216,21 @@ export const assetSchema = z.object({
   photoId: z.string().min(1),
   originalKey: z.string().max(500),
   editKey: z.string().max(500),
+  previewKey: z.string().max(500).optional(),
   widthPx: z.number().int().positive(),
   heightPx: z.number().int().positive(),
   dpi: z.number().positive().optional(),
   exif: z.record(z.string(), z.unknown()).optional(),
+  /** Normalised face boxes (0..1). Null until Phase 6 face detection runs. */
+  faceBoxes: z.array(faceBoxSchema).max(64).nullable().optional(),
+});
+
+export const milestoneSchema = z.object({
+  id: z.string().min(1).max(120),
+  label: z.string().min(1).max(120),
+  /** Number of history steps before this milestone was named. */
+  step: z.number().int().min(0),
+  at: z.string(),
 });
 
 export const documentSchema = z.object({
@@ -206,6 +243,7 @@ export const documentSchema = z.object({
   cover: spreadSchema,
   spreads: z.array(spreadSchema).min(1),
   assets: z.record(z.string(), assetSchema).default({}),
+  milestones: z.array(milestoneSchema).max(100).default([]),
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
 });
@@ -224,8 +262,11 @@ export type Page = z.infer<typeof pageSchema>;
 export type Spread = z.infer<typeof spreadSchema>;
 export type Product = z.infer<typeof productSchema>;
 export type Theme = z.infer<typeof themeSchema>;
+export type FaceBox = z.infer<typeof faceBoxSchema>;
 export type Asset = z.infer<typeof assetSchema>;
+export type Milestone = z.infer<typeof milestoneSchema>;
 export type PhotoBookDocument = z.infer<typeof documentSchema>;
+export type AccentSlot = 0 | 1 | 2;
 
 export function isPhotoFrame(element: DocumentElement): element is PhotoFrameElement {
   return element.type === "photo-frame";
