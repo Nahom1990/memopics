@@ -70,6 +70,12 @@ export type DocumentCommand =
       }>;
     }
   | { type: "set-element-locked"; elementIds: string[]; locked: boolean }
+  | {
+      type: "set-template-slot";
+      elementIds: string[];
+      slot: "photo" | "text" | null;
+      label?: string | null;
+    }
   | { type: "reorder-elements"; elementIds: string[]; direction: ZDirection }
   | { type: "remove-elements"; elementIds: string[] }
   | {
@@ -366,6 +372,26 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       for (const elementId of command.elementIds) {
         const { element } = findElement(document, elementId);
         element.locked = command.locked;
+      }
+      return;
+    }
+    case "set-template-slot": {
+      const label =
+        command.label === undefined
+          ? undefined
+          : command.label === null
+            ? null
+            : command.label.trim().slice(0, 80) || null;
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        if (command.slot === "photo" && element.type !== "photo-frame") {
+          throw new CommandError("Only photo frames can be photo slots.");
+        }
+        if (command.slot === "text" && element.type !== "text") {
+          throw new CommandError("Only text elements can be text slots.");
+        }
+        element.templateSlot = command.slot;
+        if (label !== undefined) element.templateSlotLabel = label;
       }
       return;
     }
@@ -743,6 +769,7 @@ export const commandLabels: Record<DocumentCommand["type"], string> = {
   "rotate-element": "Rotate",
   "set-elements-rect": "Transform",
   "set-element-locked": "Lock",
+  "set-template-slot": "Template slot",
   "reorder-elements": "Reorder",
   "remove-elements": "Delete",
   "duplicate-elements": "Duplicate",
@@ -797,6 +824,8 @@ export function textElement(
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
     accentSlot: input.accentSlot ?? null,
+    templateSlot: input.templateSlot ?? null,
+    templateSlotLabel: input.templateSlotLabel ?? null,
     content: sanitiseTextContent(input.content ?? "Your words"),
     style: {
       fontFamily: "Manrope",
@@ -832,6 +861,8 @@ export function photoElement(
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
     accentSlot: input.accentSlot ?? null,
+    templateSlot: input.templateSlot ?? null,
+    templateSlotLabel: input.templateSlotLabel ?? null,
     photoId: input.photoId ?? null,
     crop: {
       x: 0,
@@ -882,6 +913,8 @@ export function shapeElement(
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
     accentSlot: input.accentSlot ?? null,
+    templateSlot: input.templateSlot ?? null,
+    templateSlotLabel: input.templateSlotLabel ?? null,
     fill: input.fill ?? "#e7d8c9",
     stroke: input.stroke ?? "#4b4038",
     strokeWidthMm: input.strokeWidthMm ?? (shape === "line" ? 1 : 0),
@@ -907,6 +940,8 @@ export function stickerElement(
     z: input.z ?? 0,
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
+    templateSlot: input.templateSlot ?? null,
+    templateSlotLabel: input.templateSlotLabel ?? null,
   };
 }
 
@@ -929,5 +964,7 @@ export function qrCodeElement(
     z: input.z ?? 0,
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
+    templateSlot: input.templateSlot ?? null,
+    templateSlotLabel: input.templateSlotLabel ?? null,
   };
 }

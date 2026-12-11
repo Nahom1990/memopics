@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+
+import { applyCommand } from "./commands";
+import { createTemplateDocument, fillTemplateDocument, validateTemplateDocument } from "./template";
+import { documentSchema } from "./types";
+
+const config = {
+  size: "20x20",
+  binding: "hardcover",
+  cover: "softcover",
+  pageCount: 24,
+} as const;
+
+function templateDocument() {
+  return createTemplateDocument({
+    templateId: "018f0000-0000-7000-8000-000000000001",
+    name: "Weekend stories",
+    config,
+    now: "2026-12-11T09:00:00.000Z",
+  });
+}
+
+describe("template documents", () => {
+  it("builds a valid document with explicit photo and text slots", () => {
+    const document = templateDocument();
+    const elements = [document.cover, ...document.spreads].flatMap((spread) => spread.elements);
+    expect(document.projectId).toBe("template:018f0000-0000-7000-8000-000000000001");
+    expect(document.product.pageCount).toBe(24);
+    expect(elements.filter((element) => element.templateSlot === "photo").length).toBeGreaterThan(
+      10,
+    );
+    expect(elements.filter((element) => element.templateSlot === "text").length).toBeGreaterThan(5);
+    expect(
+      elements.some((element) => element.type === "text" && element.content === "{{title}}"),
+    ).toBe(true);
+    expect(documentSchema.parse(document)).toEqual(document);
+  });
+
+  it("fills photo slots deterministically and replaces text placeholders", () => {
+    const template = templateDocument();
+    const filled = fillTemplateDocument(template, {
+      projectId: "project-1",
+      title: "Lalibela weekend",
+      config,
+      now: "2026-12-11T10:00:00.000Z",
+      templateVersion: 3,
+      photos: [
+        { id: "photo-b", width: 2000, height: 1500, createdAt: "2026-12-02T00:00:00.000Z" },
+        { id: "photo-a", width: 1600, height: 1200, createdAt: "2026-12-01T00:00:00.000Z" },
+      ],
+    });
+
+    expect(filled.projectId).toBe("project-1");
+    expect(filled.template).toEqual({
+      id: "018f0000-0000-7000-8000-000000000001",
+      name: "Weekend stories",
+      version: 3,
+    });
+    const frames = [filled.cover, ...filled.spreads]
+      .flatMap((spread) => spread.elements)
+      .filter((element) => element.type === "photo-frame");
+    expect(frames[0]?.photoId).toBe("photo-a");
+    expect(frames[1]?.photoId).toBe("photo-b");
+    expect(frames[2]?.photoId).toBe("photo-a");
+    expect(filled.assets["photo-a"]).toBeDefined();
+
+    const texts = [filled.cover, ...filled.spreads]
+      .flatMap((spread) => spread.elements)
+      .filter((element) => element.type === "text")
+      .map((element) => element.content);
+    expect(texts).toContain("Lalibela weekend");
+    expect(texts).toContain("2026");
+    expect(texts.some((text) => text.includes("{{title}}"))).toBe(false);
+  });
+
+  it("marks and clears slots with an undoable command", () => {
+    const document = templateDocument();
+    const frame = document.cover.elements.find((element) => element.type === "photo-frame")!;
+    const marked = applyCommand(document, {
+      type: "set-template-slot",
+      elementIds: [frame.id],
+      slot: "photo",
+      label: "Lead photo",
+    });
+    const updated = marked.document.cover.elements.find((element) => element.id === frame.id);
+    expect(updated?.templateSlot).toBe("photo");
+    expect(updated?.templateSlotLabel).toBe("Lead photo");
+
+    const cleared = applyCommand(marked.document, {
+      type: "set-template-slot",
+      elementIds: [frame.id],
+      slot: null,
+      label: null,
+    });
+    expect(
+      cleared.document.cover.elements.find((element) => element.id === frame.id)?.templateSlot,
+    ).toBeNull();
+  });
+
+  it("blocks publishing a template without photo slots", () => {
+    const document = templateDocument();
+    for (const spread of [document.cover, ...document.spreads]) {
+      for (const element of spread.elements) {
+        if (element.templateSlot === "photo") {
+          element.templateSlot = null;
+          element.templateSlotLabel = null;
+        }
+      }
+    }
+    const issues = validateTemplateDocument(documentSchema.parse(document));
+    expect(
+      issues.some((issue) => issue.code === "no-photo-slots" && issue.severity === "critical"),
+    ).toBe(true);
+  });
+});

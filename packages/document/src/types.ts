@@ -58,6 +58,13 @@ export const elementBaseFields = {
    * document.theme.accentColors[slot] so accent changes cascade in one command.
    */
   accentSlot: z.number().int().min(0).max(2).nullable().default(null),
+  /**
+   * Template authoring marker. `photo` slots receive customer photos on project
+   * creation; `text` slots receive deterministic title/date placeholders.
+   * Ordinary customer documents leave both fields null.
+   */
+  templateSlot: z.enum(["photo", "text"]).nullable().default(null),
+  templateSlotLabel: z.string().max(80).nullable().default(null),
 };
 
 const elementBaseSchema = z.object(elementBaseFields);
@@ -233,6 +240,12 @@ export const milestoneSchema = z.object({
   at: z.string(),
 });
 
+export const templateDocumentInfoSchema = z.object({
+  id: z.string().min(1).max(120),
+  name: z.string().min(1).max(120),
+  version: z.number().int().positive().optional(),
+});
+
 export const documentSchema = z.object({
   schemaVersion: z.literal(CURRENT_DOCUMENT_VERSION),
   id: z.string().min(1),
@@ -240,6 +253,7 @@ export const documentSchema = z.object({
   revision: z.number().int().min(0).default(0),
   product: productSchema,
   theme: themeSchema,
+  template: templateDocumentInfoSchema.optional(),
   cover: spreadSchema,
   spreads: z.array(spreadSchema).min(1),
   assets: z.record(z.string(), assetSchema).default({}),
@@ -262,6 +276,7 @@ export type Page = z.infer<typeof pageSchema>;
 export type Spread = z.infer<typeof spreadSchema>;
 export type Product = z.infer<typeof productSchema>;
 export type Theme = z.infer<typeof themeSchema>;
+export type TemplateDocumentInfo = z.infer<typeof templateDocumentInfoSchema>;
 export type FaceBox = z.infer<typeof faceBoxSchema>;
 export type Asset = z.infer<typeof assetSchema>;
 export type Milestone = z.infer<typeof milestoneSchema>;

@@ -9,6 +9,7 @@ export * from "./history";
 export * from "./validation";
 export * from "./migrations";
 export * from "./create";
+export * from "./template";
 export * from "./adjustments";
 export * from "./crop";
 export * from "./color";
