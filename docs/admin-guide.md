@@ -1,9 +1,9 @@
 # Admin guide
 
 This guide is for the person who owns the Luma catalog. It covers the admin
-account, two-factor sign-in, the team, and the audit log in Phase 5B-1.
-Template mode, catalog editing and the asset library are the next 5B slice; the
-storefront and customer projects are unchanged while this guide applies.
+account, two-factor sign-in, the team, the audit log, template authoring,
+catalog groups, licensed assets and designer project access. The customer
+storefront and editor remain the same.
 
 ## 1. Create the first admin (once)
 
@@ -40,19 +40,20 @@ operator.
 
 ## 3. The admin shell
 
-| Section        | What it does now                                                                                                  |
-| -------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Dashboard      | Template counts by status, recent template edits, recent customer projects and catalog items needing attention.   |
-| Templates      | Placeholder for the next slice. The 31 current templates remain live on the storefront.                           |
-| Catalog groups | Placeholder for group and series editing in the next slice.                                                       |
-| Assets         | Placeholder for sticker/background/logo uploads and licences in the next slice.                                   |
-| Projects       | Placeholder for designer customer-project access in the next slice. Recent projects are visible on the dashboard. |
-| Users          | Admin-only. Invite staff, change roles, disable/enable accounts, reset 2FA.                                       |
-| Audit log      | Admin-only. Filter who changed what, when, entity and request id.                                                 |
+| Section        | What it does                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Dashboard      | Template counts by status, recent template edits, recent customer projects and catalog items needing attention.    |
+| Templates      | Create drafts, open template mode, check preflight, publish versions, roll back and inspect version history.       |
+| Catalog groups | Rename and reorder storefront groups and series. Admins can hide a group or series without deleting its templates. |
+| Assets         | Register reusable photos, backgrounds, stickers, logos and fonts with a licence and attribution.                   |
+| Projects       | Search customer projects and open one in the editor as a designer or admin. Every staff open is audited.           |
+| Users          | Admin-only. Invite staff, change roles, disable/enable accounts, reset 2FA.                                        |
+| Audit log      | Admin-only. Filter who changed what, when, entity and request id.                                                  |
 
 The sidebar hides admin-only sections from designers. Designers can read the
-dashboard and will get template drafting in the next slice; they cannot manage
-users or read the audit log.
+dashboard, draft templates, submit them for review, manage assets and help with
+customer projects. They cannot manage users, read the assignment log or
+publish/roll back a template.
 
 ## 4. Invite a designer or admin
 
@@ -88,12 +89,79 @@ action.
 ## 6. Audit log
 
 Every team action is recorded: invitation sent/accepted, role change, disable,
-enable, 2FA reset, 2FA enrolment and verification, and later template
-publish/unpublish/delete. Each row shows the actor, action, entity, a
-before/after summary and the request id. Give that request id to a developer when
-investigating an incident.
+enable, 2FA reset, 2FA enrolment and verification, template create/update/
+submit/publish/rollback, catalog group/series changes, asset changes, and staff
+project access.
 
-## 7. If you lose your authenticator
+Each row shows the actor, action, entity, a before/after summary and the request
+id. Give that request id to a developer when investigating an incident.
+
+## 7. Author and publish a template
+
+1. Open **Templates → Create a template draft**. Name it, optionally choose a
+   slug, series, starting price and page configuration, then **Create draft and
+   open editor**.
+2. Template mode starts from a blank document based on that configuration.
+   Use the normal editor tools to lay out the cover and spreads.
+3. Mark photo and text elements as slots:
+   - Open **Slot tools** in the right panel.
+   - Select an element, choose **Photo slot** or **Text slot**, and give it a
+     customer-facing label such as “Lead photo” or “Dedication”.
+   - Lock elements that customers must not move or delete, such as fixed
+     decoration or brand marks.
+4. Enter a change summary when you submit or publish. Designers use **Submit
+   for review**; an admin reviews the draft in the same editor.
+5. Choose **Publish**. The publish dialog runs preflight:
+   - **Critical** issues block publishing.
+   - **Warnings** ask for confirmation. Review the list, then publish again with
+     the warning acknowledgement checked.
+   - **Info** notes never block.
+6. Publishing creates an immutable version. The storefront preview and any new
+   customer books use that version. Existing customer books keep the version
+   they started from.
+7. To restore an earlier layout, open the version history and choose
+   **Rollback**. Rollback publishes a new version copied from the earlier one;
+   it does not rewrite customer books.
+
+Publishing, rollback, price changes and visibility changes require an admin and
+a recent step-up verification. If the prompt appears, enter a fresh code and
+retry the action.
+
+### What customers experience
+
+- New projects start from the published template version with the title filled
+  in.
+- Empty photo slots are filled from ready uploads in a deterministic order the
+  first time the project opens. Customers can replace or move them within the
+  template rules.
+- Locked template elements cannot be deleted. The editor explains why when a
+  customer tries.
+- Published template pages can be flipped through on the storefront without
+  starting a project.
+
+## 8. Catalog groups and assets
+
+**Catalog groups** edits the filter bar. Rename and reorder groups and series;
+admins can hide them. Hiding does not delete templates or change existing
+projects.
+
+**Assets** is the licensed library for reusable template material. Every asset
+needs a licence. Add a licence URL and attribution when they apply. Archive an
+asset to remove it from pickers without losing its record; restore it if needed.
+Do not upload material you cannot license for customer books.
+
+## 9. Open a customer project
+
+1. Open **Projects** and search by project title or owner email.
+2. Choose **Open project**. The editor opens with your staff access.
+3. Changes are saved to the customer project like any editor session. The
+   project owner sees the latest document.
+
+Every staff open is written to the audit log with the actor, role, owner and
+project id. Do not open customer projects for browsing; open only when support
+or design work requires it.
+
+## 10. If you lose your authenticator
 
 - Use one of your saved recovery codes at the verification screen. It is
   consumed immediately.
@@ -103,7 +171,7 @@ investigating an incident.
   create a second admin. Follow the operator's documented database recovery
   procedure; do not add a shared admin account as a workaround.
 
-## 8. Troubleshooting
+## 11. Troubleshooting
 
 | Symptom                                              | What to check                                                                                                                        |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -112,3 +180,6 @@ investigating an incident.
 | Code rejected                                        | Use the current code, check the device clock is automatic, or use a recovery code. Repeated failures lock verification for a period. |
 | “This action needs a fresh two-factor verification”  | Enter a current code in the prompt, then repeat the change.                                                                          |
 | Admin page returns 404 while signed in as a customer | Customer accounts cannot open `/admin`. Ask an admin to invite the address.                                                          |
+| Publish says warnings need confirmation              | Open the preflight list, review each warning and check the acknowledgement before publishing again.                                  |
+| “Save a draft before publishing”                     | The draft was already published and a later save failed. Edit or save the template once, then publish.                               |
+| A customer book looks older than the template        | Existing books keep their starting version by design. Start a new project to use the latest published version.                       |

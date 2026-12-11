@@ -14,7 +14,7 @@
 | 4     | Editor core                        | ✅ done   | 2026-12-05 |
 | 5     | Editor advanced features & mobile  | ✅ merged | 2026-12-10 |
 | 5B-1  | Admin auth, security & shell       | ✅ done   | 2026-12-11 |
-| 5B-2  | Templates, editor & storefront     | ⬜        | —          |
+| 5B-2  | Templates, editor & storefront     | ✅ done   | 2026-12-11 |
 | 6     | Smart creation (AI service)        | ⬜        | —          |
 | 7     | Rendering & print-ready output     | ⬜        | —          |
 | 8     | Pricing, cart, checkout & payments | ⬜        | —          |
@@ -1653,13 +1653,101 @@ feature is added.
   results: zero serious/critical violations at 1280, 768 and 390 px.
 - Migration rollback test updated from five to six migrations and passes.
 
-**5B-1 stops here.** 5B-2 template data/model, template mode, publishing,
-storefront flip-through, auto-fill, designer project access and the full Phase
-5B gate are not started.
+### 5B-2 checklist
+
+- [x] 5B-2.1 Migration `0007_template_versions` (reversible) for immutable
+      template versions, licensed assets, project source versions, statuses and
+      uniqueness/check indexes; Drizzle schema and seed updated.
+- [x] 5B-2.2 Shared document model for template slots/locks, slot commands,
+      deterministic starter documents, text placeholder filling and template
+      preflight (critical/warning/info).
+- [x] 5B-2.3 Admin API for template list/create/detail/draft/submit/
+      publish/rollback, assets, catalog groups/series and staff project access,
+      with role checks, step-up and audit writes.
+- [x] 5B-2.4 Template-mode admin editor with slot tools, locks, autosave,
+      preflight, publish acknowledgement, version history and rollback.
+- [x] 5B-2.5 Asset library with licence enforcement/archival, catalog
+      group/series controls and designer project search/open.
+- [x] 5B-2.6 Storefront gallery flip-through and immutable published-version
+      preview; published catalog contract exposes `publishedVersion` and
+      `preview.document` only.
+- [x] 5B-2.7 Project creation copies the published version and starts from it;
+      empty template photo slots are filled deterministically from ready project
+      photos on first editor open.
+- [x] 5B-2.8 Seed one published starter version per non-custom template, seed
+      the three editor themes, and keep custom blank templates on the existing
+      blank-project path.
+- [x] 5B-2.9 API/document/DB/Playwright coverage for designer/admin
+      separation, IDOR, publishing, rollback, licences, staff audit and
+      project-version application.
+- [x] 5B-2.10 Admin guide, ADR 0023, permission matrix and 1280/768/390
+      screenshots (templates, editor, storefront, flip-through).
+- [x] 5B-2.11 Full Phase 5B gate and clean tree.
+
+### 5B-2 implementation log
+
+- 2026-12-11 — Added migration `0007_template_versions`: immutable
+  `template_versions` with one draft/one published per template, licensed
+  `template_assets`, `projects.template_version_id`, enums, indexes and a
+  reversible down migration.
+- 2026-12-11 — Extended `@photobook/document` with template slot metadata,
+  `set-template-slot`, `createTemplateDocument`, `fillTemplateDocument` and
+  `validateTemplateDocument`; locked elements are excluded from deletion.
+- 2026-12-11 — Added admin template APIs with row-locked draft saves,
+  warning-aware publishing, immutable rollback, licensed assets, catalog group/
+  series edits and audited staff project access. Step-up is required for publish,
+  rollback, price and visibility changes.
+- 2026-12-11 — Added template mode: slot tools, version panel, preflight dialog,
+  responsive desktop/tablet/phone behaviour, and admin-only publish/rollback.
+- 2026-12-11 — Added storefront flip-through, published-version preview and the
+  public `publishedVersion`/`preview` contract. Preview placeholders are filled
+  from the published version name/date and no draft document is public.
+- 2026-12-11 — Project creation now copies and fills the published template
+  version, records `templateVersionId`, and the editor auto-fills empty photo
+  slots from ready photos in stable upload order.
+- 2026-12-11 — Seeded 3 themes and a v1 version for each of the 29 non-custom
+  templates. Custom blank templates deliberately keep the existing blank flow.
+- 2026-12-11 — Made TOTP enrolment idempotent with a row lock so React Strict
+  Mode's duplicate setup request cannot rotate the secret between requests.
+- 2026-12-11 — Restricted asset URLs to `http(s)`, made status/price/series/
+  group changes admin-only with step-up, validated catalog group ids, and fixed
+  the editor's version list after publishing so a consumed draft cannot appear
+  twice.
+- 2026-12-11 — Wrote ADR 0023, updated the admin guide and permission matrix,
+  and captured templates/editor/storefront/preview screenshots at 1280, 768 and
+  390 px.
+
+#### 5B-2 verification (2026-12-11)
+
+- `pnpm test` — 13/13 package tasks passed. API 70 passed/2 skipped; document
+  94 passed; web 82 passed; DB 6 passed/1 skipped; auth 28 passed; worker 11
+  passed; projects 21, pricing 15, config 14, UI 22 and AI 4 passed.
+- `pnpm --filter @photobook/api exec vitest run src/admin-templates.test.ts src/admin.test.ts`
+  — 13 passed (designer/admin separation, publish warnings, rollback, asset
+  licences, staff audit and idempotent 2FA enrolment).
+- `pnpm exec playwright test -c playwright.phase5b.config.ts` — 2 passed
+  (admin shell; template create/edit/publish/rollback screenshot/storefront
+  preview). Axe reported zero serious/critical findings on the admin list,
+  editor, storefront and flip-through dialogs.
+- `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm api:check`,
+  `pnpm format:check` — passed.
+- Migration `0007` applied to the local PostgreSQL database; `pnpm db:seed`
+  reported 18 groups, 14 series, 31 templates and 7 settings. Migration tests
+  roll all seven migrations down and up cleanly.
+- Runtime check: the Playwright flow authored and published a new template,
+  opened its storefront page and flipped through published v1; API integration
+  tests cover draft saves, warning acknowledgement, rollback and project creation
+  from the published document. Screenshots are under
+  `docs/screenshots/phase-5b/`.
+
+**Phase 5B stops here.** Phase 6 (smart creation) has not been started. The
+storefront, catalog, existing projects and the 31 seeded templates remain live.
 
 ---
 
 ## Changelog
+
+- **2026-12-11** — Phase 5B complete: secure staff identity and shell, immutable template versioning, template-mode editor with slots/locks/publish/rollback, licensed asset library, catalog group controls, designer project access, published storefront flip-through, deterministic project auto-fill, ADR 0023, permission matrix and Phase 5B screenshots.
 
 - **2026-12-10** — Phase 5 fixes, round 3: node-level transform normalisation, text edge-vs-corner resizing, finite geometry validation, eight accessible text grips, overflow marker, Auto-grow height, responsive keyboard-aware toolbar, geometry audit and round 3 Playwright evidence. Phase 5 marked ready for merge but not merged. Evidence in `docs/screenshots/phase-5-fixes-3/`.
 - **2026-12-08** — Phase 5 fixes, round 2: shared Konva preview/canvas scene, in-frame photo pan with coverage-aware travel, six one-photo spread layouts with binding rules, and persisted Images sorting/filtering. Evidence in `docs/screenshots/phase-5-fixes-2/`; print contract in `docs/phase-7-renderer-contract.md`.

@@ -1,7 +1,6 @@
 # Permission matrix
 
-- **Status:** Active for Phase 5B-1; template rows marked 5B-2 are the agreed
-  target.
+- **Status:** Active for Phase 5B (admin identity and template mode).
 - **Source of truth:** `@photobook/auth` role ranks, API route guards and the
   `/admin` server layout.
 - **Rule:** authentication only proves who you are. Every mutation also checks
@@ -9,12 +8,12 @@
 
 ## Roles
 
-| Role       | Meaning                                                                                                                                                                |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `guest`    | Anonymous browser with an optional guest session. Can create a draft and upload photos for that guest session only.                                                    |
-| `customer` | Signed-in book owner. Can manage their own projects and choose a published template.                                                                                   |
-| `designer` | Staff. Can see the admin dashboard and (from 5B-2) draft/submit templates and edit assigned customer projects. Cannot manage users, publish, unpublish or hard-delete. |
-| `admin`    | Full staff role. Can invite/change/disable users, reset 2FA, publish/unpublish/archive/delete templates, and read the audit log.                                       |
+| Role       | Meaning                                                                                                                                                                                                                                |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `guest`    | Anonymous browser with an optional guest session. Can create a draft and upload photos for that guest session only.                                                                                                                    |
+| `customer` | Signed-in book owner. Can manage their own projects and choose a published template.                                                                                                                                                   |
+| `designer` | Staff. Can see the admin dashboard, draft/submit templates, manage licensed assets, rename/reorder catalog groups, and open customer projects. Cannot manage users, publish/roll back, change price/visibility, or read the audit log. |
+| `admin`    | Full staff role. Can invite/change/disable users, reset 2FA, publish/roll back/archive templates, change price/visibility, hide catalog groups, and read the audit log.                                                                |
 
 `admin` includes every `designer` capability. `designer` includes every
 `customer` capability. Ownership checks still apply to customer projects.
@@ -30,15 +29,14 @@
 | Start from a published template         | ✅    | ✅       | ✅                | ✅                | Template status = `published`                  |
 | Admin dashboard                         | —     | —        | ✅ read           | ✅ read           | `requireStaffShell`                            |
 | Staff sign-in                           | —     | —        | magic link + TOTP | magic link + TOTP | `requireApiRole(…, "designer")`                |
-| Template draft (5B-2)                   | —     | —        | ✅                | ✅                | Designer route + step-up depending on action   |
-| Submit template for review (5B-2)       | —     | —        | ✅                | ✅                | Designer route                                 |
-| Publish / unpublish template (5B-2)     | —     | —        | —                 | ✅                | Admin mutation + fresh step-up                 |
-| Archive / soft-delete template (5B-2)   | —     | —        | —                 | ✅                | Admin mutation + fresh step-up                 |
-| Hard-delete never-used draft (5B-2)     | —     | —        | —                 | ✅                | Admin mutation + ownership/usage check         |
-| Roll back template version (5B-2)       | —     | —        | —                 | ✅                | Admin mutation + audit                         |
-| Edit catalog groups/series (5B-2)       | —     | —        | draft only        | ✅                | Role + step-up for publish-affecting changes   |
-| Asset library upload/edit (5B-2)        | —     | —        | ✅ draft          | ✅                | Licence validation + SVG sanitisation          |
-| View/assign customer project (5B-2)     | —     | own only | ✅ explicit grant | ✅                | Project access check + designer banner         |
+| Create/edit template draft              | —     | —        | ✅                | ✅                | Staff route; document Zod + version row lock   |
+| Submit template for review              | —     | —        | ✅                | ✅                | Staff route + audit                            |
+| Publish / change visibility             | —     | —        | —                 | ✅                | Admin mutation + fresh step-up                 |
+| Archive template                        | —     | —        | —                 | ✅                | Admin mutation + fresh step-up                 |
+| Roll back template version              | —     | —        | —                 | ✅                | Admin mutation + fresh step-up + audit         |
+| Edit catalog groups/series              | —     | —        | ✅ rename/reorder | ✅                | Staff route; admin-only hide/visibility        |
+| Asset library register/edit             | —     | —        | ✅                | ✅                | Staff route + licence validation + audit       |
+| View/open customer project              | —     | own only | ✅ staff access   | ✅                | `requireProjectAccess` + staff access audit    |
 | List users                              | —     | —        | —                 | ✅                | `GET /v1/admin/users`                          |
 | Invite designer/admin                   | —     | —        | —                 | ✅                | `POST /v1/admin/invitations` + step-up         |
 | Accept own invitation                   | —     | ✅       | ✅                | ✅                | Signed-in email must match invitation          |
@@ -46,7 +44,6 @@
 | Disable/enable account                  | —     | —        | —                 | ✅                | `PATCH /v1/admin/users/:id` + step-up          |
 | Reset another user's 2FA                | —     | —        | —                 | ✅                | `POST /v1/admin/users/:id/reset-2fa` + step-up |
 | View audit log                          | —     | —        | —                 | ✅                | `GET /v1/admin/audit`                          |
-| Change site settings (later)            | —     | —        | —                 | ✅                | Admin-only + audit                             |
 
 ## Non-negotiable guards
 
@@ -63,8 +60,8 @@
    current session when resetting themselves.
 5. **IDOR.** Every route with `:id` verifies that the target exists and that the
    caller is permitted to act on it. Admin user routes are admin-only; project
-   routes use owner/guest checks; template routes in 5B-2 will check designer
-   assignment/role before writes.
+   routes use owner/guest checks; template routes check the staff role before
+   writes; template and version ids are locked and validated inside the mutation.
 6. **CSRF.** Admin mutations and invitation acceptance reject a cross-site
    `Origin`/`Sec-Fetch-Site` and rely on SameSite=Lax cookies. Browser mutations
    are same-origin; server actions forward the web origin explicitly.
@@ -76,5 +73,4 @@
    15 minutes, with a 15-minute lock after the limit. 2FA verification is limited
    to five attempts per minute plus exponential backoff in `auth_attempts`.
 9. **Data exposure.** Admin lists show account email, role, last sign-in and 2FA
-   state only. Customer project views in 5B-2 expose the minimum needed to
-   support the request and label designer access.
+   state only. Customer project access is limited to the owner, guest session or staff role and is audited on every staff open.
