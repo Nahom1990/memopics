@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { seedDatabase } from "./seed";
-import { catalogGroups, series, templates, templateGroups, siteSettings } from "./schema";
+import {
+  catalogGroups,
+  series,
+  templates,
+  templateGroups,
+  templateVersions,
+  themes,
+  siteSettings,
+} from "./schema";
 import { createTestDatabase, type TestDatabase } from "./test-utils";
 
 const databases: TestDatabase[] = [];
@@ -31,6 +39,11 @@ describe("seedDatabase", () => {
     expect(await db.select().from(templates)).toHaveLength(31);
     expect(await db.select().from(siteSettings)).toHaveLength(7);
     expect(await db.select().from(templateGroups)).not.toHaveLength(0);
+    expect(await db.select().from(themes)).toHaveLength(3);
+    const templateRows = await db.select().from(templates);
+    expect(await db.select().from(templateVersions)).toHaveLength(
+      templateRows.filter((entry) => !entry.isCustom).length,
+    );
   });
 
   it("keeps country filters data-driven", async () => {

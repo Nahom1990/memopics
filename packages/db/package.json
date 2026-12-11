@@ -23,6 +23,8 @@
     "test:postgres": "vitest run src/postgres.integration.test.ts"
   },
   "dependencies": {
+    "@photobook/document": "workspace:*",
+    "@photobook/projects": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1",
     "uuid": "^14.0.3",

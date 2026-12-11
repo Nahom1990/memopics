@@ -622,6 +622,12 @@ importers:
 
   packages/db:
     dependencies:
+      '@photobook/document':
+        specifier: workspace:*
+        version: link:../document
+      '@photobook/projects':
+        specifier: workspace:*
+        version: link:../projects
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@electric-sql/pglite@0.6.1)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)

@@ -33,6 +33,20 @@ export const catalogGroupKindEnum = pgEnum("catalog_group_kind", ["group", "subg
 
 export const templateStatusEnum = pgEnum("template_status", ["draft", "published", "archived"]);
 
+export const templateVersionStatusEnum = pgEnum("template_version_status", [
+  "draft",
+  "published",
+  "archived",
+]);
+
+export const templateAssetKindEnum = pgEnum("template_asset_kind", [
+  "sticker",
+  "background",
+  "sample_photo",
+  "logo",
+  "font",
+]);
+
 export const projectStatusEnum = pgEnum("project_status", ["draft", "archived"]);
 
 export const fileStatusEnum = pgEnum("file_status", ["pending", "ready", "failed"]);
@@ -326,6 +340,68 @@ export const templateGroups = pgTable(
   ],
 );
 
+export const templateVersions = pgTable(
+  "template_versions",
+  {
+    id: id(),
+    templateId: uuid("template_id")
+      .notNull()
+      .references(() => templates.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    status: templateVersionStatusEnum("status").default("draft").notNull(),
+    document: jsonb("document").$type<Record<string, unknown>>().notNull(),
+    changeSummary: text("change_summary"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    publishedBy: uuid("published_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("template_versions_template_version_unique").on(table.templateId, table.version),
+    uniqueIndex("template_versions_one_draft")
+      .on(table.templateId)
+      .where(sql`${table.status} = 'draft'`),
+    uniqueIndex("template_versions_one_published")
+      .on(table.templateId)
+      .where(sql`${table.status} = 'published'`),
+    index("template_versions_template_status_idx").on(table.templateId, table.status),
+    check("template_versions_version_positive", sql`${table.version} > 0`),
+  ],
+);
+
+export const templateAssets = pgTable(
+  "template_assets",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    kind: templateAssetKindEnum("kind").notNull(),
+    url: text("url").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).default(0).notNull(),
+    widthPx: integer("width_px"),
+    heightPx: integer("height_px"),
+    licence: text("licence").notNull(),
+    licenceUrl: text("licence_url"),
+    attribution: text("attribution"),
+    tags: jsonb("tags").$type<unknown[]>().default([]).notNull(),
+    isActive: boolean("is_active").default(true).notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    index("template_assets_kind_active_idx").on(table.kind, table.isActive),
+    index("template_assets_created_at_idx").on(table.createdAt),
+    check("template_assets_size_nonnegative", sql`${table.sizeBytes} >= 0`),
+    check(
+      "template_assets_dimensions_positive",
+      sql`(${table.widthPx} IS NULL OR ${table.widthPx} > 0) AND (${table.heightPx} IS NULL OR ${table.heightPx} > 0)`,
+    ),
+    check("template_assets_licence_present", sql`length(btrim(${table.licence})) > 0`),
+  ],
+);
+
 export const siteSettings = pgTable("site_settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").$type<unknown>().notNull(),
@@ -342,6 +418,9 @@ export const projects = pgTable(
       onDelete: "set null",
     }),
     templateId: uuid("template_id").references(() => templates.id, { onDelete: "set null" }),
+    templateVersionId: uuid("template_version_id").references(() => templateVersions.id, {
+      onDelete: "set null",
+    }),
     title: text("title").notNull(),
     status: projectStatusEnum("status").default("draft").notNull(),
     productConfig: jsonb("product_config").$type<Record<string, unknown>>().default({}).notNull(),
@@ -647,6 +726,8 @@ export const schema = {
   themes,
   templates,
   templateGroups,
+  templateVersions,
+  templateAssets,
   siteSettings,
   projects,
   projectProductConfigs,
@@ -670,6 +751,8 @@ export type GuestSession = typeof guestSessions.$inferSelect;
 export type CatalogGroup = typeof catalogGroups.$inferSelect;
 export type Series = typeof series.$inferSelect;
 export type Template = typeof templates.$inferSelect;
+export type TemplateVersion = typeof templateVersions.$inferSelect;
+export type TemplateAsset = typeof templateAssets.$inferSelect;
 export type SiteSetting = typeof siteSettings.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type ProjectProductConfig = typeof projectProductConfigs.$inferSelect;

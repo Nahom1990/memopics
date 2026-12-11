@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { createTemplateDocument, defaultThemes } from "@photobook/document";
+import { defaultProductConfig, defaultProductRules } from "@photobook/projects";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -13,6 +15,8 @@ import {
   siteSettings,
   templates,
   templateGroups,
+  templateVersions,
+  themes,
 } from "./schema";
 
 const groupSchema = z.object({
@@ -73,6 +77,18 @@ export interface SeedResult {
   series: number;
   templates: number;
   settings: number;
+}
+
+function templateConfigFromMetadata(metadata: Record<string, unknown> | undefined) {
+  const strings = (value: unknown) =>
+    Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
+  return defaultProductConfig(
+    {
+      sizes: strings(metadata?.sizes),
+      bindings: strings(metadata?.bindings),
+    },
+    defaultProductRules,
+  );
 }
 
 const contentDirectory = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "content");
@@ -171,11 +187,43 @@ export async function seedDatabase(
       seriesIds.set(entry.key, row.id);
     }
 
+    const themeIds: string[] = [];
+    for (const theme of defaultThemes) {
+      const [row] = await tx
+        .insert(themes)
+        .values({
+          key: theme.id,
+          slug: theme.id,
+          name: theme.id.charAt(0).toUpperCase() + theme.id.slice(1),
+          description: `Editor theme ${theme.id}.`,
+          palette: { accentColors: theme.accentColors },
+          fontPairing: theme.fontPairing,
+          backgroundSet: theme.background ? [theme.background] : [],
+          stickerSet: theme.stickerIds ?? [],
+        })
+        .onConflictDoUpdate({
+          target: themes.key,
+          set: {
+            name: theme.id.charAt(0).toUpperCase() + theme.id.slice(1),
+            palette: { accentColors: theme.accentColors },
+            fontPairing: theme.fontPairing,
+            backgroundSet: theme.background ? [theme.background] : [],
+            stickerSet: theme.stickerIds ?? [],
+            isActive: true,
+            updatedAt: new Date(),
+          },
+        })
+        .returning({ id: themes.id });
+      if (!row) throw new Error(`Failed to seed theme ${theme.id}.`);
+      themeIds.push(row.id);
+    }
+
     for (const [index, entry] of catalog.templates.entries()) {
       const seriesId = seriesIds.get(entry.seriesKey);
       if (!seriesId) {
         throw new Error(`Template ${entry.key} references missing series ${entry.seriesKey}.`);
       }
+      const themeId = themeIds[index % Math.max(1, themeIds.length)] ?? null;
 
       const [row] = await tx
         .insert(templates)
@@ -183,6 +231,7 @@ export async function seedDatabase(
           key: entry.key,
           slug: entry.slug,
           seriesId,
+          themeId,
           name: entry.name,
           description: entry.description,
           coverImageUrl: entry.coverImageUrl,
@@ -198,6 +247,7 @@ export async function seedDatabase(
           set: {
             slug: entry.slug,
             seriesId,
+            themeId,
             name: entry.name,
             description: entry.description,
             coverImageUrl: entry.coverImageUrl,
@@ -227,6 +277,35 @@ export async function seedDatabase(
       await tx.delete(templateGroups).where(eq(templateGroups.templateId, row.id));
       if (groupRows.length > 0) {
         await tx.insert(templateGroups).values(groupRows);
+      }
+
+      const [existingVersion] = await tx
+        .select({ id: templateVersions.id })
+        .from(templateVersions)
+        .where(eq(templateVersions.templateId, row.id))
+        .limit(1);
+      if (!existingVersion && !entry.isCustom) {
+        const theme = defaultThemes[index % defaultThemes.length]!;
+        const document = createTemplateDocument({
+          templateId: row.id,
+          name: entry.name,
+          config: templateConfigFromMetadata(entry.metadata),
+          theme,
+          now: "2026-12-11T00:00:00.000Z",
+        });
+        document.template = {
+          id: row.id,
+          name: entry.name,
+          version: 1,
+        };
+        await tx.insert(templateVersions).values({
+          templateId: row.id,
+          version: 1,
+          status: entry.status === "published" ? "published" : "draft",
+          document: document as unknown as Record<string, unknown>,
+          changeSummary: "Seeded starter template",
+          publishedAt: entry.status === "published" ? new Date("2026-12-11T00:00:00.000Z") : null,
+        });
       }
     }
 
