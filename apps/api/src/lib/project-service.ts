@@ -1,3 +1,4 @@
+import { fillTemplateDocument, type PhotoBookDocument } from "@photobook/document";
 import {
   defaultProductConfig,
   defaultProductRules,
@@ -8,12 +9,15 @@ import {
 import type { Database, Photo, Project, ProjectProductConfig, Template } from "@photobook/db";
 import {
   auditLog,
+  documentVersions,
+  documents,
   guestSessions,
   photoDerivatives,
   photos,
   projectProductConfigs,
   projects,
   templates,
+  templateVersions,
 } from "@photobook/db/schema";
 import { and, asc, count, desc, eq, isNull, or, sum } from "drizzle-orm";
 import { basename } from "node:path";
@@ -181,6 +185,39 @@ export function requireProjectAccess(
   }
 }
 
+/** Audits out-of-band staff access; owners and guests are not logged here. */
+export async function auditStaffProjectView(
+  db: Database,
+  row: ProjectRow,
+  session: {
+    kind: "user" | "guest" | "anonymous";
+    userId?: string;
+    role?: string;
+  },
+  action: "project.staff_view" | "document.staff_view",
+  requestId: string,
+): Promise<void> {
+  if (
+    session.kind !== "user" ||
+    (session.role !== "designer" && session.role !== "admin") ||
+    row.project.userId === session.userId
+  ) {
+    return;
+  }
+  await db.insert(auditLog).values({
+    actorUserId: session.userId ?? null,
+    action,
+    entityType: "project",
+    entityId: row.project.id,
+    metadata: {
+      requestId,
+      role: session.role,
+      ownerId: row.project.userId,
+      guest: Boolean(row.project.guestSessionId),
+    },
+  });
+}
+
 export async function createProject(
   db: Database,
   owner: OwnerRef,
@@ -207,6 +244,13 @@ export async function createProject(
   }
 
   let template: Template | undefined;
+  let templateVersion:
+    | {
+        id: string;
+        version: number;
+        document: Record<string, unknown>;
+      }
+    | undefined;
   if (input.templateSlug) {
     [template] = await db
       .select()
@@ -214,6 +258,18 @@ export async function createProject(
       .where(and(eq(templates.slug, input.templateSlug), eq(templates.status, "published")))
       .limit(1);
     if (!template) throw new HttpError(400, "That template is not available.");
+    [templateVersion] = await db
+      .select({
+        id: templateVersions.id,
+        version: templateVersions.version,
+        document: templateVersions.document,
+      })
+      .from(templateVersions)
+      .where(
+        and(eq(templateVersions.templateId, template.id), eq(templateVersions.status, "published")),
+      )
+      .orderBy(desc(templateVersions.version))
+      .limit(1);
   }
 
   const title = (input.title?.trim() || template?.name || "My photo book").slice(0, 120);
@@ -225,6 +281,7 @@ export async function createProject(
         userId: owner.userId,
         guestSessionId: owner.guestSessionId,
         templateId: template?.id ?? null,
+        templateVersionId: templateVersion?.id ?? null,
         title,
         status: "draft",
         productConfig: parsed,
@@ -240,12 +297,44 @@ export async function createProject(
       coverKey: parsed.cover,
       pageCount: parsed.pageCount,
     });
+
+    if (templateVersion) {
+      const started = fillTemplateDocument(
+        templateVersion.document as unknown as PhotoBookDocument,
+        {
+          projectId: project.id,
+          title,
+          config: parsed,
+          photos: [],
+          templateVersion: templateVersion.version,
+        },
+      );
+      const [document] = await tx
+        .insert(documents)
+        .values({
+          projectId: project.id,
+          revision: 1,
+          document: started as unknown as Record<string, unknown>,
+        })
+        .returning({ id: documents.id });
+      if (!document) throw new HttpError(500, "Failed to apply the template.");
+      await tx.insert(documentVersions).values({
+        documentId: document.id,
+        revision: 1,
+        document: started as unknown as Record<string, unknown>,
+      });
+    }
+
     await tx.insert(auditLog).values({
       actorUserId: owner.userId,
       action: "project.create",
       entityType: "project",
       entityId: project.id,
-      metadata: { templateSlug: input.templateSlug ?? null },
+      metadata: {
+        templateSlug: input.templateSlug ?? null,
+        templateVersionId: templateVersion?.id ?? null,
+        templateVersion: templateVersion?.version ?? null,
+      },
     });
     return project.id;
   });

@@ -243,6 +243,14 @@ describe("admin 2FA", () => {
     const secret = enrol.json().secret as string;
     expect(enrol.json().otpauthUrl).toContain("otpauth://totp/");
 
+    const repeated = await app.inject({
+      method: "POST",
+      url: "/v1/auth/2fa/enrol",
+      headers: originHeaders(admin.cookie),
+    });
+    expect(repeated.statusCode).toBe(200);
+    expect(repeated.json().secret).toBe(secret);
+
     const code = generateTotpCode(secret, Date.now());
     const verified = await app.inject({
       method: "POST",

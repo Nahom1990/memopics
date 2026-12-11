@@ -1,7 +1,13 @@
 import { formatMoney } from "@photobook/pricing";
 import type { Database } from "@photobook/db";
-import { catalogGroups, series, templates, templateGroups } from "@photobook/db/schema";
-import { and, asc, count, eq, exists, gt, ilike, inArray, or, sql } from "drizzle-orm";
+import {
+  catalogGroups,
+  series,
+  templates,
+  templateGroups,
+  templateVersions,
+} from "@photobook/db/schema";
+import { and, asc, count, desc, eq, exists, gt, ilike, inArray, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 
 import { env } from "../env";
@@ -308,7 +314,22 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
         throw new HttpError(404, "Template not found.");
       }
 
-      const groupMap = await groupRowsForTemplates(db, [row.id]);
+      const [groupMap, publishedVersion] = await Promise.all([
+        groupRowsForTemplates(db, [row.id]),
+        db
+          .select({
+            version: templateVersions.version,
+            publishedAt: templateVersions.publishedAt,
+            document: templateVersions.document,
+          })
+          .from(templateVersions)
+          .where(
+            and(eq(templateVersions.templateId, row.id), eq(templateVersions.status, "published")),
+          )
+          .orderBy(desc(templateVersions.version))
+          .limit(1)
+          .then((rows) => rows[0] ?? null),
+      ]);
 
       return {
         id: row.id,
@@ -328,6 +349,19 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
           name: row.seriesName,
         },
         groups: groupMap.get(row.id) ?? [],
+        publishedVersion: publishedVersion
+          ? {
+              version: publishedVersion.version,
+              publishedAt: publishedVersion.publishedAt?.toISOString() ?? null,
+            }
+          : null,
+        preview: publishedVersion
+          ? {
+              version: publishedVersion.version,
+              publishedAt: publishedVersion.publishedAt?.toISOString() ?? null,
+              document: publishedVersion.document,
+            }
+          : null,
       };
     },
   );

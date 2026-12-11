@@ -16,6 +16,7 @@ import { resolveDatabase } from "./db";
 import { env } from "./env";
 import { registerErrorHandler } from "./errors";
 import { adminRoutes } from "./routes/admin";
+import { adminTemplateRoutes } from "./routes/admin-templates";
 import { authRoutes } from "./routes/auth";
 import { catalogRoutes } from "./routes/catalog";
 import { contentRoutes } from "./routes/content";
@@ -149,6 +150,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(authRoutes, { prefix: "/v1/auth" });
   await app.register(twoFactorRoutes, { prefix: "/v1/auth" });
   await app.register(adminRoutes, { prefix: "/v1/admin" });
+  await app.register(adminTemplateRoutes, { prefix: "/v1/admin" });
 
   app.get("/openapi.json", async () => app.swagger());
 

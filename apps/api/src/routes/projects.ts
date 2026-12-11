@@ -9,6 +9,7 @@ import { env } from "../env";
 import { requireDatabase } from "../lib/http";
 import { withIdempotency } from "../lib/idempotency";
 import {
+  auditStaffProjectView,
   createProject,
   listProjects,
   loadProject,
@@ -142,6 +143,7 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
       const session = await resolveApiSession(db, request.headers.cookie);
       const row = await loadProject(db, request.params.id);
       requireProjectAccess(row, session);
+      await auditStaffProjectView(db, row, session, "project.staff_view", request.id);
       reply.header("cache-control", "no-store");
       return projectDetail(db, row);
     },

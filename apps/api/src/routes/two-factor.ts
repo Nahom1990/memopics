@@ -90,7 +90,7 @@ export const twoFactorRoutes: FastifyPluginAsyncZod = async (app) => {
       config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
       schema: {
         tags: ["auth"],
-        summary: "Start TOTP enrolment (rotates an abandoned secret)",
+        summary: "Start TOTP enrolment (idempotent until verified)",
         response: {
           200: z.object({
             secret: z.string(),
@@ -116,15 +116,34 @@ export const twoFactorRoutes: FastifyPluginAsyncZod = async (app) => {
         throw new HttpError(409, "Two-factor authentication is already enabled.");
       }
 
-      const secret = generateTwoFactorSecret();
-      await db
-        .update(users)
-        .set({
-          twoFactorSecret: encryptTwoFactorSecret(secret, authSecret()),
-          twoFactorEnabled: false,
-          updatedAt: new Date(),
-        })
-        .where(eq(users.id, user.userId));
+      // The setup screen can render twice in development (React Strict Mode).
+      // Reuse an unverified secret so both responses agree with what the
+      // verification endpoint will read back.
+      const secret = await db.transaction(async (tx) => {
+        const [pending] = await tx
+          .select({ twoFactorSecret: users.twoFactorSecret })
+          .from(users)
+          .where(eq(users.id, user.userId))
+          .limit(1)
+          .for("update");
+        if (pending?.twoFactorSecret) {
+          try {
+            return decryptTwoFactorSecret(pending.twoFactorSecret, authSecret());
+          } catch {
+            // Fall through and replace an unreadable pending secret.
+          }
+        }
+        const generated = generateTwoFactorSecret();
+        await tx
+          .update(users)
+          .set({
+            twoFactorSecret: encryptTwoFactorSecret(generated, authSecret()),
+            twoFactorEnabled: false,
+            updatedAt: new Date(),
+          })
+          .where(eq(users.id, user.userId));
+        return generated;
+      });
 
       const otpauthUrl = buildTotpUri({
         secret,

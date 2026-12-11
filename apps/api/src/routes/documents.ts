@@ -6,7 +6,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 
 import { validateIncomingDocument as validateIncoming } from "../lib/document-validation";
 import { HttpError, requireDatabase } from "../lib/http";
-import { loadProject, requireProjectAccess } from "../lib/project-service";
+import { auditStaffProjectView, loadProject, requireProjectAccess } from "../lib/project-service";
 import {
   documentBodySchema,
   documentConflictSchema,
@@ -45,6 +45,7 @@ export const documentRoutes: FastifyPluginAsyncZod = async (app) => {
       const session = await resolveApiSession(db, request.headers.cookie);
       const project = await loadProject(db, request.params.id);
       requireProjectAccess(project, session);
+      await auditStaffProjectView(db, project, session, "document.staff_view", request.id);
 
       const [row] = await db
         .select()

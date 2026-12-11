@@ -79,8 +79,21 @@ export const templateSummarySchema = z.object({
   groups: z.array(groupRefSchema),
 });
 
+export const templateVersionInfoSchema = z.object({
+  version: z.number().int(),
+  publishedAt: z.string().nullable(),
+});
+
 export const templateDetailSchema = templateSummarySchema.extend({
   metadata: z.record(z.string(), z.unknown()),
+  publishedVersion: templateVersionInfoSchema.nullable(),
+  preview: z
+    .object({
+      version: z.number().int(),
+      publishedAt: z.string().nullable(),
+      document: z.record(z.string(), z.unknown()),
+    })
+    .nullable(),
 });
 
 export const catalogTemplatesResponseSchema = z.object({
