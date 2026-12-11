@@ -5,19 +5,21 @@
 
 ## Status board
 
-| Phase | Title                              | Status             | Completed  |
-| ----- | ---------------------------------- | ------------------ | ---------- |
-| 0     | Foundations & tooling              | ✅ done            | 2026-11-30 |
-| 1     | Data model, auth & catalog backend | ✅ done            | 2026-12-01 |
-| 2     | Public storefront                  | ✅ done            | 2026-12-02 |
-| 3     | Project creation & upload pipeline | ✅ done            | 2026-12-04 |
-| 4     | Editor core                        | ✅ done            | 2026-12-05 |
-| 5     | Editor advanced features & mobile  | ✅ ready for merge | 2026-12-10 |
-| 6     | Smart creation (AI service)        | ⬜                 | —          |
-| 7     | Rendering & print-ready output     | ⬜                 | —          |
-| 8     | Pricing, cart, checkout & payments | ⬜                 | —          |
-| 9     | Proofing & admin back office       | ⬜                 | —          |
-| 10    | Hardening & launch                 | ⬜                 | —          |
+| Phase | Title                              | Status    | Completed  |
+| ----- | ---------------------------------- | --------- | ---------- |
+| 0     | Foundations & tooling              | ✅ done   | 2026-11-30 |
+| 1     | Data model, auth & catalog backend | ✅ done   | 2026-12-01 |
+| 2     | Public storefront                  | ✅ done   | 2026-12-02 |
+| 3     | Project creation & upload pipeline | ✅ done   | 2026-12-04 |
+| 4     | Editor core                        | ✅ done   | 2026-12-05 |
+| 5     | Editor advanced features & mobile  | ✅ merged | 2026-12-10 |
+| 5B-1  | Admin auth, security & shell       | ✅ done   | 2026-12-11 |
+| 5B-2  | Templates, editor & storefront     | ⬜        | —          |
+| 6     | Smart creation (AI service)        | ⬜        | —          |
+| 7     | Rendering & print-ready output     | ⬜        | —          |
+| 8     | Pricing, cart, checkout & payments | ⬜        | —          |
+| 9     | Proofing & admin back office       | ⬜        | —          |
+| 10    | Hardening & launch                 | ⬜        | —          |
 
 ---
 
@@ -194,7 +196,9 @@ magic link in Mailpit (`http://localhost:8025`). Guest cookies are created by
 
 - **Docker runtime not verified in this environment.** The daemon socket is unavailable, so Compose, Mailpit delivery, Valkey and the local real-PostgreSQL path were not started here. CI/testcontainers is the verification path.
 - **Full browser magic-link run not executed locally.** The Auth.js core flow is tested, but a Playwright run against Mailpit needs the Docker stack.
-- **Admin 2FA is a scaffold.** Secrets are generated but not encrypted or verified; Phase 9 must add TOTP enrolment, recovery codes and enforcement tests.
+- **Admin 2FA was a scaffold until Phase 5B-1.** TOTP enrolment/verification,
+  encrypted secrets, recovery codes, step-up and reset now live in `@photobook/auth`
+  and `/v1/auth/2fa/*`; Phase 9 must only extend this, not replace it.
 - **Idempotency middleware is groundwork.** The table exists for Phase 8 order/payment mutations; no unsafe order route exists yet.
 - **Contact email, social URLs, hosting and legal review remain open.** They are listed below.
 - **Dependabot audit findings remain dev-only** (Storybook transitive `glob`/`minimatch`).
@@ -1512,6 +1516,146 @@ Alt still move the selection.
   set before Phase 7.
 - Confirm whether Phase 7 should add underline/strikethrough to the Document
   schema or keep the current style set unchanged.
+
+---
+
+## Phase 5B — Admin, designer mode and template system
+
+**Branch:** `phase-5b/admin-templates`, created from a clean `main` at
+`7a0480a` (Phase 5 merge). Phase 6 has not been started.
+
+### Phase 5B audit
+
+Audited against the running stack and the code at the branch point, not from
+memory. The services were healthy on web `:3000`, API `:4000` and worker
+`:4100`; PostgreSQL held **7 customer users, 0 designers, 0 admins, 31
+published templates, 0 theme rows, 555 projects and 463 documents**.
+
+| Area                | Current state                                                                                                                                                                                                                                                                                                                  | Consequence                                                                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Roles               | PostgreSQL enum `user_role` (`customer`, `designer`, `admin`) plus request-time `guest`; ranks and `requireRole` live in `@photobook/auth`.                                                                                                                                                                                    | The role vocabulary exists, but there is no role-change UI/API and no seeding of an admin.                                                                                        |
+| Admin account       | Any existing user can be made an admin only by direct SQL. There is no bootstrap command, invitation, admin signup or default credentials.                                                                                                                                                                                     | The owner cannot create the first admin through a supported path.                                                                                                                 |
+| Admin sign-in       | Auth.js email magic link (and optional Google) works and creates database sessions; `/v1/auth/session` resolves role.                                                                                                                                                                                                          | Sign-in works, but it is the same 30-day customer session and has no admin-specific idle/absolute policy.                                                                         |
+| Admin 2FA           | `users.two_factor_enabled` and `users.two_factor_secret` are a scaffold. `generateTwoFactorSecret()` creates base32 text, but there is no encryption, TOTP verification, QR enrolment, recovery codes, step-up, reset or UI. `requireApiRole(..., "admin")` only checks the boolean.                                           | An admin cannot actually pass 2FA. Turning the boolean on without a verifier would be security theatre.                                                                           |
+| Admin routes/UI     | API has only `/v1/auth/admin-check` and `/v1/admin/whoami`. There is no `/admin` web route, admin layout, dashboard, user management or audit viewer.                                                                                                                                                                          | No admin surface exists.                                                                                                                                                          |
+| Audit log           | `audit_log` table exists, but only project create/delete write to it. There is no request id in metadata, no viewer and no admin-action coverage.                                                                                                                                                                              | The audit trail is incomplete and not observable.                                                                                                                                 |
+| Templates           | Seeded from `content/catalog.json`: 18 catalog groups (including gift recipients), 14 series and 31 templates. The seed upserts groups/series/templates/template_groups. Templates store slug, name, description, cover URL, price placeholder, currency, status, `is_custom`, sort order, metadata and a nullable `theme_id`. | The storefront catalog is real data, but templates have no document content, version row, licence/asset data, sample-photo metadata or editable admin model.                      |
+| Themes              | `themes` table exists with palette/font/background/sticker JSON, but **no seed writes it** and no template sets `theme_id`. Editor themes come from `packages/document/src/create.ts` defaults (`minimal`, `bold`, `creative`).                                                                                                | Database themes are dead schema today; the template/theme models must be unified before template mode.                                                                            |
+| Groups/series       | Many-to-many `template_groups`; filter groups and gift sub-groups are active.                                                                                                                                                                                                                                                  | The model is a good base for admin catalog management, but there are no write APIs or screens.                                                                                    |
+| Start my design     | `/start` posts `{templateSlug,title,config}` to `POST /v1/projects`; project creation stores `templateId` after checking the template is published. The editor lazily calls `createStarterDocument()` with the project's photos and the default `minimal` theme; it does **not** copy a template document, theme or version.   | The project remembers which template card was chosen, but the template is not actually applied. Republishing cannot affect existing books because there is nothing versioned yet. |
+| Storefront detail   | Template detail and quick view show gallery images from metadata, sizes/bindings, price-from and a Start button. There is no full-screen flip-through and no editor bundle on the storefront.                                                                                                                                  | Preview/flip-through and publish-generated preview assets are still to build.                                                                                                     |
+| Designer access     | No designer routes, UI or project-access path. `requireProjectAccess` only permits the owner/guest.                                                                                                                                                                                                                            | Designer editing of customer projects does not exist.                                                                                                                             |
+| Admin prerequisites | No permission matrix document, no admin ADR, no `docs/admin-guide.md`, no admin screenshots and no admin 2FA tests.                                                                                                                                                                                                            | Security and documentation requirements are unmet.                                                                                                                                |
+
+**Audit-driven adjustments.** The task list below is unchanged in intent, but
+the split reflects what is genuinely absent. There is no existing admin UI to
+extend, so 5B.1/5B.2 are greenfield and must land before template mode can be
+authorized safely. The `themes` table must become the real theme source in
+5B-2; until then, template mode cannot honestly claim theme management. The
+storefront can keep working unchanged while 5B-1 is developed.
+
+### Proposed split (owner can redirect)
+
+This phase is larger than one reviewable gate. It is split into two shippable
+halves so security is reviewed before template authoring mutates catalog data.
+
+- **5B-1 — Admin identity, security and shell (this stop point).** Secure
+  first-admin bootstrap, email magic-link + mandatory TOTP for admins and
+  designers, recovery codes, step-up, 2FA reset, configurable admin/designer
+  session lifetime and idle timeout, user/invitation management, last-admin
+  protection, audited mutations with request ids, filterable audit viewer,
+  CSRF/origin protection, rate limits and lockout, no enumeration, noindex,
+  `/admin` shell with dashboard and placeholders, permission matrix and auth
+  ADR. Existing catalog and storefront stay live and unchanged.
+- **5B-2 — Template system, template mode and customer journey.** Template
+  data model/versioning/migration, slot/lock model, template mode editor,
+  template/catalog/asset management, pre-flight and publish pipeline, storefront
+  flip-through, Start my design from a version, deterministic auto-fill,
+  designer customer-project access, seed starter templates, screenshots, ADRs
+  and the full Phase 5B gate.
+
+**Why this split:** admin bootstrap, 2FA and authorization are prerequisites
+for every template write. Shipping them first gives a reviewable security
+boundary and avoids exposing a half-authorized template builder. It also keeps
+the storefront and catalog stable while identity changes land. No unlisted
+feature is added.
+
+### 5B-1 checklist
+
+- [x] 5B-1.1 Database migration for encrypted 2FA material, recovery codes,
+      setup/invitation tokens, auth lockouts, session activity, disabled accounts
+      and last sign-in.
+- [x] 5B-1.2 TOTP/recovery helpers with unit tests (encryption at rest, ±1 time
+      step, single-use codes, constant-time comparison).
+- [x] 5B-1.3 `pnpm admin:create --email ...` bootstrap CLI, one-time expiring
+      setup link, no default credentials and refusal when an admin already exists.
+- [x] 5B-1.4 Admin/designer 2FA enrolment, verification, recovery-code use,
+      step-up and audited admin reset.
+- [x] 5B-1.5 Configurable admin/designer session lifetime + idle timeout,
+      disabled-account enforcement, role-change revocation.
+- [x] 5B-1.6 Admin user management: list/search, invite by expiring link,
+      accept invitation, change role, disable/enable, last-admin protection,
+      last sign-in.
+- [x] 5B-1.7 Audit coverage + filterable audit viewer with actor, action,
+      entity, before/after summary and request id.
+- [x] 5B-1.8 Security controls: same-origin/CSRF protection on admin
+      mutations, login/2FA rate limits, lockout with backoff, no user enumeration,
+      secure cookies, `noindex` and `/admin` robots exclusion.
+- [x] 5B-1.9 Admin shell: own layout, sidebar, user menu/role badge,
+      breadcrumbs, responsive desktop/tablet and phone read-only notice, dashboard
+      counts/recent activity/needs-attention.
+- [x] 5B-1.10 Permission matrix (`docs/security/permissions.md`), ADR for 2FA
+      and admin bootstrap, admin guide starter, API authorization/IDOR tests, axe
+      and responsive checks.
+- [x] 5B-1.11 Run the phase gate for the touched apps and leave the tree clean.
+
+### 5B-1 implementation log
+
+- 2026-12-11 — Audit complete and split proposed. Branch created. Starting with
+  the database and auth package before any admin UI.
+- 2026-12-11 — Added migration `0006_admin_security` (reversible) for last
+  sign-in/disabled accounts, session activity/2FA verification, encrypted 2FA
+  recovery codes, one-time setup/invitation tokens and auth lockouts.
+- 2026-12-11 — Added AES-256-GCM TOTP secret storage, RFC 6238 verification with
+  ±1 step, single-use hashed recovery codes, encrypted bootstrap/invite tokens,
+  privileged session idle/absolute policies, last-admin protection and audit
+  writes. Unit coverage is in `packages/auth/src/two-factor.test.ts` and
+  `admin-bootstrap.test.ts`.
+- 2026-12-11 — Added `pnpm admin:create --email ...`: refuses when an admin
+  exists, issues a single-use 30-minute setup URL and deliberately prints it only
+  to the terminal. Added magic-link + mandatory TOTP enrolment, recovery codes,
+  step-up and audited admin-initiated reset. API coverage is in
+  `apps/api/src/admin.test.ts`.
+- 2026-12-11 — Added admin only user management (search/filter/cursor paging,
+  expiring invitations, role changes, disable/enable, last sign-in, 2FA reset),
+  filterable audit viewer, CSRF/origin checks, rate limits and lockout/backoff,
+  `noindex`/robots exclusion and `/admin` shell with dashboard, responsive nav,
+  role badge, breadcrumbs and 5B-2 placeholders.
+- 2026-12-11 — Wrote `docs/security/permissions.md`, ADR 0022,
+  `docs/admin-guide.md` and captured 1280/768/390 admin screenshots under
+  `docs/screenshots/phase-5b/`.
+
+#### 5B-1 verification (2026-12-11)
+
+- `pnpm --filter @photobook/auth test` — 28 passed (TOTP, bootstrap and
+  durable magic-link rate-limit unit tests).
+- `pnpm --filter @photobook/api test` — 67 passed, 2 skipped (PostgreSQL-only).
+- `pnpm --filter @photobook/db test` — 6 passed, 1 skipped.
+- `pnpm exec playwright test -c playwright.phase5b.config.ts` — 1 passed
+  (TOTP enrolment, recovery codes, shell, users and audit).
+- `pnpm test` — 13/13 package tasks passed; concurrency is capped at four so
+  the embedded PGlite suites do not starve each other on high-core local hosts.
+- `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm api:check`,
+  `pnpm format:check` — passed.
+- Manual runtime check: applied `0006`, created the first admin through the CLI,
+  consumed the setup link once, enrolled TOTP, opened dashboard/users/audit,
+  verified recovery-code enrolment and reset/re-enrol. Screenshots and axe
+  results: zero serious/critical violations at 1280, 768 and 390 px.
+- Migration rollback test updated from five to six migrations and passes.
+
+**5B-1 stops here.** 5B-2 template data/model, template mode, publishing,
+storefront flip-through, auto-fill, designer project access and the full Phase
+5B gate are not started.
 
 ---
 
