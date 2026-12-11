@@ -130,6 +130,7 @@ export const userSummarySchema = z.object({
   name: z.string().nullable(),
   role: z.enum(["customer", "designer", "admin"]),
   twoFactorEnabled: z.boolean(),
+  twoFactorVerified: z.boolean(),
 });
 
 export const sessionResponseSchema = z.object({

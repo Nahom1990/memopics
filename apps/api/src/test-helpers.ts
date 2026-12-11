@@ -34,6 +34,8 @@ export async function signInUser(
     email?: string;
     role?: "customer" | "designer" | "admin";
     twoFactorEnabled?: boolean;
+    twoFactorVerifiedAt?: Date | null;
+    disabled?: boolean;
   } = {},
 ): Promise<{ userId: string; cookie: string }> {
   const email = options.email ?? `${options.role ?? "customer"}-${Date.now()}@luma.test`;
@@ -43,6 +45,7 @@ export async function signInUser(
       email,
       role: options.role ?? "customer",
       twoFactorEnabled: options.twoFactorEnabled ?? false,
+      disabledAt: options.disabled ? new Date() : null,
     })
     .returning();
 
@@ -55,6 +58,9 @@ export async function signInUser(
     sessionToken: token,
     userId: user.id,
     expires: new Date(Date.now() + 60 * 60 * 1000),
+    lastSeenAt: new Date(),
+    twoFactorVerifiedAt:
+      options.twoFactorVerifiedAt ?? (options.twoFactorEnabled ? new Date() : null),
   });
 
   return { userId: user.id, cookie: `authjs.session-token=${token}` };

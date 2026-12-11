@@ -9,6 +9,8 @@ export default defineConfig({
       SHARE_LINKS_ENABLED: "true",
       SHARE_LINK_TTL_DAYS: "30",
       PUBLIC_WEB_URL: "http://localhost:3000",
+      AUTH_URL: "http://localhost:3000",
+      AUTH_SECRET: "test-only-auth-secret-at-least-32-characters",
       EVENT_RETENTION_DAYS: "365",
     },
     coverage: {

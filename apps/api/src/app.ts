@@ -25,6 +25,7 @@ import { healthRoutes } from "./routes/health";
 import { preflightRoutes } from "./routes/preflight";
 import { projectRoutes } from "./routes/projects";
 import { shareRoutes } from "./routes/share";
+import { twoFactorRoutes } from "./routes/two-factor";
 import { uploadRoutes } from "./routes/uploads";
 import { closeQueues } from "./lib/queue";
 
@@ -146,6 +147,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(eventRoutes, { prefix: "/v1" });
   await app.register(uploadRoutes, { prefix: "/v1" });
   await app.register(authRoutes, { prefix: "/v1/auth" });
+  await app.register(twoFactorRoutes, { prefix: "/v1/auth" });
   await app.register(adminRoutes, { prefix: "/v1/admin" });
 
   app.get("/openapi.json", async () => app.swagger());
