@@ -59,7 +59,7 @@ export default async function AdminDashboardPage() {
       <AdminPageHeader
         eyebrow="Dashboard"
         title={`Good to see you, ${session.name ?? session.email.split("@")[0]}.`}
-        description="Catalog health, recent activity and the work waiting for attention. Template authoring lands in the next slice."
+        description="Catalog health, recent activity and the work waiting for attention. Template drafts, publishing checks and designer project access are live in this slice."
       />
 
       <section aria-labelledby="template-status">
@@ -151,7 +151,7 @@ export default async function AdminDashboardPage() {
       <Card className="p-5">
         <h2 className="font-serif text-xl font-semibold text-ink-950">Needs attention</h2>
         <p className="mt-1 text-sm text-ink-600">
-          Templates missing catalog essentials. Publishing checks arrive with template mode.
+          Templates missing catalog essentials. Publishing checks run in the template editor.
         </p>
         {dashboard.needsAttention.length === 0 ? (
           <p className="mt-4 text-sm text-ink-600">Nothing flagged in the current catalog.</p>

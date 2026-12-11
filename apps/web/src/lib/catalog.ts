@@ -49,6 +49,21 @@ export const templateSummarySchema = z.object({
 
 export const templateDetailSchema = templateSummarySchema.extend({
   metadata: z.record(z.string(), z.unknown()),
+  publishedVersion: z
+    .object({
+      version: z.number().int(),
+      publishedAt: z.string().nullable(),
+    })
+    .nullable()
+    .default(null),
+  preview: z
+    .object({
+      version: z.number().int(),
+      publishedAt: z.string().nullable(),
+      document: z.record(z.string(), z.unknown()),
+    })
+    .nullable()
+    .default(null),
 });
 
 export const catalogTemplatesResponseSchema = z.object({

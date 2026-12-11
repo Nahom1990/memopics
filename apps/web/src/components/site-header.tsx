@@ -61,8 +61,8 @@ function AccountEntry({ compact = false }: { compact?: boolean }) {
     <Link
       href="/account"
       className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface-raised py-1 pl-1 pr-3 text-sm font-medium text-ink-800 transition-colors hover:border-brand-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-      aria-label={`${t("account")}: ${user.name ?? user.email}`}
     >
+      <span className="sr-only">{t("account")}: </span>
       <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 font-serif text-sm font-semibold text-brand-800">
         {initial}
       </span>

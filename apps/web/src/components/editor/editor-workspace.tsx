@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   assertDocumentSize,
   createStarterDocument,
+  fillTemplateDocument,
   migrateDocument,
   type PhotoBookDocument,
 } from "@photobook/document";
@@ -110,6 +111,17 @@ function writeLocalSnapshot(
   }
 }
 
+function templateNeedsAutofill(document: PhotoBookDocument): boolean {
+  if (!document.template) return false;
+  const frames = [document.cover, ...document.spreads].flatMap((spread) =>
+    spread.elements.filter((element) => element.type === "photo-frame"),
+  );
+  return (
+    frames.length > 0 &&
+    frames.every((element) => element.type === "photo-frame" && !element.photoId)
+  );
+}
+
 function starterDocument(project: ProjectDetail, projectId: string): PhotoBookDocument {
   const photos = project.photos
     .filter((photo) => photo.state === "ready" || photo.state === "warning")
@@ -193,6 +205,29 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
       chosen = localWins && local ? local.document : server.document;
       pending = Boolean(localWins);
       baseRevision = server.revision;
+
+      const readyPhotos = project.photos
+        .filter((photo) => photo.state === "ready" || photo.state === "warning")
+        .map((photo) => ({
+          id: photo.id,
+          width: photo.width,
+          height: photo.height,
+          createdAt: photo.createdAt,
+        }));
+      if (!local && templateNeedsAutofill(chosen) && readyPhotos.length > 0) {
+        try {
+          chosen = fillTemplateDocument(chosen, {
+            projectId,
+            title: project.title,
+            config: project.productConfig ?? fallbackConfig,
+            photos: readyPhotos,
+            ...(chosen.template?.version ? { templateVersion: chosen.template.version } : {}),
+          });
+          pending = true;
+        } catch {
+          // A malformed legacy template must not block the customer's editor.
+        }
+      }
     } else if (local) {
       chosen = local.document;
       pending = true;

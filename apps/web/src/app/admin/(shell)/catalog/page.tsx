@@ -1,24 +1,195 @@
-import { Card } from "@photobook/ui";
+import { Button, Card } from "@photobook/ui";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
-import { AdminPageHeader } from "@/components/admin/admin-ui";
+import { AdminNotice, AdminPageHeader } from "@/components/admin/admin-ui";
+import { adminApi } from "@/lib/admin-api";
 import { requireStaffShell } from "@/lib/admin-session";
 
-export default async function AdminCatalogPage() {
-  await requireStaffShell();
+interface TaxonomyResponse {
+  groups: Array<{
+    id: string;
+    key: string;
+    slug: string;
+    name: string;
+    description: string | null;
+    kind: "group" | "subgroup";
+    parentId: string | null;
+    sortOrder: number;
+    isActive: boolean;
+  }>;
+  series: Array<{
+    id: string;
+    key: string;
+    slug: string;
+    name: string;
+    description: string | null;
+    sortOrder: number;
+    isActive: boolean;
+  }>;
+}
+
+async function updateTaxonomyAction(formData: FormData) {
+  "use server";
+  const session = await requireStaffShell();
+  const kind = String(formData.get("kind") ?? "");
+  const id = String(formData.get("id") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  const sortOrder = Number(formData.get("sortOrder") ?? 0);
+  const wantsActive = formData.get("isActive") === "on";
+  if (!id || (kind !== "groups" && kind !== "series") || !name) {
+    redirect("/admin/catalog?error=Missing%20name%20or%20entry.");
+  }
+  const body: Record<string, unknown> = {
+    name,
+    sortOrder: Number.isFinite(sortOrder) ? Math.round(sortOrder) : 0,
+  };
+  if (session.role === "admin") body.isActive = wantsActive;
+  const result = await adminApi(`/v1/admin/catalog/${kind}/${id}`, {
+    method: "PATCH",
+    body,
+  });
+  if (!result.ok) {
+    redirect(`/admin/catalog?error=${encodeURIComponent(result.detail ?? "Could not update.")}`);
+  }
+  revalidatePath("/admin/catalog");
+  revalidatePath("/");
+  redirect("/admin/catalog?message=Catalog%20updated.");
+}
+
+export default async function AdminCatalogPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; message?: string }>;
+}) {
+  const session = await requireStaffShell();
+  const query = await searchParams;
+  const result = await adminApi<TaxonomyResponse>("/v1/admin/catalog/taxonomy");
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <AdminPageHeader
         eyebrow="Catalog"
         title="Catalog groups and series"
-        description="Create, rename and reorder groups in the next 5B slice."
+        description="Groups feed the storefront filter bar. Rename and reorder here; admins can also hide a group or series without deleting its templates."
       />
-      <Card className="p-6">
-        <p className="max-w-2xl text-sm leading-relaxed text-ink-700">
-          Groups and gift-recipient sub-groups are already data-driven and feed the storefront
-          filter bar. Their write APIs and reordering UI ship with template management so a filter
-          change and its templates are reviewed together.
-        </p>
-      </Card>
+
+      {query.error ? <AdminNotice tone="error">{query.error}</AdminNotice> : null}
+      {query.message ? <AdminNotice tone="success">{query.message}</AdminNotice> : null}
+
+      {!result.ok || !result.data ? (
+        <AdminNotice tone="error">{result.detail}</AdminNotice>
+      ) : (
+        <>
+          <Card className="p-5">
+            <h2 className="font-serif text-xl font-semibold text-ink-950">Groups</h2>
+            <div className="mt-4 space-y-3">
+              {result.data.groups.map((group) => (
+                <form
+                  key={group.id}
+                  action={updateTaxonomyAction}
+                  className="grid gap-2 rounded-lg border border-line p-3 sm:grid-cols-[minmax(0,1fr)_8rem_auto_auto] sm:items-end"
+                >
+                  <input type="hidden" name="kind" value="groups" />
+                  <input type="hidden" name="id" value={group.id} />
+                  <label className="text-xs font-semibold text-ink-700">
+                    Name
+                    <input
+                      name="name"
+                      defaultValue={group.name}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    />
+                    <span className="mt-1 block font-mono text-[10px] text-ink-500">
+                      {group.kind} · {group.slug}
+                    </span>
+                  </label>
+                  <label className="text-xs font-semibold text-ink-700">
+                    Sort order
+                    <input
+                      name="sortOrder"
+                      type="number"
+                      defaultValue={group.sortOrder}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    />
+                  </label>
+                  {session.role === "admin" ? (
+                    <label className="flex min-h-10 items-center gap-2 text-xs font-semibold text-ink-700">
+                      <input
+                        type="checkbox"
+                        name="isActive"
+                        defaultChecked={group.isActive}
+                        className="h-4 w-4"
+                      />
+                      Active
+                    </label>
+                  ) : (
+                    <span className="text-xs text-ink-500">
+                      {group.isActive ? "Active" : "Hidden"}
+                    </span>
+                  )}
+                  <Button type="submit" size="sm" variant="secondary">
+                    Save group
+                  </Button>
+                </form>
+              ))}
+            </div>
+          </Card>
+
+          <Card className="p-5">
+            <h2 className="font-serif text-xl font-semibold text-ink-950">Series</h2>
+            <div className="mt-4 space-y-3">
+              {result.data.series.map((entry) => (
+                <form
+                  key={entry.id}
+                  action={updateTaxonomyAction}
+                  className="grid gap-2 rounded-lg border border-line p-3 sm:grid-cols-[minmax(0,1fr)_8rem_auto_auto] sm:items-end"
+                >
+                  <input type="hidden" name="kind" value="series" />
+                  <input type="hidden" name="id" value={entry.id} />
+                  <label className="text-xs font-semibold text-ink-700">
+                    Name
+                    <input
+                      name="name"
+                      defaultValue={entry.name}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    />
+                    <span className="mt-1 block font-mono text-[10px] text-ink-500">
+                      {entry.slug}
+                    </span>
+                  </label>
+                  <label className="text-xs font-semibold text-ink-700">
+                    Sort order
+                    <input
+                      name="sortOrder"
+                      type="number"
+                      defaultValue={entry.sortOrder}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    />
+                  </label>
+                  {session.role === "admin" ? (
+                    <label className="flex min-h-10 items-center gap-2 text-xs font-semibold text-ink-700">
+                      <input
+                        type="checkbox"
+                        name="isActive"
+                        defaultChecked={entry.isActive}
+                        className="h-4 w-4"
+                      />
+                      Active
+                    </label>
+                  ) : (
+                    <span className="text-xs text-ink-500">
+                      {entry.isActive ? "Active" : "Hidden"}
+                    </span>
+                  )}
+                  <Button type="submit" size="sm" variant="secondary">
+                    Save series
+                  </Button>
+                </form>
+              ))}
+            </div>
+          </Card>
+        </>
+      )}
     </div>
   );
 }

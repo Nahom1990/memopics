@@ -1,6 +1,5 @@
 import { ArrowRightIcon } from "@photobook/ui";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -8,8 +7,12 @@ import { getTranslations } from "next-intl/server";
 import { ApiErrorState } from "@/components/api-error-state";
 import { ButtonLink } from "@/components/button-link";
 import { JsonLd } from "@/components/json-ld";
+import {
+  PublishedTemplatePreview,
+  TemplateGallery,
+} from "@/components/storefront/template-gallery";
 import { CatalogRequestError, fetchAllTemplateSlugs, fetchTemplate } from "@/lib/catalog-service";
-import { BLUR_DATA_URL, parseTemplatePrintDetails, type TemplateDetail } from "@/lib/catalog-types";
+import { parseTemplatePrintDetails, type TemplateDetail } from "@/lib/catalog-types";
 import { formatMoney } from "@/lib/price";
 import { getSiteSettings } from "@/lib/site-settings";
 import { siteConfig } from "@/lib/site";
@@ -132,39 +135,7 @@ export default async function TemplatePage({ params }: TemplatePageProps) {
 
         <div className="mt-6 grid gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
           <section aria-label={t("galleryLabel")} className="space-y-3">
-            <div className="relative aspect-[4/5] overflow-hidden rounded-xl border border-line bg-paper shadow-soft">
-              <Image
-                src={gallery[0] ?? template.coverImageUrl}
-                alt={`${template.name} cover preview`}
-                fill
-                priority
-                fetchPriority="high"
-                sizes="(min-width: 1024px) 52vw, 92vw"
-                placeholder="blur"
-                blurDataURL={BLUR_DATA_URL}
-                className="object-cover"
-              />
-            </div>
-            {gallery.length > 1 ? (
-              <div className="grid grid-cols-2 gap-3">
-                {gallery.slice(1, 3).map((image) => (
-                  <div
-                    key={image}
-                    className="relative aspect-[4/5] overflow-hidden rounded-lg border border-line bg-paper"
-                  >
-                    <Image
-                      src={image}
-                      alt=""
-                      fill
-                      sizes="(min-width: 1024px) 25vw, 44vw"
-                      placeholder="blur"
-                      blurDataURL={BLUR_DATA_URL}
-                      className="object-cover"
-                    />
-                  </div>
-                ))}
-              </div>
-            ) : null}
+            <TemplateGallery images={gallery} name={template.name} />
           </section>
 
           <section className="lg:pt-6">
@@ -192,6 +163,14 @@ export default async function TemplatePage({ params }: TemplatePageProps) {
               <ButtonLink href="/#templates" size="lg" variant="secondary">
                 {t("collection")}
               </ButtonLink>
+              {template.preview ? (
+                <PublishedTemplatePreview
+                  document={template.preview.document}
+                  version={template.preview.version}
+                  publishedAt={template.preview.publishedAt}
+                  name={template.name}
+                />
+              ) : null}
             </div>
 
             {template.groups.length > 0 ? (

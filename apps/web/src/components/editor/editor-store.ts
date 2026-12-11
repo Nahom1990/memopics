@@ -1128,7 +1128,18 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   removeSelected() {
     const state = get();
     if (state.selectedIds.length === 0) return;
-    if (state.execute({ type: "remove-elements", elementIds: state.selectedIds })) {
+    const elements = state.document
+      ? [state.document.cover, ...state.document.spreads].flatMap((spread) => spread.elements)
+      : [];
+    const removable = state.selectedIds.filter((id) => {
+      const element = elements.find((entry) => entry.id === id);
+      return element ? !element.locked : false;
+    });
+    if (removable.length === 0) {
+      set({ notice: "Locked template elements cannot be deleted." });
+      return;
+    }
+    if (state.execute({ type: "remove-elements", elementIds: removable })) {
       set({ selectedIds: [] });
     }
   },

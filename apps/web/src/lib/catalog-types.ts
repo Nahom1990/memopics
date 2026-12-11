@@ -35,8 +35,19 @@ export interface TemplateSummary {
   groups: GroupRef[];
 }
 
+export interface TemplateVersionInfo {
+  version: number;
+  publishedAt: string | null;
+}
+
 export interface TemplateDetail extends TemplateSummary {
   metadata: Record<string, unknown>;
+  publishedVersion: TemplateVersionInfo | null;
+  preview: {
+    version: number;
+    publishedAt: string | null;
+    document: Record<string, unknown>;
+  } | null;
 }
 
 export interface TemplatePrintDetails {
