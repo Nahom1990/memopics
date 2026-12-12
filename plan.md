@@ -170,6 +170,53 @@ Exit criteria: full-featured editor on desktop; usable core flow on phone; adjus
 
 ---
 
+## Phase 5B — Admin, designer mode and template system
+
+**Goal:** a secure staff back office, versioned templates, a template-mode editor, storefront preview/auto-fill and audited designer access.
+
+**Status (2026-12-12):** 5B.1 and 5B.2 are complete. 5B.3–5B.7 are partially implemented from the initial template slice. Complete them in order, starting with 5B.3; do not start Phase 6.
+
+Tasks
+- [x] 5B.1 **Admin and designer sign-in, 2FA, roles.**
+  - [x] First-admin CLI bootstrap with one-time setup link; no default credentials or admin signup.
+  - [x] Mandatory TOTP enrolment/verification, QR/manual key, hashed single-use recovery codes, step-up, audited 2FA reset.
+  - [x] Short admin sessions/idle timeout, invitations, user list/roles/disable, last-admin protection, audit viewer, CSRF/origin checks, rate limits, lockout, no enumeration, `noindex`.
+  - [x] Permission matrix and 5B.1 authorization/IDOR tests.
+- [x] 5B.2 **Admin shell.**
+  - [x] `/admin` layout, sidebar, top bar/role badge/breadcrumbs, responsive tablet/desktop and phone notice.
+  - [x] Dashboard counts/recent templates/recent projects/needs-attention, accessible and keyboard navigable.
+- [ ] 5B.3 **Template data model and versioning** — 🟦 partial.
+  - [x] Immutable published template versions, one draft/one published, project template id + version, rollback, starter seed/import, ADR 0023.
+  - [ ] `docs/templates-spec.md` and complete typed model: tags, gallery/preview images, sizes/bindings, min/max pages, featured flag, locale-ready keys, explicit unpublished status.
+  - [ ] Complete theme model: palette, 2–3 accent options, Latin + Amharic font pairing, text styles, background/sticker sets and default adjustment look.
+  - [ ] Sample-asset licence/public-use metadata, publish blocking and audited admin override.
+  - [ ] Unpublish/archive/restore and hard-delete rules; repeatable verified import of existing templates.
+- [ ] 5B.4 **Template mode in the editor** — 🟦 partial.
+  - [x] Admin-only editor reuse, basic photo/text slot marking, locks, autosave/conflict handling, theme presets, layouts/backgrounds/stickers/adjustments, basic preflight.
+  - [ ] Photo-slot options (orientation, role, priority, may-be-empty, separate sample photo).
+  - [ ] Text-slot options (prompt, max characters, auto-fit, field type, `{title}`, `{date_range}`, `{place}`).
+  - [ ] Explicit per-element customer-editability, page types, repeatable spreads with min/max, optional pages and min/max page rules.
+  - [ ] Editable theme panel, reusable layout saving, duplicate/bulk variant, test-photo preview at 12/20/40/100 photos.
+  - [ ] Full template preflight (cover, slots, safe area, sample DPI, licences, Amharic font, metadata, binding/page rules, cover-wrap limit) and 20-spread fps report.
+- [ ] 5B.5 **Template management** — 🟦 partial.
+  - [x] Template list/create/search/status filter, publish/rollback, URL-based asset registry with licences, catalog group/series rename/reorder/hide, audit.
+  - [ ] List filters/sort/thumbnails/last-editor/usage/bulk actions; full catalog edit form, cover/gallery uploads and storefront card/detail preview.
+  - [ ] Publish-time worker preview assets, cache revalidation, unpublish/archive/restore, version diffs and destructive confirmations.
+  - [ ] Catalog create and template assignment UI; asset upload/SVG sanitisation, public-use flag, usage tracking and delete guards.
+  - [ ] Admin list pagination/performance with 500 templates and required screenshots.
+- [ ] 5B.6 **Customer preview, start and auto-fill** — 🟦 partial.
+  - [x] Storefront gallery flip-through, published-version preview, start from the published version, basic deterministic fill from upload order.
+  - [ ] Publish-generated preview assets/CDN caching and storefront initial-bundle discipline.
+  - [ ] Full rule-based fill: EXIF/date ordering, quality ranking, orientation matching, priorities/empty slots, repeatable/optional pages, duplicate warning, leftover tray photos.
+  - [ ] `{date_range}`/`{place}` text fields, manual-vs-auto choice, one-step undoable “Re-fill”, `docs/autofill.md` and the <1 s performance proof.
+- [ ] 5B.7 **Designer access to customer projects** — 🟦 partial.
+  - [x] Staff project list/search/open and audited staff views.
+  - [ ] Explicit “Designer edit” banner, audit/history labels for staff edits, project lock/revision notice, customer activity notice, snapshot/restore, strict data minimisation.
+
+Exit criteria: all 5B.1–5B.7 tasks verified; full Phase 5B gate green; docs, screenshots and progress complete; Phase 6 not started.
+
+---
+
 ## Phase 6 — Smart creation (AI service)
 
 Tasks

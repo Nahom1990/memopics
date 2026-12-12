@@ -5,21 +5,28 @@
 
 ## Status board
 
-| Phase | Title                              | Status    | Completed  |
-| ----- | ---------------------------------- | --------- | ---------- |
-| 0     | Foundations & tooling              | ✅ done   | 2026-11-30 |
-| 1     | Data model, auth & catalog backend | ✅ done   | 2026-12-01 |
-| 2     | Public storefront                  | ✅ done   | 2026-12-02 |
-| 3     | Project creation & upload pipeline | ✅ done   | 2026-12-04 |
-| 4     | Editor core                        | ✅ done   | 2026-12-05 |
-| 5     | Editor advanced features & mobile  | ✅ merged | 2026-12-10 |
-| 5B-1  | Admin auth, security & shell       | ✅ done   | 2026-12-11 |
-| 5B-2  | Templates, editor & storefront     | ✅ done   | 2026-12-11 |
-| 6     | Smart creation (AI service)        | ⬜        | —          |
-| 7     | Rendering & print-ready output     | ⬜        | —          |
-| 8     | Pricing, cart, checkout & payments | ⬜        | —          |
-| 9     | Proofing & admin back office       | ⬜        | —          |
-| 10    | Hardening & launch                 | ⬜        | —          |
+| Phase | Title                                | Status     | Completed  |
+| ----- | ------------------------------------ | ---------- | ---------- |
+| 0     | Foundations & tooling                | ✅ done    | 2026-11-30 |
+| 1     | Data model, auth & catalog backend   | ✅ done    | 2026-12-01 |
+| 2     | Public storefront                    | ✅ done    | 2026-12-02 |
+| 3     | Project creation & upload pipeline   | ✅ done    | 2026-12-04 |
+| 4     | Editor core                          | ✅ done    | 2026-12-05 |
+| 5     | Editor advanced features & mobile    | ✅ merged  | 2026-12-10 |
+| 5B.1  | Admin & designer sign-in, 2FA, roles | ✅ done    | 2026-12-11 |
+| 5B.2  | Admin shell                          | ✅ done    | 2026-12-11 |
+| 5B.3  | Template data model & versioning     | 🟦 partial | —          |
+| 5B.4  | Template mode in the editor          | 🟦 partial | —          |
+| 5B.5  | Template management                  | 🟦 partial | —          |
+| 5B.6  | Customer preview, start & auto-fill  | 🟦 partial | —          |
+| 5B.7  | Designer access to customer projects | 🟦 partial | —          |
+| 6     | Smart creation (AI service)          | ⬜         | —          |
+| 7     | Rendering & print-ready output       | ⬜         | —          |
+| 8     | Pricing, cart, checkout & payments   | ⬜         | —          |
+| 9     | Proofing & admin back office         | ⬜         | —          |
+| 10    | Hardening & launch                   | ⬜         | —          |
+
+`5B.1`/`5B.2` use the owner's extended numbering. The earlier implementation log calls these `5B-1`, and the initial template slice `5B-2`; that template slice is partial coverage of 5B.3–5B.6.
 
 ---
 
@@ -1554,12 +1561,14 @@ authorized safely. The `themes` table must become the real theme source in
 5B-2; until then, template mode cannot honestly claim theme management. The
 storefront can keep working unchanged while 5B-1 is developed.
 
-### Proposed split (owner can redirect)
+### Initial split (historical; superseded)
 
-This phase is larger than one reviewable gate. It is split into two shippable
-halves so security is reviewed before template authoring mutates catalog data.
+The first implementation pass split Phase 5B into two slices so security could
+be reviewed before template authoring mutated catalog data. The owner later
+defined seven tasks (5B.1–5B.7); `5B-1` maps to 5B.1 + 5B.2 and `5B-2` is a
+partial implementation of 5B.3–5B.6.
 
-- **5B-1 — Admin identity, security and shell (this stop point).** Secure
+- **5B-1 — Admin identity, security and shell (historical).** Secure
   first-admin bootstrap, email magic-link + mandatory TOTP for admins and
   designers, recovery codes, step-up, 2FA reset, configurable admin/designer
   session lifetime and idle timeout, user/invitation management, last-admin
@@ -1567,7 +1576,7 @@ halves so security is reviewed before template authoring mutates catalog data.
   CSRF/origin protection, rate limits and lockout, no enumeration, noindex,
   `/admin` shell with dashboard and placeholders, permission matrix and auth
   ADR. Existing catalog and storefront stay live and unchanged.
-- **5B-2 — Template system, template mode and customer journey.** Template
+- **5B-2 — Template system, template mode and customer journey (historical; partial 5B.3–5B.6).** Template
   data model/versioning/migration, slot/lock model, template mode editor,
   template/catalog/asset management, pre-flight and publish pipeline, storefront
   flip-through, Start my design from a version, deterministic auto-fill,
@@ -1581,6 +1590,8 @@ the storefront and catalog stable while identity changes land. No unlisted
 feature is added.
 
 ### 5B-1 checklist
+
+> Historical name for the completed owner tasks 5B.1 and 5B.2.
 
 - [x] 5B-1.1 Database migration for encrypted 2FA material, recovery codes,
       setup/invitation tokens, auth lockouts, session activity, disabled accounts
@@ -1654,6 +1665,8 @@ feature is added.
 - Migration rollback test updated from five to six migrations and passes.
 
 ### 5B-2 checklist
+
+> Historical name for the initial template slice. It covers only parts of owner tasks 5B.3–5B.6; see the extended status below.
 
 - [x] 5B-2.1 Migration `0007_template_versions` (reversible) for immutable
       template versions, licensed assets, project source versions, statuses and
@@ -1740,14 +1753,163 @@ feature is added.
   from the published document. Screenshots are under
   `docs/screenshots/phase-5b/`.
 
-**Phase 5B stops here.** Phase 6 (smart creation) has not been started. The
-storefront, catalog, existing projects and the 31 seeded templates remain live.
+**Initial Phase 5B slice stops here.** The owner's extended 5B.3–5B.7 work
+remains; Phase 6 (smart creation) has not been started. The storefront, catalog,
+existing projects and the 31 seeded templates remain live. The next task is
+5B.3.
+
+### Extended Phase 5B status (2026-12-12)
+
+The owner split Phase 5B into 5B.1–5B.7. 5B.1 and 5B.2 are complete. The
+initial template slice covers part of 5B.3–5B.6 and a small part of 5B.7; none
+of 5B.3–5B.7 is fully complete yet.
+
+#### 5B.3 — Template data model and versioning — 🟦 partial
+
+Already implemented:
+
+- [x] Immutable `template_versions` rows with one draft and one published
+      version per template, rollback, and `projects.template_version_id`.
+- [x] Reversible migration `0007_template_versions`, Drizzle schema, repeatable
+      seed for 29 non-custom templates, and ADR 0023.
+- [x] Project creation copies the published document; existing projects keep
+      their source version.
+- [x] Template and asset tables include basic licence fields.
+
+Still required:
+
+- [ ] `docs/templates-spec.md` and a complete typed catalog model: tags,
+      gallery/preview images, available sizes/bindings, min/max pages, featured
+      flag, locale-ready keys, and an explicit `unpublished` status.
+- [ ] Complete theme model and editing: palette, 2–3 accent options, Latin and
+      Amharic font pairing, text styles, background/sticker sets, default look.
+- [ ] Sample-asset source/licence/public-use metadata, publish blocking when
+      unlicensed, and audited admin override.
+- [ ] Unpublish, archive/restore and hard-delete-only-never-used-drafts rules.
+- [ ] Verified repeatable import of the existing catalog and published
+      templates without storefront regression.
+
+#### 5B.4 — Template mode in the editor — 🟦 partial
+
+Already implemented:
+
+- [x] Admin-only template editor reuses the customer editor with basic photo
+      and text slot marking, locks, autosave/conflict handling, theme presets,
+      layouts, backgrounds, stickers, adjustments and a basic preflight.
+- [x] Slot badges, publish preflight warnings, version history and rollback.
+- [x] Locked elements cannot be selected/moved/deleted by customers.
+
+Still required:
+
+- [ ] Photo-slot options: orientation preference, role, fill priority,
+      may-be-left-empty, and a sample photo kept separate from the customer slot.
+- [ ] Text-slot options: prompt, max characters, auto-fit, field type, and
+      `{title}`, `{date_range}`, `{place}` dynamic fields.
+- [ ] Explicit per-element "customer can edit: yes/no" and a non-colour-only
+      visual indicator.
+- [ ] Spread/page types, repeatable spreads with min/max, optional pages and
+      min/max page rules.
+- [ ] Theme panel editing palette, accent options, Latin/Amharic fonts, text
+      styles, backgrounds and stickers with "apply to entire book" + undo.
+- [ ] Save page/spread as a reusable layout (admin only), duplicate template,
+      and bulk variant helper.
+- [ ] "Try with N photos" preview at 12/20/40/100 photos, including
+      portrait-only and landscape-only sets, without creating a project.
+- [ ] Full template preflight: cover, slot minimums, safe area, sample DPI,
+      unlicensed assets, Amharic font, required metadata, binding/page rules and
+      cover-wrap maximum.
+- [ ] 20-spread template-mode fps report and final responsive/axe checks.
+
+#### 5B.5 — Template management — 🟦 partial
+
+Already implemented:
+
+- [x] Template list with search/status filter, create draft, open editor,
+      storefront link, version counts and published/draft summaries.
+- [x] Publish/rollback APIs, basic preflight, audit writes, and URL-based asset
+      registration with mandatory licence and archive/restore.
+- [x] Catalog group/series rename, reorder and admin-only hide; API support for
+      template group assignment.
+
+Still required:
+
+- [ ] List filters by series/group, sort, thumbnails, last edited by/at, usage
+      count, bulk publish/unpublish/archive/duplicate, and pagination.
+- [ ] Full catalog detail/edit form: all 5B.3 fields, cover and gallery uploads
+      through the image pipeline with licence fields, group/series assignment, and
+      storefront card/detail preview.
+- [ ] Publish-time worker regeneration of cover/spread/flip-through preview
+      assets, cache revalidation, unpublish, archive/restore, version diffs and
+      destructive-action confirmations.
+- [ ] Catalog group/series creation plus template-assignment UI.
+- [ ] Asset uploads (not only URLs), SVG sanitisation, public-template
+      allowed-use flag, usage tracking and delete warnings.
+- [ ] 500-template performance test and required screenshots.
+
+#### 5B.6 — Customer preview, start and auto-fill — 🟦 partial
+
+Already implemented:
+
+- [x] Storefront gallery flip-through and published-version preview, loaded
+      on demand with the shared document preview.
+- [x] Start creates a project from the published version and remembers the
+      source version.
+- [x] Basic deterministic fill: title/year/date replacement and photo slots
+      filled from ready photos in upload order, without AI.
+
+Still required:
+
+- [ ] Publish-generated preview assets and CDN-friendly caching; prove the
+      storefront does not load editor code in its initial bundle and preserve
+      Lighthouse budgets.
+- [ ] Auto-fill ordering by EXIF capture date then upload order; quality ranking
+      for hero/cover; orientation matching; priority and may-be-empty handling;
+      repeatable/optional page handling; duplicate warning and leftover tray photos.
+- [ ] `{date_range}` and `{place}` replacement from project/photo data.
+- [ ] Manual-vs-automatic choice, one-step undoable "Re-fill" button, and
+      `docs/autofill.md`.
+- [ ] 100-photo fill under 1 second with a measured client/server decision.
+
+#### 5B.7 — Designer access to customer projects — 🟦 partial
+
+Already implemented:
+
+- [x] Staff project list with title/owner-email search, open action, blank/
+      template labels and recent-edit timestamps.
+- [x] Staff project/document views are audited; document revisions use the
+      existing conflict model.
+- [x] Permission matrix records staff project access.
+
+Still required:
+
+- [ ] Explicit "Designer edit" banner in the editor and clear separation from
+      customer editing.
+- [ ] Audit/document-history entries for staff edits labelled with the designer;
+      customer activity notice.
+- [ ] Optional per-project lock/visible revision notice to stop simultaneous
+      customer/designer edits.
+- [ ] "Version before designer changes" snapshot and restore action.
+- [ ] Strict data minimisation review for GPS, payment and account data; filter
+      projects by template/status as required.
+
+### Next implementation order
+
+1. Finish 5B.3: model/spec gaps and reversible migration/import verification.
+2. Finish 5B.4: slot options, repeatable/optional pages, theme editing and
+   complete preflight.
+3. Finish 5B.5: management UI, uploads, publish preview pipeline and asset rules.
+4. Finish 5B.6: full auto-fill, manual/auto choice, re-fill and docs.
+5. Finish 5B.7: designer-edit mode, audit labels, locking and snapshot/restore.
+6. Re-run the full Phase 5B gate, capture screenshots and update the summary.
+
+**Owner confirmation is required before starting implementation.**
 
 ---
 
 ## Changelog
 
-- **2026-12-11** — Phase 5B complete: secure staff identity and shell, immutable template versioning, template-mode editor with slots/locks/publish/rollback, licensed asset library, catalog group controls, designer project access, published storefront flip-through, deterministic project auto-fill, ADR 0023, permission matrix and Phase 5B screenshots.
+- **2026-12-12** — Re-scoped Phase 5B into the owner's 5B.1–5B.7 sequence. 5B.1–5B.2 are complete; 5B.3–5B.7 are audited as partial and remain before Phase 6.
+- **2026-12-11** — Initial Phase 5B slice: secure staff identity and shell, immutable template versioning, template-mode editor with slots/locks/publish/rollback, licensed asset library, catalog group controls, designer project access, published storefront flip-through, deterministic project auto-fill, ADR 0023, permission matrix and Phase 5B screenshots.
 
 - **2026-12-10** — Phase 5 fixes, round 3: node-level transform normalisation, text edge-vs-corner resizing, finite geometry validation, eight accessible text grips, overflow marker, Auto-grow height, responsive keyboard-aware toolbar, geometry audit and round 3 Playwright evidence. Phase 5 marked ready for merge but not merged. Evidence in `docs/screenshots/phase-5-fixes-3/`.
 - **2026-12-08** — Phase 5 fixes, round 2: shared Konva preview/canvas scene, in-frame photo pan with coverage-aware travel, six one-photo spread layouts with binding rules, and persisted Images sorting/filtering. Evidence in `docs/screenshots/phase-5-fixes-2/`; print contract in `docs/phase-7-renderer-contract.md`.
