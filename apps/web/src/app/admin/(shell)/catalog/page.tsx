@@ -1,4 +1,5 @@
 import { Button, Card } from "@photobook/ui";
+import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -57,6 +58,60 @@ async function updateTaxonomyAction(formData: FormData) {
   redirect("/admin/catalog?message=Catalog%20updated.");
 }
 
+async function createGroupAction(formData: FormData) {
+  "use server";
+  await requireStaffShell();
+  const name = String(formData.get("name") ?? "").trim();
+  const slug = String(formData.get("slug") ?? "").trim();
+  const kind = String(formData.get("kind") ?? "group") === "subgroup" ? "subgroup" : "group";
+  const parentId = String(formData.get("parentId") ?? "").trim();
+  const sortOrder = Number(formData.get("sortOrder") ?? 0);
+  if (!name) redirect("/admin/catalog?error=Give%20the%20group%20a%20name.");
+  const result = await adminApi("/v1/admin/catalog/groups", {
+    method: "POST",
+    body: {
+      name,
+      ...(slug ? { slug } : {}),
+      kind,
+      ...(kind === "subgroup" && parentId ? { parentId } : {}),
+      sortOrder: Number.isFinite(sortOrder) ? Math.round(sortOrder) : 0,
+    },
+  });
+  revalidatePath("/admin/catalog");
+  revalidatePath("/");
+  if (!result.ok) {
+    redirect(
+      `/admin/catalog?error=${encodeURIComponent(result.detail ?? "Could not create the group.")}`,
+    );
+  }
+  redirect("/admin/catalog?message=Catalog%20group%20created.");
+}
+
+async function createSeriesAction(formData: FormData) {
+  "use server";
+  await requireStaffShell();
+  const name = String(formData.get("name") ?? "").trim();
+  const slug = String(formData.get("slug") ?? "").trim();
+  const sortOrder = Number(formData.get("sortOrder") ?? 0);
+  if (!name) redirect("/admin/catalog?error=Give%20the%20series%20a%20name.");
+  const result = await adminApi("/v1/admin/catalog/series", {
+    method: "POST",
+    body: {
+      name,
+      ...(slug ? { slug } : {}),
+      sortOrder: Number.isFinite(sortOrder) ? Math.round(sortOrder) : 0,
+    },
+  });
+  revalidatePath("/admin/catalog");
+  revalidatePath("/");
+  if (!result.ok) {
+    redirect(
+      `/admin/catalog?error=${encodeURIComponent(result.detail ?? "Could not create the series.")}`,
+    );
+  }
+  redirect("/admin/catalog?message=Catalog%20series%20created.");
+}
+
 export default async function AdminCatalogPage({
   searchParams,
 }: {
@@ -81,6 +136,115 @@ export default async function AdminCatalogPage({
         <AdminNotice tone="error">{result.detail}</AdminNotice>
       ) : (
         <>
+          {session.role === "admin" ? (
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Card className="p-5">
+                <h2 className="font-serif text-xl font-semibold text-ink-950">Create a group</h2>
+                <p className="mt-1 text-xs text-ink-600">
+                  Groups feed storefront filters. Subgroups sit under a gift-recipient group.
+                </p>
+                <form action={createGroupAction} className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <label className="text-xs font-semibold text-ink-700">
+                    Name
+                    <input
+                      name="name"
+                      required
+                      maxLength={120}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-ink-700">
+                    Slug (optional)
+                    <input
+                      name="slug"
+                      maxLength={100}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-ink-700">
+                    Kind
+                    <select
+                      name="kind"
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    >
+                      <option value="group">Group</option>
+                      <option value="subgroup">Subgroup</option>
+                    </select>
+                  </label>
+                  <label className="text-xs font-semibold text-ink-700">
+                    Parent group (subgroups)
+                    <select
+                      name="parentId"
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    >
+                      <option value="">None</option>
+                      {result.data.groups
+                        .filter((group) => group.kind === "group")
+                        .map((group) => (
+                          <option key={group.id} value={group.id}>
+                            {group.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <label className="text-xs font-semibold text-ink-700">
+                    Sort order
+                    <input
+                      name="sortOrder"
+                      type="number"
+                      defaultValue={0}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    />
+                  </label>
+                  <div className="flex items-end">
+                    <Button type="submit" size="sm" variant="secondary">
+                      Create group
+                    </Button>
+                  </div>
+                </form>
+              </Card>
+              <Card className="p-5">
+                <h2 className="font-serif text-xl font-semibold text-ink-950">Create a series</h2>
+                <p className="mt-1 text-xs text-ink-600">
+                  Series group templates into collections on the storefront.
+                </p>
+                <form action={createSeriesAction} className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <label className="text-xs font-semibold text-ink-700">
+                    Name
+                    <input
+                      name="name"
+                      required
+                      maxLength={120}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-ink-700">
+                    Slug (optional)
+                    <input
+                      name="slug"
+                      maxLength={100}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-ink-700">
+                    Sort order
+                    <input
+                      name="sortOrder"
+                      type="number"
+                      defaultValue={0}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    />
+                  </label>
+                  <div className="flex items-end">
+                    <Button type="submit" size="sm" variant="secondary">
+                      Create series
+                    </Button>
+                  </div>
+                </form>
+              </Card>
+            </div>
+          ) : null}
+
           <Card className="p-5">
             <h2 className="font-serif text-xl font-semibold text-ink-950">Groups</h2>
             <div className="mt-4 space-y-3">
@@ -100,7 +264,13 @@ export default async function AdminCatalogPage({
                       className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
                     />
                     <span className="mt-1 block font-mono text-[10px] text-ink-500">
-                      {group.kind} · {group.slug}
+                      {group.kind} · {group.slug} ·{" "}
+                      <Link
+                        href={`/admin/templates?groupId=${encodeURIComponent(group.id)}`}
+                        className="underline"
+                      >
+                        Assign templates
+                      </Link>
                     </span>
                   </label>
                   <label className="text-xs font-semibold text-ink-700">

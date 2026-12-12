@@ -1,8 +1,11 @@
 import { Button, Card } from "@photobook/ui";
+import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { AdminNotice, AdminPageHeader } from "@/components/admin/admin-ui";
+import { ConfirmSubmitButton } from "@/components/admin/confirm-submit-button";
+import { SanitiseSvgForm, type SanitiseSvgState } from "@/components/admin/sanitise-svg-form";
 import { adminApi } from "@/lib/admin-api";
 import { requireStaffShell } from "@/lib/admin-session";
 import type { TemplateAsset } from "@/lib/admin-template-api";
@@ -25,6 +28,10 @@ async function createAssetAction(formData: FormData) {
   const licenceUrl = String(formData.get("licenceUrl") ?? "").trim();
   const attribution = String(formData.get("attribution") ?? "").trim();
   const mimeType = String(formData.get("mimeType") ?? "image/webp").trim();
+  const sizeBytes = Math.max(0, Math.round(Number(formData.get("sizeBytes") ?? 0)));
+  const width = Number(formData.get("widthPx") ?? 0);
+  const height = Number(formData.get("heightPx") ?? 0);
+  const publicUse = formData.get("publicUse") === "on";
   const tags = String(formData.get("tags") ?? "")
     .split(",")
     .map((tag) => tag.trim())
@@ -42,7 +49,11 @@ async function createAssetAction(formData: FormData) {
       kind,
       url,
       mimeType,
+      sizeBytes: Number.isFinite(sizeBytes) ? sizeBytes : 0,
+      ...(Number.isFinite(width) && width > 0 ? { widthPx: Math.round(width) } : {}),
+      ...(Number.isFinite(height) && height > 0 ? { heightPx: Math.round(height) } : {}),
       licence,
+      publicUse,
       ...(licenceUrl ? { licenceUrl } : {}),
       ...(attribution ? { attribution } : {}),
       tags,
@@ -74,6 +85,24 @@ async function toggleAssetAction(formData: FormData) {
   redirect("/admin/assets?message=Asset%20updated.");
 }
 
+async function sanitiseSvgAction(
+  _state: SanitiseSvgState,
+  formData: FormData,
+): Promise<SanitiseSvgState> {
+  "use server";
+  await requireStaffShell();
+  const svg = String(formData.get("svg") ?? "").trim();
+  if (!svg) return { error: "Paste an SVG first." };
+  const result = await adminApi<{ svg: string; removed: string[] }>(
+    "/v1/admin/assets/sanitise-svg",
+    { method: "POST", body: { svg } },
+  );
+  if (!result.ok || !result.data) {
+    return { error: result.detail ?? "Could not sanitise this SVG." };
+  }
+  return { svg: result.data.svg, removed: result.data.removed };
+}
+
 export default async function AdminAssetsPage({
   searchParams,
 }: {
@@ -89,7 +118,7 @@ export default async function AdminAssetsPage({
       <AdminPageHeader
         eyebrow="Catalog"
         title="Asset library"
-        description="Every reusable photo, background, sticker, logo or font must carry a licence. Archived assets stay recorded but disappear from the picker."
+        description="Every reusable photo, background, sticker, logo or font must carry a licence. Mark public use only when the asset may appear in customer books. Publishing blocks unlicensed, inactive or non-public linked assets."
       />
 
       {query.error ? <AdminNotice tone="error">{query.error}</AdminNotice> : null}
@@ -123,7 +152,7 @@ export default async function AdminAssetsPage({
             </select>
           </label>
           <label className="text-sm font-medium text-ink-800 sm:col-span-2">
-            Public URL
+            Public CDN URL
             <input
               name="url"
               required
@@ -167,6 +196,36 @@ export default async function AdminAssetsPage({
               className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm"
             />
           </label>
+          <label className="text-sm font-medium text-ink-800">
+            Size (bytes)
+            <input
+              name="sizeBytes"
+              type="number"
+              min={0}
+              defaultValue={0}
+              className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="text-sm font-medium text-ink-800">
+              Width (px)
+              <input
+                name="widthPx"
+                type="number"
+                min={1}
+                className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm"
+              />
+            </label>
+            <label className="text-sm font-medium text-ink-800">
+              Height (px)
+              <input
+                name="heightPx"
+                type="number"
+                min={1}
+                className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm"
+              />
+            </label>
+          </div>
           <label className="text-sm font-medium text-ink-800 sm:col-span-2">
             Tags (comma separated)
             <input
@@ -174,10 +233,21 @@ export default async function AdminAssetsPage({
               className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm"
             />
           </label>
+          <label className="flex items-start gap-2 text-sm font-medium text-ink-800 sm:col-span-2">
+            <input type="checkbox" name="publicUse" defaultChecked className="mt-1 h-4 w-4" />
+            Cleared for public/customer use. Uncheck for internal-only reference art.
+          </label>
           <div className="sm:col-span-2">
             <Button type="submit">Register asset</Button>
           </div>
         </form>
+      </details>
+
+      <details className="rounded-xl border border-line bg-surface-raised p-4">
+        <summary className="cursor-pointer text-sm font-semibold text-ink-950">
+          Sanitise an SVG before registering it
+        </summary>
+        <SanitiseSvgForm action={sanitiseSvgAction} />
       </details>
 
       <form method="get" className="flex flex-wrap items-end gap-3">
@@ -220,6 +290,9 @@ export default async function AdminAssetsPage({
                   Licence
                 </th>
                 <th scope="col" className="px-4 py-3">
+                  Usage
+                </th>
+                <th scope="col" className="px-4 py-3">
                   Added
                 </th>
                 <th scope="col" className="px-4 py-3">
@@ -253,6 +326,12 @@ export default async function AdminAssetsPage({
                       <p className="text-xs text-ink-600">{asset.attribution}</p>
                     ) : null}
                   </td>
+                  <td className="px-4 py-3 text-xs text-ink-600">
+                    {asset.usageCount} template{asset.usageCount === 1 ? "" : "s"}
+                    <span className="mt-1 block">
+                      {asset.publicUse ? "Public use" : "Internal only"}
+                    </span>
+                  </td>
                   <td className="px-4 py-3 text-xs text-ink-600">{formatDate(asset.createdAt)}</td>
                   <td className="px-4 py-3">
                     <span className="rounded-full border border-line px-2 py-0.5 text-[11px] font-semibold uppercase text-ink-700">
@@ -260,13 +339,34 @@ export default async function AdminAssetsPage({
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <form action={toggleAssetAction}>
-                      <input type="hidden" name="id" value={asset.id} />
-                      <input type="hidden" name="active" value={String(!asset.isActive)} />
-                      <Button type="submit" size="sm" variant="secondary">
-                        {asset.isActive ? "Archive" : "Restore"}
-                      </Button>
-                    </form>
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Link
+                        href={`/admin/assets/${asset.id}`}
+                        className="inline-flex min-h-9 items-center rounded-md border border-line px-3 text-xs font-medium text-ink-900 hover:bg-surface-muted"
+                      >
+                        Edit
+                      </Link>
+                      {asset.isActive ? (
+                        <form action={toggleAssetAction}>
+                          <input type="hidden" name="id" value={asset.id} />
+                          <input type="hidden" name="active" value="false" />
+                          <ConfirmSubmitButton
+                            size="sm"
+                            message={`Archive ${asset.name}? It disappears from asset pickers but keeps its licence record.`}
+                          >
+                            Archive
+                          </ConfirmSubmitButton>
+                        </form>
+                      ) : (
+                        <form action={toggleAssetAction}>
+                          <input type="hidden" name="id" value={asset.id} />
+                          <input type="hidden" name="active" value="true" />
+                          <Button type="submit" size="sm" variant="secondary">
+                            Restore
+                          </Button>
+                        </form>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

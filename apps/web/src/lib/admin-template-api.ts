@@ -12,6 +12,22 @@ export interface AdminTemplateVersion {
   publishedAt: string | null;
   createdBy: string | null;
   publishedBy: string | null;
+  previewAssets?: Array<Record<string, unknown>>;
+  diff?: AdminVersionDiff | null;
+}
+
+export interface AdminVersionDiff {
+  fromVersion: number | null;
+  toVersion: number;
+  spreadsAdded: number;
+  spreadsRemoved: number;
+  elementsAdded: number;
+  elementsRemoved: number;
+  elementsChanged: number;
+  textChanged: number;
+  photosChanged: number;
+  themeChanged: boolean;
+  pageCountDelta: number;
 }
 
 export interface AdminTemplateVersionDocument extends AdminTemplateVersion {
@@ -27,9 +43,20 @@ export interface AdminTemplateSummary {
   coverImageUrl: string;
   priceFromMinor: number;
   currency: string;
-  status: "draft" | "published" | "archived";
+  status: "draft" | "published" | "unpublished" | "archived";
   isCustom: boolean;
   sortOrder: number;
+  featured: boolean;
+  tags: string[];
+  gallery: string[];
+  availableSizes: string[];
+  availableBindings: string[];
+  minPages: number;
+  maxPages: number;
+  translationKey: string | null;
+  assetIds: string[];
+  usageCount: number;
+  lastEditedBy: string | null;
   metadata: Record<string, unknown>;
   series: { id: string; key: string; slug: string; name: string };
   publishedVersion: AdminTemplateVersion | null;
@@ -58,6 +85,10 @@ export interface TemplateAsset {
   licenceUrl: string | null;
   attribution: string | null;
   tags: unknown[];
+  publicUse: boolean;
+  sanitised: boolean;
+  metadata: Record<string, unknown>;
+  usageCount: number;
   isActive: boolean;
   createdBy: string | null;
   createdAt: string;
@@ -127,12 +158,33 @@ function hydrateTemplate(detail: AdminTemplateDetail): AdminTemplateDetail {
   };
 }
 
-export async function fetchAdminTemplates(query: { q?: string; status?: string } = {}) {
+export async function fetchAdminTemplates(
+  query: {
+    q?: string;
+    status?: string;
+    seriesId?: string;
+    groupId?: string;
+    featured?: boolean;
+    sort?: "sort" | "name" | "updated" | "usage";
+    cursor?: string;
+    limit?: number;
+  } = {},
+) {
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
   if (query.status) params.set("status", query.status);
+  if (query.seriesId) params.set("seriesId", query.seriesId);
+  if (query.groupId) params.set("groupId", query.groupId);
+  if (query.featured !== undefined) params.set("featured", String(query.featured));
+  if (query.sort) params.set("sort", query.sort);
+  if (query.cursor) params.set("cursor", query.cursor);
+  if (query.limit) params.set("limit", String(query.limit));
   const suffix = params.size > 0 ? `?${params.toString()}` : "";
-  return request<{ items: AdminTemplateSummary[] }>(`/v1/admin/templates${suffix}`);
+  return request<{
+    items: AdminTemplateSummary[];
+    total: number;
+    nextCursor: string | null;
+  }>(`/v1/admin/templates${suffix}`);
 }
 
 export async function fetchAdminTemplate(id: string): Promise<AdminTemplateDetail> {
@@ -168,7 +220,16 @@ export async function updateAdminTemplate(
     seriesId?: string;
     groupIds?: string[];
     metadata?: Record<string, unknown>;
-    status?: "draft" | "published" | "archived";
+    status?: "draft" | "published" | "unpublished" | "archived";
+    tags?: string[];
+    gallery?: string[];
+    availableSizes?: string[];
+    availableBindings?: string[];
+    minPages?: number;
+    maxPages?: number;
+    featured?: boolean;
+    translationKey?: string | null;
+    assetIds?: string[];
   },
 ): Promise<AdminTemplateDetail> {
   return hydrateTemplate(
@@ -219,6 +280,101 @@ export async function rollbackAdminTemplate(
   return request<{ published: AdminTemplateVersion }>(`/v1/admin/templates/${id}/rollback`, {
     method: "POST",
     body: { version, changeSummary },
+  });
+}
+
+export async function unpublishAdminTemplate(id: string, reason?: string) {
+  return request<AdminTemplateSummary>(`/v1/admin/templates/${id}/unpublish`, {
+    method: "POST",
+    body: reason ? { reason } : {},
+  });
+}
+
+export async function archiveAdminTemplate(id: string) {
+  return request<AdminTemplateSummary>(`/v1/admin/templates/${id}/archive`, {
+    method: "POST",
+  });
+}
+
+export async function restoreAdminTemplate(id: string) {
+  return request<AdminTemplateSummary>(`/v1/admin/templates/${id}/restore`, {
+    method: "POST",
+  });
+}
+
+export async function deleteAdminTemplate(id: string) {
+  return request<{ deleted: boolean; archived: boolean }>(`/v1/admin/templates/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function bulkAdminTemplates(
+  ids: string[],
+  action: "archive" | "unpublish" | "restore",
+) {
+  return request<{ updated: number; ids: string[] }>("/v1/admin/templates/bulk", {
+    method: "POST",
+    body: { ids, action },
+  });
+}
+
+export async function duplicateAdminTemplate(
+  id: string,
+  input: {
+    name: string;
+    slug?: string;
+    titleFrom?: string;
+    titleTo?: string;
+    place?: string;
+    accentColor?: string;
+    seriesId?: string;
+  },
+) {
+  return hydrateTemplate(
+    await request<AdminTemplateDetail>(`/v1/admin/templates/${id}/duplicate`, {
+      method: "POST",
+      body: input,
+    }),
+  );
+}
+
+export interface TemplatePreviewResult {
+  document: PhotoBookDocument;
+  warnings: Array<{ code: string; message: string }>;
+  stats: {
+    photoCount: number;
+    used: number;
+    unused: number;
+    duplicatedSpreads: number;
+    removedSpreads: number;
+  };
+}
+
+export async function previewAdminTemplate(
+  id: string,
+  input: {
+    photoCount: 12 | 20 | 40 | 100;
+    orientation?: "mixed" | "portrait" | "landscape";
+    document?: PhotoBookDocument;
+  },
+): Promise<TemplatePreviewResult> {
+  const result = await request<TemplatePreviewResult>(`/v1/admin/templates/${id}/preview`, {
+    method: "POST",
+    body: input,
+  });
+  return { ...result, document: migrateDocument(result.document) };
+}
+
+export async function sanitiseAdminSvg(svg: string) {
+  return request<{ svg: string; removed: string[] }>("/v1/admin/assets/sanitise-svg", {
+    method: "POST",
+    body: { svg },
+  });
+}
+
+export async function deleteAdminAsset(id: string) {
+  return request<{ archived: boolean; usageCount: number }>(`/v1/admin/assets/${id}`, {
+    method: "DELETE",
   });
 }
 
