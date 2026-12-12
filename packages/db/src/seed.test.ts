@@ -31,12 +31,12 @@ describe("seedDatabase", () => {
     const first = await seedDatabase(db);
     const second = await seedDatabase(db);
 
-    expect(first).toEqual({ groups: 18, series: 14, templates: 31, settings: 7 });
+    expect(first).toEqual({ groups: 18, series: 14, templates: 34, settings: 7 });
     expect(second).toEqual(first);
 
     expect(await db.select().from(catalogGroups)).toHaveLength(18);
     expect(await db.select().from(series)).toHaveLength(14);
-    expect(await db.select().from(templates)).toHaveLength(31);
+    expect(await db.select().from(templates)).toHaveLength(34);
     expect(await db.select().from(siteSettings)).toHaveLength(7);
     expect(await db.select().from(templateGroups)).not.toHaveLength(0);
     expect(await db.select().from(themes)).toHaveLength(3);

@@ -27,14 +27,14 @@ describe("migrations", () => {
     const { client } = await database();
     const { migrateDown, migrateUp } = await import("./migrate");
 
-    await migrateDown(client, 7);
+    await migrateDown(client, 8);
     const afterDown = await client.query<{ users: string | null }>(
       "SELECT to_regclass('public.users')::text AS users",
     );
     expect(afterDown.rows[0]?.users).toBeNull();
 
     const applied = await migrateUp(client);
-    expect(applied).toHaveLength(7);
+    expect(applied).toHaveLength(8);
     const afterUp = await client.query<{ users: string | null }>(
       "SELECT to_regclass('public.users')::text AS users",
     );

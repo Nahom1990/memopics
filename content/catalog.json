@@ -1069,6 +1069,81 @@
         "pages": "24–80 pages",
         "paper": "170 gsm matte"
       }
+    },
+    {
+      "key": "template.wanderlight.travel",
+      "slug": "wanderlight-travel",
+      "seriesKey": "series.travel_by_country",
+      "name": "Wanderlight — Travel Journal",
+      "description": "A cinematic travel journal with room for roads, people and small details.",
+      "coverImageUrl": "/templates/italy-in-pages.webp",
+      "priceFromMinor": 219900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.travel"],
+      "metadata": {
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true,
+        "featured": true,
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "paper": "170 gsm matte",
+        "pages": "16–32 pages",
+        "starterKind": "travel",
+        "translationKey": "template.wanderlight.travel",
+        "gallery": ["/templates/italy-in-pages.webp", "/templates/travel-by-country-hero.webp"]
+      }
+    },
+    {
+      "key": "template.little_days.baby",
+      "slug": "little-days-baby",
+      "seriesKey": "series.baby",
+      "name": "Little Days — Baby's First Year",
+      "description": "A gentle first-year album with month grids, milestone pages and family notes.",
+      "coverImageUrl": "/templates/baby-first-year.webp",
+      "priceFromMinor": 189900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.life-moments", "group.family"],
+      "metadata": {
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true,
+        "featured": true,
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "paper": "170 gsm matte",
+        "pages": "12–28 pages",
+        "starterKind": "baby",
+        "translationKey": "template.little_days.baby",
+        "gallery": ["/templates/baby-first-year.webp", "/templates/baby-hero.webp"]
+      }
+    },
+    {
+      "key": "template.ever_after.wedding",
+      "slug": "ever-after-wedding",
+      "seriesKey": "series.wedding",
+      "name": "Ever After — Wedding Story",
+      "description": "A layered wedding story with portraits, ceremony spreads, vows and details.",
+      "coverImageUrl": "/templates/wedding-celebration.webp",
+      "priceFromMinor": 249900,
+      "currency": "ETB",
+      "status": "published",
+      "isCustom": false,
+      "groups": ["group.life-moments"],
+      "metadata": {
+        "pricePlaceholder": true,
+        "originalPlaceholderArt": true,
+        "featured": true,
+        "sizes": ["20 × 20 cm", "A4 portrait", "8 × 10 in"],
+        "bindings": ["Lay-flat", "Hardcover", "Wire-O"],
+        "paper": "170 gsm matte",
+        "pages": "20–36 pages",
+        "starterKind": "wedding",
+        "translationKey": "template.ever_after.wedding",
+        "gallery": ["/templates/wedding-celebration.webp", "/templates/honeymoon-hero.webp"]
+      }
     }
   ]
 }

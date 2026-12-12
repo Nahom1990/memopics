@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { createTemplateDocument, defaultThemes } from "@photobook/document";
+import { composeStarterTemplate, createTemplateDocument, defaultThemes } from "@photobook/document";
 import { defaultProductConfig, defaultProductRules } from "@photobook/projects";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -49,7 +49,7 @@ const templateSchema = z.object({
   coverImageUrl: z.string().min(1),
   priceFromMinor: z.number().int().nonnegative(),
   currency: z.string().length(3),
-  status: z.enum(["draft", "published", "archived"]).default("published"),
+  status: z.enum(["draft", "published", "unpublished", "archived"]).default("published"),
   isCustom: z.boolean().default(false),
   groups: z.array(z.string().min(1)).default([]),
   metadata: z.record(z.string(), z.unknown()).optional(),
@@ -89,6 +89,22 @@ function templateConfigFromMetadata(metadata: Record<string, unknown> | undefine
     },
     defaultProductRules,
   );
+}
+
+function metadataStrings(metadata: Record<string, unknown> | undefined, key: string): string[] {
+  const value = metadata?.[key];
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === "string")
+    : [];
+}
+
+function metadataNumber(
+  metadata: Record<string, unknown> | undefined,
+  key: string,
+  fallback: number,
+): number {
+  const value = metadata?.[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
 const contentDirectory = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "content");
@@ -200,6 +216,7 @@ export async function seedDatabase(
           fontPairing: theme.fontPairing,
           backgroundSet: theme.background ? [theme.background] : [],
           stickerSet: theme.stickerIds ?? [],
+          defaultLook: {},
         })
         .onConflictDoUpdate({
           target: themes.key,
@@ -209,6 +226,7 @@ export async function seedDatabase(
             fontPairing: theme.fontPairing,
             backgroundSet: theme.background ? [theme.background] : [],
             stickerSet: theme.stickerIds ?? [],
+            defaultLook: {},
             isActive: true,
             updatedAt: new Date(),
           },
@@ -240,6 +258,14 @@ export async function seedDatabase(
           status: entry.status,
           isCustom: entry.isCustom,
           sortOrder: index,
+          tags: metadataStrings(entry.metadata, "tags"),
+          gallery: metadataStrings(entry.metadata, "gallery"),
+          availableSizes: metadataStrings(entry.metadata, "sizes"),
+          availableBindings: metadataStrings(entry.metadata, "bindings"),
+          minPages: metadataNumber(entry.metadata, "minPages", 24),
+          maxPages: metadataNumber(entry.metadata, "maxPages", 200),
+          featured: entry.metadata?.featured === true,
+          translationKey: `template.${entry.slug}`,
           metadata: entry.metadata ?? {},
         })
         .onConflictDoUpdate({
@@ -256,6 +282,14 @@ export async function seedDatabase(
             status: entry.status,
             isCustom: entry.isCustom,
             sortOrder: index,
+            tags: metadataStrings(entry.metadata, "tags"),
+            gallery: metadataStrings(entry.metadata, "gallery"),
+            availableSizes: metadataStrings(entry.metadata, "sizes"),
+            availableBindings: metadataStrings(entry.metadata, "bindings"),
+            minPages: metadataNumber(entry.metadata, "minPages", 24),
+            maxPages: metadataNumber(entry.metadata, "maxPages", 200),
+            featured: entry.metadata?.featured === true,
+            translationKey: `template.${entry.slug}`,
             metadata: entry.metadata ?? {},
             updatedAt: new Date(),
           },
@@ -286,13 +320,18 @@ export async function seedDatabase(
         .limit(1);
       if (!existingVersion && !entry.isCustom) {
         const theme = defaultThemes[index % defaultThemes.length]!;
-        const document = createTemplateDocument({
+        const generated = createTemplateDocument({
           templateId: row.id,
           name: entry.name,
           config: templateConfigFromMetadata(entry.metadata),
           theme,
           now: "2026-12-11T00:00:00.000Z",
         });
+        const starterKind = entry.metadata?.starterKind;
+        const document =
+          starterKind === "travel" || starterKind === "baby" || starterKind === "wedding"
+            ? composeStarterTemplate(generated, starterKind)
+            : generated;
         document.template = {
           id: row.id,
           name: entry.name,

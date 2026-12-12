@@ -31,7 +31,12 @@ export const userRoleEnum = pgEnum("user_role", ["customer", "designer", "admin"
 
 export const catalogGroupKindEnum = pgEnum("catalog_group_kind", ["group", "subgroup"]);
 
-export const templateStatusEnum = pgEnum("template_status", ["draft", "published", "archived"]);
+export const templateStatusEnum = pgEnum("template_status", [
+  "draft",
+  "published",
+  "unpublished",
+  "archived",
+]);
 
 export const templateVersionStatusEnum = pgEnum("template_version_status", [
   "draft",
@@ -282,6 +287,7 @@ export const themes = pgTable(
     fontPairing: jsonb("font_pairing").$type<Record<string, unknown>>().default({}).notNull(),
     backgroundSet: jsonb("background_set").$type<unknown[]>().default([]).notNull(),
     stickerSet: jsonb("sticker_set").$type<unknown[]>().default([]).notNull(),
+    defaultLook: jsonb("default_look").$type<Record<string, unknown>>().default({}).notNull(),
     isActive: boolean("is_active").default(true).notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -310,6 +316,15 @@ export const templates = pgTable(
     status: templateStatusEnum("status").default("published").notNull(),
     isCustom: boolean("is_custom").default(false).notNull(),
     sortOrder: integer("sort_order").default(0).notNull(),
+    tags: jsonb("tags").$type<unknown[]>().default([]).notNull(),
+    gallery: jsonb("gallery").$type<unknown[]>().default([]).notNull(),
+    availableSizes: jsonb("available_sizes").$type<unknown[]>().default([]).notNull(),
+    availableBindings: jsonb("available_bindings").$type<unknown[]>().default([]).notNull(),
+    minPages: integer("min_pages").default(4).notNull(),
+    maxPages: integer("max_pages").default(400).notNull(),
+    featured: boolean("featured").default(false).notNull(),
+    translationKey: text("translation_key"),
+    assetIds: jsonb("asset_ids").$type<unknown[]>().default([]).notNull(),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}).notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -320,6 +335,10 @@ export const templates = pgTable(
     index("templates_series_id_idx").on(table.seriesId),
     index("templates_status_sort_idx").on(table.status, table.sortOrder),
     check("templates_price_nonnegative", sql`${table.priceFromMinor} >= 0`),
+    check(
+      "templates_page_range",
+      sql`${table.minPages} >= 4 AND ${table.maxPages} >= ${table.minPages} AND ${table.maxPages} <= 400`,
+    ),
   ],
 );
 
@@ -356,6 +375,7 @@ export const templateVersions = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    previewAssets: jsonb("preview_assets").$type<unknown[]>().default([]).notNull(),
   },
   (table) => [
     uniqueIndex("template_versions_template_version_unique").on(table.templateId, table.version),
@@ -385,6 +405,9 @@ export const templateAssets = pgTable(
     licenceUrl: text("licence_url"),
     attribution: text("attribution"),
     tags: jsonb("tags").$type<unknown[]>().default([]).notNull(),
+    publicUse: boolean("public_use").default(true).notNull(),
+    sanitised: boolean("sanitised").default(false).notNull(),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}).notNull(),
     isActive: boolean("is_active").default(true).notNull(),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
@@ -425,6 +448,11 @@ export const projects = pgTable(
     status: projectStatusEnum("status").default("draft").notNull(),
     productConfig: jsonb("product_config").$type<Record<string, unknown>>().default({}).notNull(),
     lastEditedAt: timestamp("last_edited_at", { withTimezone: true }).defaultNow().notNull(),
+    staffLockUserId: uuid("staff_lock_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    staffLockAt: timestamp("staff_lock_at", { withTimezone: true }),
+    autoFill: boolean("auto_fill").default(true).notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -561,6 +589,8 @@ export const documentVersions = pgTable(
       .references(() => documents.id, { onDelete: "cascade" }),
     revision: integer("revision").notNull(),
     document: jsonb("document").$type<Record<string, unknown>>().notNull(),
+    actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    actorRole: text("actor_role"),
     createdAt: createdAt(),
   },
   (table) => [
@@ -568,6 +598,23 @@ export const documentVersions = pgTable(
     index("document_versions_document_id_idx").on(table.documentId),
     check("document_versions_revision_positive", sql`${table.revision} > 0`),
   ],
+);
+
+export const projectActivity = pgTable(
+  "project_activity",
+  {
+    id: id(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    actorRole: text("actor_role"),
+    summary: text("summary").notNull(),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index("project_activity_project_created_idx").on(table.projectId, table.createdAt)],
 );
 
 export const projectShareLinks = pgTable(
@@ -735,6 +782,7 @@ export const schema = {
   photoDerivatives,
   documents,
   documentVersions,
+  projectActivity,
   projectShareLinks,
   productEvents,
   uploadSessions,
@@ -760,6 +808,7 @@ export type Photo = typeof photos.$inferSelect;
 export type PhotoDerivative = typeof photoDerivatives.$inferSelect;
 export type Document = typeof documents.$inferSelect;
 export type DocumentVersion = typeof documentVersions.$inferSelect;
+export type ProjectActivity = typeof projectActivity.$inferSelect;
 export type ProjectShareLink = typeof projectShareLinks.$inferSelect;
 export type ProductEvent = typeof productEvents.$inferSelect;
 export type UploadSession = typeof uploadSessions.$inferSelect;
