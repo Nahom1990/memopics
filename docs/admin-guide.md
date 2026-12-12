@@ -40,15 +40,15 @@ operator.
 
 ## 3. The admin shell
 
-| Section        | What it does                                                                                                       |
-| -------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Dashboard      | Template counts by status, recent template edits, recent customer projects and catalog items needing attention.    |
-| Templates      | Create drafts, open template mode, check preflight, publish versions, roll back and inspect version history.       |
-| Catalog groups | Rename and reorder storefront groups and series. Admins can hide a group or series without deleting its templates. |
-| Assets         | Register reusable photos, backgrounds, stickers, logos and fonts with a licence and attribution.                   |
-| Projects       | Search customer projects and open one in the editor as a designer or admin. Every staff open is audited.           |
-| Users          | Admin-only. Invite staff, change roles, disable/enable accounts, reset 2FA.                                        |
-| Audit log      | Admin-only. Filter who changed what, when, entity and request id.                                                  |
+| Section        | What it does                                                                                                                                                                     |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard      | Template counts by status, recent template edits, recent customer projects and catalog items needing attention.                                                                  |
+| Templates      | Filter/sort by status, series, group or featured; inspect thumbnails, usage and last editor; bulk unpublish/archive/restore; open the editor, metadata form and version history. |
+| Catalog groups | Rename and reorder storefront groups and series. Admins can hide a group or series without deleting its templates.                                                               |
+| Assets         | Register reusable photos, backgrounds, stickers, logos and fonts with a licence, attribution and public-use flag; archive/delete with usage guards.                              |
+| Projects       | Search customer projects and open one in the editor as a designer or admin. Every staff open is audited.                                                                         |
+| Users          | Admin-only. Invite staff, change roles, disable/enable accounts, reset 2FA.                                                                                                      |
+| Audit log      | Admin-only. Filter who changed what, when, entity and request id.                                                                                                                |
 
 The sidebar hides admin-only sections from designers. Designers can read the
 dashboard, draft templates, submit them for review, manage assets and help with
@@ -107,21 +107,39 @@ id. Give that request id to a developer when investigating an incident.
    - Open **Slot tools** in the right panel.
    - Select an element, choose **Photo slot** or **Text slot**, and give it a
      customer-facing label such as “Lead photo” or “Dedication”.
-   - Lock elements that customers must not move or delete, such as fixed
-     decoration or brand marks.
-4. Enter a change summary when you submit or publish. Designers use **Submit
+   - Open **Slot & spread settings** to set photo orientation, role, priority,
+     may-be-empty, text prompt, maximum characters, dynamic field and auto-fit.
+   - Set **Customer can select and edit this element** explicitly. Turn it off
+     for fixed decoration or brand marks.
+   - Set the spread page type, repeatable/optional flags and min/max repeats.
+4. Use **Theme settings** to edit 2–3 accents, Latin and Amharic fonts,
+   background and the default photo look. Use **Saved layouts** to save the
+   current spread in this browser and apply it elsewhere.
+5. Use **Test photos** to fill 12, 20, 40 or 100 synthetic photos without
+   saving. Review used/unused photos, duplicated/removed spreads, warnings and
+   the page count before publishing.
+6. Enter a change summary when you submit or publish. Designers use **Submit
    for review**; an admin reviews the draft in the same editor.
-5. Choose **Publish**. The publish dialog runs preflight:
+7. Choose **Publish**. The publish dialog runs preflight:
    - **Critical** issues block publishing.
    - **Warnings** ask for confirmation. Review the list, then publish again with
      the warning acknowledgement checked.
    - **Info** notes never block.
-6. Publishing creates an immutable version. The storefront preview and any new
+8. Publishing creates an immutable version. The storefront preview and any new
    customer books use that version. Existing customer books keep the version
    they started from.
-7. To restore an earlier layout, open the version history and choose
+9. To restore an earlier layout, open the version history and choose
    **Rollback**. Rollback publishes a new version copied from the earlier one;
    it does not rewrite customer books.
+10. To withdraw a product, choose **Unpublish** (customer access stops, the
+    published version and history remain) or **Archive** (removed from normal
+    lists; restorable later). Select several templates and use the bulk bar for
+    unpublish, archive or restore.
+11. Open **Catalog details** to edit name, slug, description, cover/gallery
+    URLs, price, currency, series, catalog groups, tags, sizes, bindings, page
+    limits, translation key and licensed assets. Create a variant to duplicate
+    the template as a new draft and rewrite its title/place/accents in one
+    step.
 
 Publishing, rollback, price changes and visibility changes require an admin and
 a recent step-up verification. If the prompt appears, enter a fresh code and
@@ -131,9 +149,10 @@ retry the action.
 
 - New projects start from the published template version with the title filled
   in.
-- Empty photo slots are filled from ready uploads in a deterministic order the
-  first time the project opens. Customers can replace or move them within the
-  template rules.
+- Empty photo slots are filled deterministically by capture date, quality,
+  orientation and slot priority the first time the project opens. Customers
+  can choose manual placement, re-fill later and undo the whole fill in one
+  step. Leftover photos stay in the tray. See `docs/autofill.md`.
 - Locked template elements cannot be deleted. The editor explains why when a
   customer tries.
 - Published template pages can be flipped through on the storefront without
@@ -146,20 +165,34 @@ admins can hide them. Hiding does not delete templates or change existing
 projects.
 
 **Assets** is the licensed library for reusable template material. Every asset
-needs a licence. Add a licence URL and attribution when they apply. Archive an
-asset to remove it from pickers without losing its record; restore it if needed.
-Do not upload material you cannot license for customer books.
+needs a licence. Add a licence URL and attribution when they apply. Set
+**public use** only when the asset may appear in customer books; publishing
+blocks non-public or unlicensed linked assets. SVGs are sanitised before
+registration. Deleting an asset that a template still uses archives it instead
+and leaves the record. Do not register material you cannot license for customer
+books.
+
+**Catalog groups** and **Catalog details** changes are audited. Price, series,
+group, featured and visibility changes require an admin step-up, including when
+created from a variant.
 
 ## 9. Open a customer project
 
 1. Open **Projects** and search by project title or owner email.
-2. Choose **Open project**. The editor opens with your staff access.
-3. Changes are saved to the customer project like any editor session. The
-   project owner sees the latest document.
+2. Choose **Open project**. The editor opens with staff access and shows a
+   **Designer mode** banner. The customer sees a notice that a designer edited
+   the book and the recent activity in project settings.
+3. Changes are saved to the customer project like any editor session. Every
+   staff edit creates a document version with your email/role and a
+   `designer_edit` activity entry. The project owner sees the latest document.
+4. Use **Lock for review** when the customer must pause editing. Customer saves
+   are refused until you unlock. The customer sees a review notice.
+5. Open the version history to restore a snapshot. Restore creates a new
+   revision from the chosen snapshot; it never deletes the previous revision.
 
 Every staff open is written to the audit log with the actor, role, owner and
-project id. Do not open customer projects for browsing; open only when support
-or design work requires it.
+project id. Customer-facing activity omits staff emails. Do not open customer
+projects for browsing; open only when support or design work requires it.
 
 ## 10. If you lose your authenticator
 

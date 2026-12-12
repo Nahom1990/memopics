@@ -1,0 +1,19 @@
+{
+  "generatedAt": "2026-12-12T01:33:28.133Z",
+  "engine": "packages/document/src/autofill.ts",
+  "scenario": {
+    "spreads": 20,
+    "pages": 40,
+    "photos": 100,
+    "iterations": 30
+  },
+  "budgetMs": 1000,
+  "timingsMs": {
+    "min": 7.29,
+    "median": 8.18,
+    "p95": 9.69,
+    "max": 35.74
+  },
+  "deterministicHash": "a1e52c62fb3a35027d72ba052e5ac5914a2923c1daf5a515a2d8aa13d722fc22",
+  "pass": true
+}
