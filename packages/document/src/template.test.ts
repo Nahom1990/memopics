@@ -59,10 +59,9 @@ describe("template documents", () => {
     const frames = [filled.cover, ...filled.spreads]
       .flatMap((spread) => spread.elements)
       .filter((element) => element.type === "photo-frame");
-    expect(frames[0]?.photoId).toBe("photo-a");
-    expect(frames[1]?.photoId).toBe("photo-b");
-    expect(frames[2]?.photoId).toBe("photo-a");
+    expect(new Set(frames.map((frame) => frame.photoId))).toEqual(new Set(["photo-a", "photo-b"]));
     expect(filled.assets["photo-a"]).toBeDefined();
+    expect(filled.assets["photo-b"]).toBeDefined();
 
     const texts = [filled.cover, ...filled.spreads]
       .flatMap((spread) => spread.elements)

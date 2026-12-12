@@ -43,6 +43,24 @@ export const faceBoxSchema = z.object({
   h: z.number().positive().max(1),
 });
 
+export const templatePhotoSlotSchema = z.object({
+  orientation: z.enum(["any", "portrait", "landscape", "square"]).default("any"),
+  role: z.enum(["hero", "standard", "detail"]).default("standard"),
+  priority: z.number().int().min(0).max(99).default(0),
+  mayBeEmpty: z.boolean().default(true),
+  samplePhotoId: z.string().min(1).max(120).nullable().default(null),
+  sampleAssetId: z.string().min(1).max(120).nullable().default(null),
+});
+
+export const templateTextSlotSchema = z.object({
+  prompt: z.string().min(1).max(120).default("Add your text"),
+  maxChars: z.number().int().min(1).max(2000).default(120),
+  field: z
+    .enum(["custom", "title", "subtitle", "caption", "date", "date_range", "place"])
+    .default("custom"),
+  autoFit: z.boolean().default(false),
+});
+
 export const elementBaseFields = {
   id: z.string().min(1).max(120),
   x: z.number().finite(),
@@ -65,6 +83,10 @@ export const elementBaseFields = {
    */
   templateSlot: z.enum(["photo", "text"]).nullable().default(null),
   templateSlotLabel: z.string().max(80).nullable().default(null),
+  /** Template mode only: a customer may not select, move or delete this element. */
+  customerEditable: z.boolean().default(true),
+  templatePhotoSlot: templatePhotoSlotSchema.nullable().default(null),
+  templateTextSlot: templateTextSlotSchema.nullable().default(null),
 };
 
 const elementBaseSchema = z.object(elementBaseFields);
@@ -170,6 +192,24 @@ export const spreadSchema = z.object({
   locked: z.boolean().default(false),
   spineWidthMm: z.number().min(0).max(100).optional(),
   layoutId: z.string().min(1).max(120).optional(),
+  templateType: z
+    .enum([
+      "interior",
+      "cover",
+      "title",
+      "hero",
+      "grid",
+      "caption",
+      "quote",
+      "closing",
+      "back_cover",
+      "custom",
+    ])
+    .default("interior"),
+  repeatable: z.boolean().default(false),
+  minRepeats: z.number().int().min(0).max(20).default(0),
+  maxRepeats: z.number().int().min(1).max(20).default(1),
+  optional: z.boolean().default(false),
 });
 
 export const productSchema = z.object({
@@ -206,6 +246,8 @@ export const themeSchema = z.object({
   fontPairing: z.object({
     display: z.string().min(1).max(120),
     body: z.string().min(1).max(120),
+    /** Ethiopic-capable fallback used for Amharic text. */
+    ethiopic: z.string().min(1).max(120).nullable().optional(),
   }),
   background: backgroundSchema.optional(),
   textStyles: z
@@ -217,6 +259,8 @@ export const themeSchema = z.object({
     })
     .optional(),
   stickerIds: z.array(z.string().min(1).max(120)).max(40).optional(),
+  backgroundSet: z.array(backgroundSchema).max(20).optional(),
+  defaultLook: photoAdjustmentsSchema.partial().optional(),
 });
 
 export const assetSchema = z.object({
@@ -228,6 +272,7 @@ export const assetSchema = z.object({
   heightPx: z.number().int().positive(),
   dpi: z.number().positive().optional(),
   exif: z.record(z.string(), z.unknown()).optional(),
+  templateAssetId: z.string().min(1).max(120).nullable().optional(),
   /** Normalised face boxes (0..1). Null until Phase 6 face detection runs. */
   faceBoxes: z.array(faceBoxSchema).max(64).nullable().optional(),
 });
@@ -244,6 +289,8 @@ export const templateDocumentInfoSchema = z.object({
   id: z.string().min(1).max(120),
   name: z.string().min(1).max(120),
   version: z.number().int().positive().optional(),
+  minPages: z.number().int().min(4).max(400).optional(),
+  maxPages: z.number().int().min(4).max(400).optional(),
 });
 
 export const documentSchema = z.object({
@@ -263,6 +310,8 @@ export const documentSchema = z.object({
 });
 
 export type TextStyle = z.infer<typeof textStyleSchema>;
+export type TemplatePhotoSlot = z.infer<typeof templatePhotoSlotSchema>;
+export type TemplateTextSlot = z.infer<typeof templateTextSlotSchema>;
 export type PhotoAdjustments = z.infer<typeof photoAdjustmentsSchema>;
 export type Crop = z.infer<typeof cropSchema>;
 export type PhotoFrameElement = z.infer<typeof photoFrameSchema>;

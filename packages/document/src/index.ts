@@ -10,6 +10,8 @@ export * from "./validation";
 export * from "./migrations";
 export * from "./create";
 export * from "./template";
+export * from "./autofill";
+export * from "./starter-templates";
 export * from "./adjustments";
 export * from "./crop";
 export * from "./color";

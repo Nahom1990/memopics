@@ -75,6 +75,20 @@ export type DocumentCommand =
       elementIds: string[];
       slot: "photo" | "text" | null;
       label?: string | null;
+      photo?: Partial<NonNullable<PhotoFrameElement["templatePhotoSlot"]>>;
+      text?: Partial<NonNullable<TextElement["templateTextSlot"]>>;
+    }
+  | {
+      type: "set-customer-editable";
+      elementIds: string[];
+      customerEditable: boolean;
+    }
+  | {
+      type: "set-spread-template";
+      spreadId: string;
+      patch: Partial<
+        Pick<Spread, "templateType" | "repeatable" | "minRepeats" | "maxRepeats" | "optional">
+      >;
     }
   | { type: "reorder-elements"; elementIds: string[]; direction: ZDirection }
   | { type: "remove-elements"; elementIds: string[] }
@@ -392,7 +406,58 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
         }
         element.templateSlot = command.slot;
         if (label !== undefined) element.templateSlotLabel = label;
+        if (command.slot === "photo" && element.type === "photo-frame") {
+          element.templatePhotoSlot = {
+            orientation: "any",
+            role: "standard",
+            priority: 0,
+            mayBeEmpty: true,
+            samplePhotoId: null,
+            sampleAssetId: null,
+            ...(element.templatePhotoSlot ?? {}),
+            ...(command.photo ?? {}),
+          };
+          element.templateTextSlot = null;
+        } else if (command.slot === "text" && element.type === "text") {
+          element.templateTextSlot = {
+            prompt: "Add your text",
+            maxChars: 120,
+            field: "custom",
+            autoFit: element.style.autoFit,
+            ...(element.templateTextSlot ?? {}),
+            ...(command.text ?? {}),
+          };
+          element.templatePhotoSlot = null;
+        } else if (command.slot === null) {
+          element.templatePhotoSlot = null;
+          element.templateTextSlot = null;
+        }
       }
+      return;
+    }
+    case "set-customer-editable": {
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        element.customerEditable = command.customerEditable;
+        if (!command.customerEditable) element.locked = true;
+      }
+      return;
+    }
+    case "set-spread-template": {
+      const { spread } = findSpread(document, command.spreadId);
+      if (command.patch.templateType !== undefined) {
+        spread.templateType = command.patch.templateType;
+      }
+      if (command.patch.repeatable !== undefined) spread.repeatable = command.patch.repeatable;
+      if (command.patch.optional !== undefined) spread.optional = command.patch.optional;
+      if (command.patch.minRepeats !== undefined) {
+        spread.minRepeats = Math.max(0, Math.min(20, Math.trunc(command.patch.minRepeats)));
+      }
+      if (command.patch.maxRepeats !== undefined) {
+        spread.maxRepeats = Math.max(1, Math.min(20, Math.trunc(command.patch.maxRepeats)));
+      }
+      if (spread.minRepeats > spread.maxRepeats) spread.minRepeats = spread.maxRepeats;
+      if (!spread.repeatable) spread.minRepeats = 0;
       return;
     }
     case "reorder-elements": {
@@ -770,6 +835,8 @@ export const commandLabels: Record<DocumentCommand["type"], string> = {
   "set-elements-rect": "Transform",
   "set-element-locked": "Lock",
   "set-template-slot": "Template slot",
+  "set-customer-editable": "Customer editability",
+  "set-spread-template": "Spread behaviour",
   "reorder-elements": "Reorder",
   "remove-elements": "Delete",
   "duplicate-elements": "Duplicate",
@@ -826,6 +893,9 @@ export function textElement(
     accentSlot: input.accentSlot ?? null,
     templateSlot: input.templateSlot ?? null,
     templateSlotLabel: input.templateSlotLabel ?? null,
+    customerEditable: input.customerEditable ?? true,
+    templatePhotoSlot: input.templatePhotoSlot ?? null,
+    templateTextSlot: input.templateTextSlot ?? null,
     content: sanitiseTextContent(input.content ?? "Your words"),
     style: {
       fontFamily: "Manrope",
@@ -863,6 +933,9 @@ export function photoElement(
     accentSlot: input.accentSlot ?? null,
     templateSlot: input.templateSlot ?? null,
     templateSlotLabel: input.templateSlotLabel ?? null,
+    customerEditable: input.customerEditable ?? true,
+    templatePhotoSlot: input.templatePhotoSlot ?? null,
+    templateTextSlot: input.templateTextSlot ?? null,
     photoId: input.photoId ?? null,
     crop: {
       x: 0,
@@ -915,6 +988,9 @@ export function shapeElement(
     accentSlot: input.accentSlot ?? null,
     templateSlot: input.templateSlot ?? null,
     templateSlotLabel: input.templateSlotLabel ?? null,
+    customerEditable: input.customerEditable ?? true,
+    templatePhotoSlot: input.templatePhotoSlot ?? null,
+    templateTextSlot: input.templateTextSlot ?? null,
     fill: input.fill ?? "#e7d8c9",
     stroke: input.stroke ?? "#4b4038",
     strokeWidthMm: input.strokeWidthMm ?? (shape === "line" ? 1 : 0),
@@ -942,6 +1018,9 @@ export function stickerElement(
     opacity: input.opacity ?? 1,
     templateSlot: input.templateSlot ?? null,
     templateSlotLabel: input.templateSlotLabel ?? null,
+    customerEditable: input.customerEditable ?? true,
+    templatePhotoSlot: input.templatePhotoSlot ?? null,
+    templateTextSlot: input.templateTextSlot ?? null,
   };
 }
 
@@ -966,5 +1045,8 @@ export function qrCodeElement(
     opacity: input.opacity ?? 1,
     templateSlot: input.templateSlot ?? null,
     templateSlotLabel: input.templateSlotLabel ?? null,
+    customerEditable: input.customerEditable ?? true,
+    templatePhotoSlot: input.templatePhotoSlot ?? null,
+    templateTextSlot: input.templateTextSlot ?? null,
   };
 }

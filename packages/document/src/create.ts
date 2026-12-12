@@ -32,7 +32,7 @@ export const defaultThemes: Theme[] = [
   {
     id: "minimal",
     accentColors: ["#b85c38", "#2f4b3f", "#e7d8c9"],
-    fontPairing: { display: "Fraunces", body: "Manrope" },
+    fontPairing: { display: "Fraunces", body: "Manrope", ethiopic: "Noto Sans Ethiopic" },
     background: { type: "color", color: "#fffaf4", opacity: 1 },
     textStyles: {
       title: { fontSizePt: 30, weight: 600, color: "#2f2a27", lineHeight: 1.05 },
@@ -45,7 +45,7 @@ export const defaultThemes: Theme[] = [
   {
     id: "bold",
     accentColors: ["#1d4ed8", "#f59e0b", "#111827"],
-    fontPairing: { display: "Fraunces", body: "Manrope" },
+    fontPairing: { display: "Fraunces", body: "Manrope", ethiopic: "Noto Sans Ethiopic" },
     background: { type: "color", color: "#101827", opacity: 1 },
     textStyles: {
       title: { fontSizePt: 34, weight: 800, color: "#fff7ed", lineHeight: 0.98 },
@@ -58,7 +58,7 @@ export const defaultThemes: Theme[] = [
   {
     id: "creative",
     accentColors: ["#be185d", "#0f766e", "#f5d0a9"],
-    fontPairing: { display: "Fraunces", body: "Manrope" },
+    fontPairing: { display: "Fraunces", body: "Manrope", ethiopic: "Noto Sans Ethiopic" },
     background: {
       type: "pattern",
       patternId: "confetti",
@@ -88,6 +88,11 @@ export function createSpread(pageCount = 2): Spread {
     background: { type: "color", color: "#fffaf4", opacity: 1 },
     elements: [],
     locked: false,
+    templateType: "interior",
+    repeatable: false,
+    minRepeats: 0,
+    maxRepeats: 1,
+    optional: false,
   };
 }
 
@@ -175,6 +180,11 @@ export function createStarterDocument(input: CreateDocumentInput): PhotoBookDocu
     },
     elements: [],
     locked: false,
+    templateType: "cover",
+    repeatable: false,
+    minRepeats: 0,
+    maxRepeats: 1,
+    optional: false,
     spineWidthMm: coverWrapMm({
       size: product.size,
       binding: product.binding,

@@ -1,12 +1,12 @@
 import { coverWrapMm, getBinding, type ProductConfig } from "@photobook/projects";
+import { preflight } from "./preflight";
 
+import { autofillDocument, type AutofillResult, type AutofillPhoto } from "./autofill";
 import { createId, photoElement, textElement } from "./commands";
 import { defaultThemes } from "./create";
 import {
   CURRENT_DOCUMENT_VERSION,
   documentSchema,
-  type Asset,
-  type DocumentElement,
   type PhotoBookDocument,
   type Spread,
   type TemplateDocumentInfo,
@@ -14,13 +14,7 @@ import {
 } from "./types";
 import { coverGeometry, pagesPerSpread, productFromConfig } from "./units";
 
-export interface TemplateFillPhoto {
-  id: string;
-  width: number | null;
-  height: number | null;
-  dpi?: number;
-  createdAt?: string | null;
-}
+export type TemplateFillPhoto = AutofillPhoto;
 
 export interface CreateTemplateDocumentInput {
   templateId: string;
@@ -37,6 +31,10 @@ export interface FillTemplateDocumentInput {
   photos: TemplateFillPhoto[];
   templateVersion?: number;
   now?: string;
+  mode?: "auto" | "manual";
+  place?: string | null;
+  dateRange?: string | null;
+  minPages?: number;
 }
 
 export interface TemplateValidationIssue {
@@ -84,6 +82,12 @@ export function createTemplateDocument(input: CreateTemplateDocumentInput): Phot
       ),
       elements: [],
       locked: false,
+      templateType:
+        spreadIndex === 0 ? "title" : spreadIndex === spreadCount - 1 ? "closing" : "grid",
+      repeatable: spreadIndex > 1 && spreadIndex < spreadCount - 1,
+      minRepeats: 0,
+      maxRepeats: 6,
+      optional: spreadIndex > 1 && spreadIndex < spreadCount - 1,
     };
 
     for (let pageIndex = 0; pageIndex < pageTotal; pageIndex += 1) {
@@ -119,6 +123,14 @@ export function createTemplateDocument(input: CreateTemplateDocumentInput): Phot
           z: spread.elements.length,
           templateSlot: "photo",
           templateSlotLabel: `Photo slot ${photoSlot}`,
+          templatePhotoSlot: {
+            orientation: "any",
+            role: "standard",
+            priority: photoSlot,
+            mayBeEmpty: false,
+            samplePhotoId: null,
+            sampleAssetId: null,
+          },
         }),
         textElement({
           content: spreadIndex === 0 && pageIndex === 0 ? "{{title}}" : "Add a caption",
@@ -135,6 +147,12 @@ export function createTemplateDocument(input: CreateTemplateDocumentInput): Phot
           },
           templateSlot: "text",
           templateSlotLabel: `Text slot ${textSlot}`,
+          templateTextSlot: {
+            prompt: "Add a caption",
+            maxChars: 120,
+            field: "caption",
+            autoFit: false,
+          },
         }),
       );
     }
@@ -157,6 +175,11 @@ export function createTemplateDocument(input: CreateTemplateDocumentInput): Phot
     },
     elements: [],
     locked: false,
+    templateType: "cover",
+    repeatable: false,
+    minRepeats: 0,
+    maxRepeats: 1,
+    optional: false,
     spineWidthMm: coverWrapMm({
       size: product.size,
       binding: product.binding,
@@ -193,6 +216,14 @@ export function createTemplateDocument(input: CreateTemplateDocumentInput): Phot
       z: 0,
       templateSlot: "photo",
       templateSlotLabel: "Cover photo",
+      templatePhotoSlot: {
+        orientation: "landscape",
+        role: "hero",
+        priority: 99,
+        mayBeEmpty: false,
+        samplePhotoId: null,
+        sampleAssetId: null,
+      },
     }),
     textElement({
       content: "{{title}}",
@@ -212,6 +243,7 @@ export function createTemplateDocument(input: CreateTemplateDocumentInput): Phot
       },
       templateSlot: "text",
       templateSlotLabel: "Cover title",
+      templateTextSlot: { prompt: "Book title", maxChars: 80, field: "title", autoFit: true },
     }),
     textElement({
       content: "{{year}}",
@@ -230,111 +262,87 @@ export function createTemplateDocument(input: CreateTemplateDocumentInput): Phot
       },
       templateSlot: "text",
       templateSlotLabel: "Cover year",
+      templateTextSlot: { prompt: "Year", maxChars: 20, field: "date", autoFit: false },
     }),
   );
 
   return documentSchema.parse(draft);
 }
 
-function fillText(
-  element: DocumentElement,
-  values: { title: string; year: string; date: string },
-): DocumentElement {
-  if (element.type !== "text") return element;
-  const replace = (content: string) =>
-    content
-      .replaceAll("{{title}}", values.title)
-      .replaceAll("{{year}}", values.year)
-      .replaceAll("{{date}}", values.date);
-  element.content = replace(element.content);
-  return element;
-}
-
-/**
- * Applies a published template to a new project. Photo slots are filled in
- * document order from a stable photo ordering, and text placeholders are
- * replaced with the project's deterministic values.
- */
-export function fillTemplateDocument(
+export function fillTemplateDocumentResult(
   template: PhotoBookDocument,
   input: FillTemplateDocumentInput,
-): PhotoBookDocument {
+): AutofillResult {
   const now = input.now ?? new Date().toISOString();
-  const draft = structuredClone(template) as PhotoBookDocument;
-  draft.id = createId("document");
-  draft.projectId = input.projectId;
-  draft.revision = 0;
-  draft.product = productFromConfig(input.config, template.product.paper);
-  draft.createdAt = now;
-  draft.updatedAt = now;
-  draft.milestones = [];
-  draft.assets = {};
-  draft.cover.spineWidthMm = coverWrapMm({
-    size: draft.product.size,
-    binding: draft.product.binding,
-    pageCount: draft.product.pageCount,
+  const base = structuredClone(template) as PhotoBookDocument;
+  base.id = createId("document");
+  base.projectId = input.projectId;
+  base.revision = 0;
+  base.product = productFromConfig(input.config, template.product.paper);
+  base.createdAt = now;
+  base.updatedAt = now;
+  base.milestones = [];
+  base.assets = {};
+  base.cover.spineWidthMm = coverWrapMm({
+    size: base.product.size,
+    binding: base.product.binding,
+    pageCount: base.product.pageCount,
   }).spineMm;
 
-  const photos = [...input.photos].sort((left, right) => {
-    const leftAt = left.createdAt ?? "";
-    const rightAt = right.createdAt ?? "";
-    if (leftAt !== rightAt) return leftAt.localeCompare(rightAt);
-    return left.id.localeCompare(right.id);
+  const result = autofillDocument(base, input.photos, {
+    title: input.title,
+    mode: input.mode ?? "auto",
+    place: input.place ?? null,
+    dateRange: input.dateRange ?? null,
+    now,
+    ...(input.minPages ? { minPages: input.minPages } : {}),
   });
-  const assets: Record<string, Asset> = {};
-  let photoIndex = 0;
-  const spreads = [draft.cover, ...draft.spreads];
-  for (const spread of spreads) {
-    for (const element of spread.elements) {
-      if (element.type !== "photo-frame") continue;
-      const photo = photos.length > 0 ? photos[photoIndex % photos.length] : undefined;
-      if (!photo) {
-        element.photoId = null;
-        continue;
-      }
-      photoIndex += 1;
-      element.photoId = photo.id;
-      assets[photo.id] = {
-        photoId: photo.id,
-        originalKey: "",
-        editKey: "",
-        widthPx: Math.max(1, Math.round(photo.width ?? 2000)),
-        heightPx: Math.max(1, Math.round(photo.height ?? 1500)),
-        ...(photo.dpi && photo.dpi > 0 ? { dpi: photo.dpi } : {}),
-      };
-    }
-  }
-  draft.assets = assets;
-
-  const title = input.title.trim().slice(0, 120) || "My photo book";
-  const date = new Date(now);
-  const values = {
-    title,
-    year: String(date.getUTCFullYear()),
-    date: new Intl.DateTimeFormat("en-CA", {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      timeZone: "UTC",
-    }).format(date),
-  };
-  for (const spread of spreads) {
-    spread.elements = spread.elements.map((element) => fillText(element, values));
-  }
-
   const info: TemplateDocumentInfo = {
     id: template.template?.id ?? "template",
     name: template.template?.name ?? "Template",
     ...(input.templateVersion ? { version: input.templateVersion } : {}),
   };
-  draft.template = info;
-  return documentSchema.parse(draft);
+  result.document.template = info;
+  return { ...result, document: documentSchema.parse(result.document) };
 }
+
+/** Applies a published template to a new project with deterministic auto-fill. */
+export function fillTemplateDocument(
+  template: PhotoBookDocument,
+  input: FillTemplateDocumentInput,
+): PhotoBookDocument {
+  return fillTemplateDocumentResult(template, input).document;
+}
+
+const ETHIOPIC_FONTS = ["Noto Sans Ethiopic", "Noto Serif Ethiopic", "Abyssinica SIL"];
 
 /** Publish checks that are specific to template documents. */
 export function validateTemplateDocument(document: PhotoBookDocument): TemplateValidationIssue[] {
   const issues: TemplateValidationIssue[] = [];
   const spreads = [document.cover, ...document.spreads];
+  const hasEthiopicFont =
+    ETHIOPIC_FONTS.includes(document.theme.fontPairing.ethiopic ?? "") ||
+    ETHIOPIC_FONTS.includes(document.theme.fontPairing.display) ||
+    ETHIOPIC_FONTS.includes(document.theme.fontPairing.body);
+  if (!hasEthiopicFont) {
+    issues.push({
+      code: "no-ethiopic-font",
+      severity: "critical",
+      message: "The theme has no Amharic-capable font.",
+      remedy: "Choose Noto Sans Ethiopic, Noto Serif Ethiopic or Abyssinica SIL in the theme.",
+    });
+  }
+  for (const issue of preflight(document)) {
+    if (["empty-photo-frame", "empty-page"].includes(issue.code)) continue;
+    issues.push({
+      code: issue.code,
+      severity: issue.severity,
+      message: issue.message,
+      remedy: issue.remedy,
+      ...(issue.elementId ? { elementId: issue.elementId } : {}),
+      ...(issue.spreadId ? { spreadId: issue.spreadId } : {}),
+    });
+  }
   const ids = new Set<string>();
   let photoSlots = 0;
   let textSlots = 0;
@@ -379,15 +387,64 @@ export function validateTemplateDocument(document: PhotoBookDocument): TemplateV
             spreadId: spread.id,
             elementId: element.id,
           });
-        } else if (element.photoId) {
-          issues.push({
-            code: "photo-slot-sample",
-            severity: "warning",
-            message: "A photo slot still contains a sample photo.",
-            remedy: "Clear the photo before publishing; customers will fill the slot.",
-            spreadId: spread.id,
-            elementId: element.id,
-          });
+        } else {
+          const slot = element.templatePhotoSlot;
+          if (!slot) {
+            issues.push({
+              code: "photo-slot-options-missing",
+              severity: "critical",
+              message: "A photo slot has no orientation, role or priority settings.",
+              remedy: "Open slot settings and save the photo slot options.",
+              spreadId: spread.id,
+              elementId: element.id,
+            });
+          } else {
+            if (slot.priority < 0 || slot.priority > 99) {
+              issues.push({
+                code: "photo-slot-priority",
+                severity: "critical",
+                message: "Photo slot priority must be between 0 and 99.",
+                remedy: "Choose a priority from 0 to 99.",
+                spreadId: spread.id,
+                elementId: element.id,
+              });
+            }
+            if (
+              !slot.mayBeEmpty &&
+              !element.photoId &&
+              !slot.samplePhotoId &&
+              !slot.sampleAssetId
+            ) {
+              issues.push({
+                code: "empty-required-slot",
+                severity: "warning",
+                message: "A required photo slot has no sample photo.",
+                remedy: "Attach a licensed sample or allow the slot to be empty.",
+                spreadId: spread.id,
+                elementId: element.id,
+              });
+            }
+            if (slot.samplePhotoId && !document.assets[slot.samplePhotoId]) {
+              issues.push({
+                code: "missing-sample-photo",
+                severity: "warning",
+                message: "The sample photo for this slot is missing from the document assets.",
+                remedy: "Relink the sample photo or remove it.",
+                spreadId: spread.id,
+                elementId: element.id,
+              });
+            }
+          }
+          if (element.photoId) {
+            issues.push({
+              code: "photo-slot-sample",
+              severity: "warning",
+              message: "A photo slot still contains a sample photo.",
+              remedy: "Clear the photo before publishing; customers will fill the slot.",
+              spreadId: spread.id,
+              elementId: element.id,
+            });
+          }
         }
       }
       if (element.templateSlot === "text") {
@@ -401,6 +458,42 @@ export function validateTemplateDocument(document: PhotoBookDocument): TemplateV
             spreadId: spread.id,
             elementId: element.id,
           });
+        } else {
+          const slot = element.templateTextSlot;
+          if (!slot) {
+            issues.push({
+              code: "text-slot-options-missing",
+              severity: "warning",
+              message: "A text slot has no prompt, character limit or field type.",
+              remedy: "Open slot settings and save the text slot options.",
+              spreadId: spread.id,
+              elementId: element.id,
+            });
+          } else {
+            if (slot.maxChars < 1 || slot.maxChars > 2000) {
+              issues.push({
+                code: "text-slot-max-chars",
+                severity: "critical",
+                message: "Text slot character limits must be between 1 and 2,000.",
+                remedy: "Set a character limit the customer can reasonably fill.",
+                spreadId: spread.id,
+                elementId: element.id,
+              });
+            }
+            if (
+              element.content.length > slot.maxChars &&
+              !/\{\{?\s*\w+\s*\}?\}/.test(element.content)
+            ) {
+              issues.push({
+                code: "text-slot-over-limit",
+                severity: "warning",
+                message: "A text slot's sample copy exceeds its character limit.",
+                remedy: "Shorten the sample copy or increase the character limit.",
+                spreadId: spread.id,
+                elementId: element.id,
+              });
+            }
+          }
         }
       }
       if (element.templateSlotLabel) {
@@ -418,6 +511,60 @@ export function validateTemplateDocument(document: PhotoBookDocument): TemplateV
         labels.add(key);
       }
       if (element.locked && !element.templateSlot) lockedDecorations += 1;
+    }
+  }
+
+  for (const spread of spreads) {
+    if (spread.repeatable && spread.maxRepeats < spread.minRepeats) {
+      issues.push({
+        code: "spread-repeat-range",
+        severity: "critical",
+        message: "A repeatable spread has a maximum below its minimum.",
+        remedy: "Set max repeats greater than or equal to min repeats.",
+        spreadId: spread.id,
+      });
+    }
+    if (spread.minRepeats < 0 || spread.maxRepeats > 20) {
+      issues.push({
+        code: "spread-repeat-bounds",
+        severity: "critical",
+        message: "Repeatable spreads must stay between 0 and 20 repeats.",
+        remedy: "Bring the minimum and maximum repeats into range.",
+        spreadId: spread.id,
+      });
+    }
+    if (spread.kind === "cover" && spread.templateType !== "cover") {
+      issues.push({
+        code: "cover-page-type",
+        severity: "warning",
+        message: "The cover spread is not marked as a cover page type.",
+        remedy: "Set the cover spread page type to cover.",
+        spreadId: spread.id,
+      });
+    }
+    if (spread.kind !== "cover" && spread.templateType === "cover") {
+      issues.push({
+        code: "interior-cover-type",
+        severity: "warning",
+        message: "An interior spread is marked as a cover.",
+        remedy: "Choose an interior page type.",
+        spreadId: spread.id,
+      });
+    }
+    for (const element of spread.elements) {
+      if (element.type !== "photo-frame" || element.templateSlot !== "photo") continue;
+      const sampleId = element.templatePhotoSlot?.samplePhotoId;
+      if (sampleId && !document.assets[sampleId]?.templateAssetId) {
+        issues.push({
+          code: "unlicensed-sample",
+          severity: "critical",
+          message: "A sample photo has no linked licence record.",
+          remedy:
+            "Register the sample in the asset library and link its licence before publishing.",
+          spreadId: spread.id,
+          elementId: element.id,
+        });
+      }
     }
   }
 
