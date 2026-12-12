@@ -86,13 +86,18 @@ test("authors, publishes and previews a template end to end", async ({ context, 
   await expect(page.getByRole("heading", { name: "Templates", level: 1 })).toBeVisible();
   await expectNoSeriousAxe(page);
   await page.screenshot({ path: "docs/screenshots/phase-5b/templates-1280.png", fullPage: true });
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.screenshot({ path: "docs/screenshots/phase-5b/templates-768.png", fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
 
+  await page.getByText("Create a template draft").click();
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Slug (optional)").fill(slug);
   await page.getByLabel("Price from (ETB minor units)").fill("189900");
   await page.getByRole("button", { name: "Create draft and open editor" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/admin/templates/[^/]+/editor$`));
+  const templateId = new URL(page.url()).pathname.split("/")[3]!;
   await expect(page.getByText("Slot tools")).toBeVisible();
   await expect(page.getByRole("button", { name: "Publish" })).toBeVisible();
   await page.screenshot({ path: "docs/screenshots/phase-5b/template-editor-1280.png" });
@@ -109,10 +114,44 @@ test("authors, publishes and previews a template end to end", async ({ context, 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "Publish" }).click();
   await expect(page.getByRole("dialog", { name: "Publish this template" })).toBeVisible();
+  const acknowledge = page.getByLabel(/I have reviewed the warnings/);
+  if (await acknowledge.isVisible().catch(() => false)) await acknowledge.check();
   await page.getByRole("button", { name: "Publish immutable version" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Published v1" }).last()).toBeVisible({
     timeout: 30_000,
   });
+
+  await page.goto(`/admin/templates/${templateId}`);
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await expectNoSeriousAxe(page);
+  await page.screenshot({
+    path: "docs/screenshots/phase-5b/template-detail-1280.png",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.screenshot({
+    path: "docs/screenshots/phase-5b/template-detail-768.png",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  await page.goto("/admin/assets");
+  await expect(page.getByRole("heading", { name: "Asset library", level: 1 })).toBeVisible();
+  await expectNoSeriousAxe(page);
+  await page.screenshot({ path: "docs/screenshots/phase-5b/assets-1280.png", fullPage: true });
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.screenshot({ path: "docs/screenshots/phase-5b/assets-768.png", fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  await page.goto("/admin/catalog");
+  await expect(
+    page.getByRole("heading", { name: "Catalog groups and series", level: 1 }),
+  ).toBeVisible();
+  await expectNoSeriousAxe(page);
+  await page.screenshot({ path: "docs/screenshots/phase-5b/catalog-1280.png", fullPage: true });
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.screenshot({ path: "docs/screenshots/phase-5b/catalog-768.png", fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   await page.goto(`/templates/${slug}`);
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
