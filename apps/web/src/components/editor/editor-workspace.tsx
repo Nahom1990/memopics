@@ -114,7 +114,9 @@ function writeLocalSnapshot(
 function templateNeedsAutofill(document: PhotoBookDocument): boolean {
   if (!document.template) return false;
   const frames = [document.cover, ...document.spreads].flatMap((spread) =>
-    spread.elements.filter((element) => element.type === "photo-frame"),
+    spread.elements.filter(
+      (element) => element.type === "photo-frame" && element.templateSlot === "photo",
+    ),
   );
   return (
     frames.length > 0 &&
@@ -213,14 +215,21 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
           width: photo.width,
           height: photo.height,
           createdAt: photo.createdAt,
+          capturedAt: photo.capturedAt,
+          blurScore: photo.blurScore,
+          warnings: photo.warnings,
+          ...(photo.dpi[project.productConfig?.size ?? "20x20"]?.dpi
+            ? { dpi: photo.dpi[project.productConfig?.size ?? "20x20"]!.dpi }
+            : {}),
         }));
-      if (!local && templateNeedsAutofill(chosen) && readyPhotos.length > 0) {
+      if (!local && project.autoFill && templateNeedsAutofill(chosen) && readyPhotos.length > 0) {
         try {
           chosen = fillTemplateDocument(chosen, {
             projectId,
             title: project.title,
             config: project.productConfig ?? fallbackConfig,
             photos: readyPhotos,
+            mode: "auto",
             ...(chosen.template?.version ? { templateVersion: chosen.template.version } : {}),
           });
           pending = true;
@@ -502,6 +511,22 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
         Skip to canvas
       </a>
       <EditorTopBar project={projectQuery.data} />
+      {projectQuery.data.staffLocked ||
+      projectQuery.data.staffMode ||
+      projectQuery.data.lastStaffEdit ? (
+        <div
+          role="status"
+          className="border-amber-200 bg-amber-50 text-amber-950 border-b px-4 py-2 text-center text-xs font-medium"
+        >
+          {projectQuery.data.staffLocked
+            ? t("lockedNotice")
+            : projectQuery.data.staffMode
+              ? t("designerModeNotice")
+              : t("staffEditNotice", {
+                  date: new Date(projectQuery.data.lastStaffEdit?.at ?? "").toLocaleDateString(),
+                })}
+        </div>
+      ) : null}
       <div className="grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)]">
         <EditorLeftRail project={projectQuery.data} />
         <main

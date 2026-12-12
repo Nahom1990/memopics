@@ -22,6 +22,7 @@ export interface ProjectPhoto {
   previewUrl: string | null;
   createdAt: string;
   capturedAt: string | null;
+  blurScore: number | null;
   dpi: Record<string, { dpi: number; status: string }>;
 }
 
@@ -43,10 +44,28 @@ export interface ProjectSummary {
   lastEditedAt: string;
   createdAt: string;
   thumbnailUrl: string | null;
+  autoFill: boolean;
+  ownerEmail: string | null;
+  staffLocked: boolean;
 }
 
 export interface ProjectDetail extends ProjectSummary {
   photos: ProjectPhoto[];
+  staffMode: boolean;
+  lastStaffEdit: {
+    email: string;
+    role: string;
+    at: string;
+    summary: string;
+  } | null;
+  activity: Array<{
+    id: string;
+    type: string;
+    summary: string;
+    actorEmail: string | null;
+    actorRole: string | null;
+    createdAt: string;
+  }>;
 }
 
 export interface UploadSessionSummary {
@@ -117,6 +136,23 @@ export async function listProjects(): Promise<ProjectSummary[]> {
     throw new Error(problemMessage(error, "We could not load your projects."));
   }
   return data.items as ProjectSummary[];
+}
+
+export async function setProjectAutoFill(
+  projectId: string,
+  autoFill: boolean,
+): Promise<ProjectDetail> {
+  const response = await fetch(apiUrl(`/v1/projects/${projectId}`), {
+    method: "PATCH",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ autoFill }),
+  });
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => null)) as Problem | null;
+    throw new Error(problemMessage(problem, "We could not update the fill setting."));
+  }
+  return (await response.json()) as ProjectDetail;
 }
 
 export async function fetchProject(projectId: string): Promise<ProjectDetail> {
@@ -507,4 +543,57 @@ export async function fetchPublicShare(token: string): Promise<PublicShare> {
   }
   const body = (await response.json()) as PublicShare;
   return { ...body, document: migrateDocument(body.document) };
+}
+
+export interface SavedDocumentVersion {
+  revision: number;
+  createdAt: string;
+  actorEmail: string | null;
+  actorRole: string | null;
+  label: string;
+}
+
+export async function listDocumentVersions(projectId: string): Promise<SavedDocumentVersion[]> {
+  const { data, error, response } = await browserApi.GET("/v1/projects/{id}/versions", {
+    params: { path: { id: projectId } },
+  });
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "We could not load saved versions."));
+  }
+  return (data as { items: SavedDocumentVersion[] }).items;
+}
+
+export async function restoreDocumentVersion(
+  projectId: string,
+  revision: number,
+): Promise<SavedDocument> {
+  const { data, error, response } = await browserApi.POST("/v1/projects/{id}/restore", {
+    params: { path: { id: projectId } },
+    body: { revision },
+  });
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "We could not restore that version."));
+  }
+  return {
+    document: migrateDocument(data.document),
+    revision: data.revision,
+    updatedAt: data.updatedAt,
+  };
+}
+
+export async function setProjectStaffLock(
+  projectId: string,
+  locked: boolean,
+): Promise<{ locked: boolean; lockedAt: string | null }> {
+  const { data, error, response } = locked
+    ? await browserApi.POST("/v1/projects/{id}/staff-lock", {
+        params: { path: { id: projectId } },
+      })
+    : await browserApi.DELETE("/v1/projects/{id}/staff-lock", {
+        params: { path: { id: projectId } },
+      });
+  if (!response.ok || !data) {
+    throw new Error(problemMessage(error, "We could not change the review lock."));
+  }
+  return data as { locked: boolean; lockedAt: string | null };
 }

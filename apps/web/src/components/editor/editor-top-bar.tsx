@@ -1,14 +1,22 @@
 "use client";
 
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@photobook/ui";
-import type { HistoryItem } from "@photobook/document";
+import { autofillDocument, type HistoryItem } from "@photobook/document";
 import { editorPricePlaceholder } from "@photobook/pricing";
 import { getBinding, getCover, getSize } from "@photobook/projects";
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useCopy } from "@/components/client-copy";
-import { deleteProjectEvents, type ProjectDetail } from "@/lib/project-client";
+import {
+  deleteProjectEvents,
+  listDocumentVersions,
+  restoreDocumentVersion,
+  setProjectAutoFill,
+  setProjectStaffLock,
+  type ProjectDetail,
+  type SavedDocumentVersion,
+} from "@/lib/project-client";
 
 import {
   ArrowLeftIcon,
@@ -49,6 +57,7 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
   const jumpToHistory = useEditorStore((state) => state.jumpToHistory);
   const requestSave = useEditorStore((state) => state.requestSave);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [preflightOpen, setPreflightOpen] = useState(false);
 
@@ -232,7 +241,24 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
         items={historyItems}
         onJump={jumpToHistory}
       />
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} project={project} />
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        project={project}
+        onOpenVersions={() => {
+          setSettingsOpen(false);
+          setVersionsOpen(true);
+        }}
+      />
+      <VersionsDialog
+        open={versionsOpen}
+        onOpenChange={setVersionsOpen}
+        project={project}
+        onOpenSettings={() => {
+          setVersionsOpen(false);
+          setSettingsOpen(true);
+        }}
+      />
       <EditorPreflight project={project} open={preflightOpen} onOpenChange={setPreflightOpen} />
       <EditorPreview project={project} open={previewOpen} onOpenChange={setPreviewOpen} />
     </header>
@@ -359,15 +385,22 @@ function SettingsDialog({
   open,
   onOpenChange,
   project,
+  onOpenVersions,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   project: ProjectDetail;
+  onOpenVersions: () => void;
 }) {
   const t = useCopy("editor");
   const document = useEditorStore((state) => state.document);
+  const replaceDocument = useEditorStore((state) => state.replaceDocument);
   const product = document?.product;
   const [eventState, setEventState] = useState<"idle" | "deleting" | "deleted" | "error">("idle");
+  const [fillState, setFillState] = useState<"idle" | "filling" | "done" | "error">("idle");
+  const [autoFill, setAutoFill] = useState(project.autoFill);
+  const [locked, setLocked] = useState(project.staffLocked);
+  const [lockState, setLockState] = useState<"idle" | "saving" | "error">("idle");
   return (
     <DialogShell open={open} onOpenChange={onOpenChange} title={t("projectSettings")}>
       <p className="text-sm leading-relaxed text-ink-700">{t("projectSettingsBody")}</p>
@@ -387,6 +420,105 @@ function SettingsDialog({
         <dt className="text-ink-500">{t("pages")}</dt>
         <dd className="font-medium text-ink-950">{product?.pageCount ?? "—"}</dd>
       </dl>
+      <div className="mt-4 rounded-lg border border-line p-3">
+        <p className="text-xs font-semibold text-ink-800">{t("autoFillTitle")}</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-ink-600">{t("autoFillBody")}</p>
+        <label className="mt-3 flex items-start gap-2 text-xs font-medium text-ink-800">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4"
+            checked={autoFill}
+            onChange={(event) => {
+              const next = event.target.checked;
+              setAutoFill(next);
+              void setProjectAutoFill(project.id, next).catch(() => setAutoFill(!next));
+            }}
+          />
+          {autoFill ? t("autoFillOn") : t("autoFillOff")}
+        </label>
+        <button
+          type="button"
+          disabled={fillState === "filling" || !document}
+          onClick={() => {
+            if (!document) return;
+            const photos = project.photos
+              .filter((photo) => photo.state === "ready" || photo.state === "warning")
+              .map((photo) => ({
+                id: photo.id,
+                width: photo.width,
+                height: photo.height,
+                capturedAt: photo.capturedAt,
+                createdAt: photo.createdAt,
+                blurScore: photo.blurScore,
+                warnings: photo.warnings,
+                ...(photo.dpi[document.product.size]?.dpi
+                  ? { dpi: photo.dpi[document.product.size]!.dpi }
+                  : {}),
+              }));
+            setFillState("filling");
+            try {
+              const result = autofillDocument(document, photos, {
+                title: project.title,
+                mode: "auto",
+              });
+              replaceDocument(result.document, "Auto-fill photos");
+              setFillState("done");
+            } catch {
+              setFillState("error");
+            }
+          }}
+          className="mt-2 w-full rounded-md bg-brand-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
+        >
+          {fillState === "filling" ? t("autoFillRunning") : t("autoFillNow")}
+        </button>
+        {fillState === "done" ? (
+          <p role="status" className="mt-1 text-[11px] text-success">
+            {t("autoFillDone")}
+          </p>
+        ) : null}
+        {fillState === "error" ? (
+          <p role="alert" className="mt-1 text-[11px] text-danger">
+            {t("autoFillFailed")}
+          </p>
+        ) : null}
+      </div>
+      {project.staffMode || locked ? (
+        <div className="border-amber-200 bg-amber-50 mt-4 rounded-lg border p-3">
+          <p className="text-amber-950 text-xs font-semibold">{t("reviewLockTitle")}</p>
+          <p className="text-amber-900 mt-1 text-[11px] leading-relaxed">{t("reviewLockBody")}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={lockState === "saving"}
+              onClick={() => {
+                const next = !locked;
+                setLockState("saving");
+                setProjectStaffLock(project.id, next)
+                  .then(() => {
+                    setLocked(next);
+                    setLockState("idle");
+                  })
+                  .catch(() => setLockState("error"));
+              }}
+              className="border-amber-300 text-amber-950 rounded-md border bg-white px-3 py-1.5 text-xs font-semibold disabled:opacity-60"
+            >
+              {lockState === "saving" ? t("saving") : locked ? t("reviewUnlock") : t("reviewLock")}
+            </button>
+            <button
+              type="button"
+              onClick={onOpenVersions}
+              className="border-amber-300 text-amber-950 rounded-md border bg-white px-3 py-1.5 text-xs font-semibold"
+            >
+              {t("versionHistory")}
+            </button>
+          </div>
+          {lockState === "error" ? (
+            <p role="alert" className="mt-1 text-[11px] text-danger">
+              {t("reviewLockError")}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       <button
         type="button"
         onClick={() => {
@@ -423,6 +555,126 @@ function SettingsDialog({
             {t("usageDataDeleteError")}
           </p>
         ) : null}
+      </div>
+    </DialogShell>
+  );
+}
+
+function VersionsDialog({
+  open,
+  onOpenChange,
+  project,
+  onOpenSettings,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  project: ProjectDetail;
+  onOpenSettings: () => void;
+}) {
+  const t = useCopy("editor");
+  const replaceDocumentFromServer = useEditorStore((state) => state.replaceDocumentFromServer);
+  const [items, setItems] = useState<SavedDocumentVersion[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [restoring, setRestoring] = useState<number | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    const loadingTimer = window.setTimeout(() => {
+      if (!cancelled) setState("loading");
+    }, 0);
+    listDocumentVersions(project.id)
+      .then((next) => {
+        if (cancelled) return;
+        setItems(next);
+        setState("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setState("error");
+      });
+    return () => {
+      cancelled = true;
+      window.clearTimeout(loadingTimer);
+    };
+  }, [open, project.id]);
+
+  return (
+    <DialogShell open={open} onOpenChange={onOpenChange} title={t("versionHistoryTitle")}>
+      <p className="text-sm leading-relaxed text-ink-700">{t("versionHistoryBody")}</p>
+      {message ? (
+        <p
+          role="status"
+          className="mt-2 rounded-md bg-surface-muted px-3 py-2 text-xs text-ink-800"
+        >
+          {message}
+        </p>
+      ) : null}
+      {state === "loading" ? (
+        <p className="mt-3 text-sm text-ink-600">{t("versionHistoryLoading")}</p>
+      ) : state === "error" ? (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {t("versionHistoryError")}
+        </p>
+      ) : items.length === 0 ? (
+        <p className="mt-3 rounded-lg border border-dashed border-line bg-surface-muted p-4 text-sm text-ink-600">
+          {t("versionHistoryEmpty")}
+        </p>
+      ) : (
+        <ul className="mt-3 max-h-[48vh] space-y-1 overflow-y-auto pr-1">
+          {items.map((item) => (
+            <li
+              key={item.revision}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-3 py-2 text-sm"
+            >
+              <span className="min-w-0">
+                <span className="block font-medium text-ink-950">
+                  {t("versionRevision", { revision: item.revision })}
+                </span>
+                <span className="block text-[11px] text-ink-500">
+                  {item.label} · {formatTime(item.createdAt)}
+                </span>
+              </span>
+              <button
+                type="button"
+                disabled={restoring !== null}
+                onClick={() => {
+                  if (!window.confirm(t("versionRestoreConfirm", { revision: item.revision }))) {
+                    return;
+                  }
+                  setRestoring(item.revision);
+                  setMessage(null);
+                  restoreDocumentVersion(project.id, item.revision)
+                    .then((saved) => {
+                      replaceDocumentFromServer(saved.document);
+                      setMessage(t("versionRestored", { revision: saved.revision }));
+                    })
+                    .catch(() => setMessage(t("versionRestoreError")))
+                    .finally(() => setRestoring(null));
+                }}
+                className="rounded-md border border-line px-3 py-1.5 text-xs font-semibold text-ink-800 hover:bg-surface-muted disabled:opacity-60"
+              >
+                {restoring === item.revision ? t("versionRestoring") : t("versionRestore")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          className="rounded-md border border-line px-3 py-1.5 text-xs font-semibold text-ink-800 hover:bg-surface-muted"
+        >
+          {t("projectSettings")}
+        </button>
+        <button
+          type="button"
+          onClick={() => onOpenChange(false)}
+          className="rounded-md bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white"
+        >
+          {t("done")}
+        </button>
       </div>
     </DialogShell>
   );

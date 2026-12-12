@@ -93,6 +93,7 @@ interface EditorStore {
   cropDraft: { elementId: string; crop: Crop } | null;
   initialize(projectId: string, document: PhotoBookDocument): void;
   execute(command: DocumentCommand, label?: string): boolean;
+  replaceDocument(document: PhotoBookDocument, label: string): boolean;
   undo(): void;
   redo(): void;
   jumpToHistory(index: number): void;
@@ -397,6 +398,27 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       set({
         notice: cause instanceof Error ? cause.message : "That edit could not be applied.",
       });
+      return false;
+    }
+  },
+
+  replaceDocument(document, label) {
+    const { history } = get();
+    if (!history) return false;
+    try {
+      history.replaceDocument(document, label);
+      const next = history.document;
+      set((state) => ({
+        document: next,
+        historyItems: history.items(),
+        selectedIds: selectionAfter(next, state.selectedIds),
+        view: clampView(next, state.view),
+        saveStatus: "unsaved",
+        notice: null,
+      }));
+      return true;
+    } catch (cause) {
+      set({ notice: cause instanceof Error ? cause.message : "That fill could not be applied." });
       return false;
     }
   },

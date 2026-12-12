@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  createId,
   migrateDocument,
   validateTemplateDocument,
+  type DocumentElement,
   type PhotoBookDocument,
 } from "@photobook/document";
 import type { ProductConfig } from "@photobook/projects";
@@ -38,6 +40,7 @@ import { useEditorStore, type EditorPanel } from "@/components/editor/editor-sto
 import { useMediaQuery } from "@/components/editor/use-media-query";
 import type { ProjectDetail } from "@/lib/project-client";
 import {
+  previewAdminTemplate,
   publishAdminTemplate,
   rollbackAdminTemplate,
   saveAdminTemplateDraft,
@@ -100,6 +103,12 @@ function fakeProject(
     lastEditedAt: template.updatedAt,
     createdAt: template.updatedAt,
     thumbnailUrl: null,
+    autoFill: false,
+    ownerEmail: null,
+    staffLocked: false,
+    staffMode: false,
+    lastStaffEdit: null,
+    activity: [],
     photos: [],
   } as ProjectDetail & { createdAt: string };
 }
@@ -143,6 +152,34 @@ export function TemplateEditor({
   const [publishError, setPublishError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [slotOpen, setSlotOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const [layoutsOpen, setLayoutsOpen] = useState(false);
+  const [savedLayouts, setSavedLayouts] = useState<
+    Array<{ name: string; elements: DocumentElement[] }>
+  >([]);
+  const [previewTestOpen, setPreviewTestOpen] = useState(false);
+  const [previewTest, setPreviewTest] = useState<Awaited<
+    ReturnType<typeof previewAdminTemplate>
+  > | null>(null);
+  const [previewPhotoCount, setPreviewPhotoCount] = useState<12 | 20 | 40 | 100>(20);
+  const [previewOrientation, setPreviewOrientation] = useState<"mixed" | "portrait" | "landscape">(
+    "mixed",
+  );
+  const view = useEditorStore((state) => state.view);
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        const raw = window.localStorage.getItem("luma-template-layouts");
+        setSavedLayouts(
+          raw ? (JSON.parse(raw) as Array<{ name: string; elements: DocumentElement[] }>) : [],
+        );
+      } catch {
+        setSavedLayouts([]);
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
   const [versions, setVersions] = useState<AdminTemplateVersion[]>(template.versions);
   const [publishedVersion, setPublishedVersion] = useState<AdminTemplateVersion | null>(
     template.publishedVersion,
@@ -210,6 +247,11 @@ export function TemplateEditor({
   const currentDraft = versions.find((entry) => entry.status === "draft") ?? null;
   const currentPublished =
     versions.find((entry) => entry.status === "published") ?? publishedVersion;
+
+  const spread = useMemo(() => {
+    if (!document) return null;
+    return view.kind === "cover" ? document.cover : (document.spreads[view.index] ?? null);
+  }, [document, view]);
 
   const selected = useMemo(() => {
     if (!document || selectedIds.length !== 1) return null;
@@ -433,6 +475,32 @@ export function TemplateEditor({
           >
             {selected?.locked ? "Unlock" : "Lock"}
           </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={!selected && !spread}
+            onClick={() => setSlotOpen(true)}
+          >
+            Slot & spread settings
+          </Button>
+          <Button type="button" size="sm" variant="secondary" onClick={() => setThemeOpen(true)}>
+            Theme settings
+          </Button>
+          <Button type="button" size="sm" variant="secondary" onClick={() => setLayoutsOpen(true)}>
+            Saved layouts
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setPreviewTest(null);
+              setPreviewTestOpen(true);
+            }}
+          >
+            Test photos
+          </Button>
           {selected?.templateSlot ? (
             <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-800">
               {selected.templateSlotLabel ?? selected.templateSlot}
@@ -517,6 +585,648 @@ export function TemplateEditor({
       </div>
 
       <EditorBottomBar project={project} />
+
+      <Dialog open={themeOpen} onOpenChange={setThemeOpen}>
+        <DialogContent className="max-h-[86vh] w-[min(94vw,620px)] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Theme settings</DialogTitle>
+            <DialogDescription>
+              Edit the template palette, Latin and Amharic font pairing, background and default
+              photo look. Applying the theme restyles text that uses theme text styles.
+            </DialogDescription>
+          </DialogHeader>
+          {document ? (
+            <form
+              className="space-y-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const data = new FormData(event.currentTarget);
+                const accent1 = String(data.get("accent1") ?? document.theme.accentColors[0]);
+                const accent2 = String(data.get("accent2") ?? document.theme.accentColors[1]);
+                const accent3 = String(data.get("accent3") ?? "");
+                const look = String(data.get("defaultLook") ?? "none");
+                const defaultLook =
+                  look === "warm"
+                    ? { warmth: 0.16, saturation: 0.08, brightness: 0.03 }
+                    : look === "cool"
+                      ? { warmth: -0.16, tint: 0.05 }
+                      : look === "mono"
+                        ? { blackAndWhite: true, contrast: 0.12 }
+                        : look === "matte"
+                          ? { contrast: -0.08, shadows: 0.1, saturation: -0.06 }
+                          : {};
+                useEditorStore.getState().execute({
+                  type: "apply-theme",
+                  theme: {
+                    ...document.theme,
+                    id: document.theme.id || "custom",
+                    accentColors: [accent1, accent2, ...(accent3 ? [accent3] : [])],
+                    fontPairing: {
+                      display: String(data.get("displayFont") ?? "Fraunces"),
+                      body: String(data.get("bodyFont") ?? "Manrope"),
+                      ethiopic: String(data.get("ethiopicFont") ?? "Noto Serif Ethiopic"),
+                    },
+                    background: {
+                      type: "color",
+                      color: String(data.get("backgroundColor") ?? "#fffaf4"),
+                      opacity: 1,
+                    },
+                    defaultLook,
+                  },
+                });
+                setThemeOpen(false);
+              }}
+            >
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="text-xs font-semibold text-ink-700">
+                  Accent 1
+                  <input
+                    name="accent1"
+                    type="color"
+                    defaultValue={document.theme.accentColors[0] ?? "#b85c38"}
+                    className="mt-1 h-11 w-full rounded-md border border-line bg-white px-1"
+                  />
+                </label>
+                <label className="text-xs font-semibold text-ink-700">
+                  Accent 2
+                  <input
+                    name="accent2"
+                    type="color"
+                    defaultValue={document.theme.accentColors[1] ?? "#2f4b3f"}
+                    className="mt-1 h-11 w-full rounded-md border border-line bg-white px-1"
+                  />
+                </label>
+                <label className="text-xs font-semibold text-ink-700">
+                  Accent 3 (optional)
+                  <input
+                    name="accent3"
+                    type="color"
+                    defaultValue={document.theme.accentColors[2] ?? "#e7d8c9"}
+                    className="mt-1 h-11 w-full rounded-md border border-line bg-white px-1"
+                  />
+                </label>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-xs font-semibold text-ink-700">
+                  Display font
+                  <input
+                    name="displayFont"
+                    defaultValue={document.theme.fontPairing.display}
+                    className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm"
+                  />
+                </label>
+                <label className="text-xs font-semibold text-ink-700">
+                  Body font
+                  <input
+                    name="bodyFont"
+                    defaultValue={document.theme.fontPairing.body}
+                    className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm"
+                  />
+                </label>
+                <label className="text-xs font-semibold text-ink-700">
+                  Amharic/Ethiopic font
+                  <input
+                    name="ethiopicFont"
+                    defaultValue={document.theme.fontPairing.ethiopic ?? "Noto Serif Ethiopic"}
+                    className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm"
+                  />
+                </label>
+                <label className="text-xs font-semibold text-ink-700">
+                  Background colour
+                  <input
+                    name="backgroundColor"
+                    type="color"
+                    defaultValue={
+                      document.theme.background?.type === "color"
+                        ? document.theme.background.color
+                        : "#fffaf4"
+                    }
+                    className="mt-1 h-11 w-full rounded-md border border-line bg-white px-1"
+                  />
+                </label>
+                <label className="text-xs font-semibold text-ink-700 sm:col-span-2">
+                  Default photo look for template slots
+                  <select
+                    name="defaultLook"
+                    defaultValue={document.theme.defaultLook?.blackAndWhite ? "mono" : "none"}
+                    className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm"
+                  >
+                    <option value="none">Camera original</option>
+                    <option value="warm">Warm film</option>
+                    <option value="cool">Cool editorial</option>
+                    <option value="mono">Black and white</option>
+                    <option value="matte">Soft matte</option>
+                  </select>
+                </label>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="secondary" onClick={() => setThemeOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit">Apply theme</Button>
+              </DialogFooter>
+            </form>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={layoutsOpen} onOpenChange={setLayoutsOpen}>
+        <DialogContent className="max-h-[86vh] w-[min(94vw,620px)] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Saved spread layouts</DialogTitle>
+            <DialogDescription>
+              Save the current spread as a reusable layout for this browser, then apply it to
+              another spread. Photo and text slot settings are preserved.
+            </DialogDescription>
+          </DialogHeader>
+          {spread ? (
+            <form
+              className="flex flex-wrap items-end gap-2 rounded-lg border border-line bg-surface-muted p-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const data = new FormData(event.currentTarget);
+                const name = String(data.get("layoutName") ?? "").trim();
+                if (!name) return;
+                const next = [
+                  { name, elements: structuredClone(spread.elements) },
+                  ...savedLayouts.filter((entry) => entry.name !== name),
+                ].slice(0, 30);
+                setSavedLayouts(next);
+                window.localStorage.setItem("luma-template-layouts", JSON.stringify(next));
+                event.currentTarget.reset();
+              }}
+            >
+              <label className="min-w-48 flex-1 text-xs font-semibold text-ink-700">
+                Layout name
+                <input
+                  name="layoutName"
+                  maxLength={80}
+                  placeholder="Two-up portrait"
+                  className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                />
+              </label>
+              <Button type="submit" variant="secondary">
+                Save current spread
+              </Button>
+            </form>
+          ) : null}
+          {savedLayouts.length === 0 ? (
+            <p className="text-sm text-ink-600">No saved layouts yet.</p>
+          ) : (
+            <ul className="space-y-2">
+              {savedLayouts.map((layout) => (
+                <li
+                  key={layout.name}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3"
+                >
+                  <span className="text-sm font-medium text-ink-900">
+                    {layout.name}
+                    <span className="ml-2 text-xs font-normal text-ink-500">
+                      {layout.elements.length} elements
+                    </span>
+                  </span>
+                  <span className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={!spread}
+                      className="inline-flex min-h-9 items-center rounded-md border border-line px-3 text-xs font-medium text-ink-900 hover:bg-surface-muted disabled:opacity-50"
+                      onClick={() => {
+                        const currentSpread = useEditorStore.getState().document;
+                        if (!currentSpread || !spread) return;
+                        const target =
+                          view.kind === "cover"
+                            ? currentSpread.cover
+                            : currentSpread.spreads[view.index];
+                        if (!target) return;
+                        const elements = layout.elements.map((element, index) => ({
+                          ...structuredClone(element),
+                          id: createId("element"),
+                          z: index,
+                        }));
+                        const done = useEditorStore.getState().execute({
+                          type: "replace-photo-frames",
+                          spreadId: target.id,
+                          removeElementIds: target.elements.map((element) => element.id),
+                          elements,
+                        });
+                        if (done) setLayoutsOpen(false);
+                      }}
+                    >
+                      Apply to current spread
+                    </button>
+                    <button
+                      type="button"
+                      className="inline-flex min-h-9 items-center rounded-md border border-red-200 px-3 text-xs font-medium text-red-800 hover:bg-red-50"
+                      onClick={() => {
+                        const next = savedLayouts.filter((entry) => entry.name !== layout.name);
+                        setSavedLayouts(next);
+                        window.localStorage.setItem("luma-template-layouts", JSON.stringify(next));
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={() => setLayoutsOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={slotOpen} onOpenChange={setSlotOpen}>
+        <DialogContent className="max-h-[86vh] w-[min(94vw,680px)] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Slot and spread settings</DialogTitle>
+            <DialogDescription>
+              Choose how photos and text are filled. Optional and repeatable spreads adjust the book
+              to the number of photos without touching locked decoration.
+            </DialogDescription>
+          </DialogHeader>
+          {selected ? (
+            <form
+              className="space-y-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const data = new FormData(event.currentTarget);
+                if (selected.templateSlot === "photo" && selected.type === "photo-frame") {
+                  useEditorStore.getState().execute({
+                    type: "set-template-slot",
+                    elementIds: [selected.id],
+                    slot: "photo",
+                    photo: {
+                      orientation: String(data.get("orientation")) as
+                        "any" | "portrait" | "landscape" | "square",
+                      role: String(data.get("role")) as "hero" | "standard" | "detail",
+                      priority: Number(data.get("priority") ?? 0),
+                      mayBeEmpty: data.get("mayBeEmpty") === "on",
+                    },
+                  });
+                } else if (selected.templateSlot === "text" && selected.type === "text") {
+                  useEditorStore.getState().execute({
+                    type: "set-template-slot",
+                    elementIds: [selected.id],
+                    slot: "text",
+                    text: {
+                      prompt: String(data.get("prompt") ?? "Add your text"),
+                      maxChars: Number(data.get("maxChars") ?? 120),
+                      field: String(data.get("field")) as
+                        | "custom"
+                        | "title"
+                        | "subtitle"
+                        | "caption"
+                        | "date"
+                        | "date_range"
+                        | "place",
+                      autoFit: data.get("autoFit") === "on",
+                    },
+                  });
+                }
+                const customerEditable = data.get("customerEditable") === "on";
+                if (selected.customerEditable !== customerEditable) {
+                  useEditorStore.getState().execute({
+                    type: "set-customer-editable",
+                    elementIds: [selected.id],
+                    customerEditable,
+                  });
+                }
+                setSlotOpen(false);
+              }}
+            >
+              <p className="text-xs text-ink-600">
+                Selected: <strong>{selected.type}</strong> ·{" "}
+                {selected.templateSlot ?? "not a template slot"}
+              </p>
+              {selected.type === "photo-frame" ? (
+                <div className="grid gap-3 rounded-lg border border-line bg-surface-muted p-3 sm:grid-cols-2">
+                  <label className="text-xs font-medium text-ink-800">
+                    Orientation
+                    <select
+                      name="orientation"
+                      defaultValue={selected.templatePhotoSlot?.orientation ?? "any"}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    >
+                      <option value="any">Any</option>
+                      <option value="portrait">Portrait</option>
+                      <option value="landscape">Landscape</option>
+                      <option value="square">Square</option>
+                    </select>
+                  </label>
+                  <label className="text-xs font-medium text-ink-800">
+                    Role
+                    <select
+                      name="role"
+                      defaultValue={selected.templatePhotoSlot?.role ?? "standard"}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    >
+                      <option value="standard">Standard</option>
+                      <option value="hero">Hero (best quality)</option>
+                      <option value="detail">Detail</option>
+                    </select>
+                  </label>
+                  <label className="text-xs font-medium text-ink-800">
+                    Priority (higher fills first)
+                    <input
+                      name="priority"
+                      type="number"
+                      min={0}
+                      max={99}
+                      defaultValue={selected.templatePhotoSlot?.priority ?? 0}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    />
+                  </label>
+                  <label className="mt-6 flex items-center gap-2 text-xs font-medium text-ink-800">
+                    <input
+                      type="checkbox"
+                      name="mayBeEmpty"
+                      defaultChecked={selected.templatePhotoSlot?.mayBeEmpty ?? true}
+                    />
+                    May stay empty
+                  </label>
+                </div>
+              ) : null}
+              {selected.type === "text" ? (
+                <div className="grid gap-3 rounded-lg border border-line bg-surface-muted p-3 sm:grid-cols-2">
+                  <label className="text-xs font-medium text-ink-800 sm:col-span-2">
+                    Customer prompt
+                    <input
+                      name="prompt"
+                      maxLength={120}
+                      defaultValue={selected.templateTextSlot?.prompt ?? "Add your text"}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    />
+                  </label>
+                  <label className="text-xs font-medium text-ink-800">
+                    Dynamic field
+                    <select
+                      name="field"
+                      defaultValue={selected.templateTextSlot?.field ?? "custom"}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    >
+                      <option value="custom">Custom text</option>
+                      <option value="title">Title</option>
+                      <option value="subtitle">Subtitle</option>
+                      <option value="caption">Caption</option>
+                      <option value="date">Date</option>
+                      <option value="date_range">Date range</option>
+                      <option value="place">Place</option>
+                    </select>
+                  </label>
+                  <label className="text-xs font-medium text-ink-800">
+                    Maximum characters
+                    <input
+                      name="maxChars"
+                      type="number"
+                      min={1}
+                      max={2000}
+                      defaultValue={selected.templateTextSlot?.maxChars ?? 120}
+                      className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-medium text-ink-800 sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      name="autoFit"
+                      defaultChecked={selected.templateTextSlot?.autoFit ?? false}
+                    />
+                    Shrink text to fit
+                  </label>
+                </div>
+              ) : null}
+              <label className="flex items-center gap-2 rounded-lg border border-line p-3 text-xs font-medium text-ink-800">
+                <input
+                  type="checkbox"
+                  name="customerEditable"
+                  defaultChecked={selected.customerEditable}
+                />
+                Customer can select and edit this element
+              </label>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="secondary" onClick={() => setSlotOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit">Apply slot settings</Button>
+              </div>
+            </form>
+          ) : null}
+          {spread ? (
+            <form
+              className="mt-5 space-y-3 border-t border-line pt-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const data = new FormData(event.currentTarget);
+                useEditorStore.getState().execute({
+                  type: "set-spread-template",
+                  spreadId: spread.id,
+                  patch: {
+                    templateType: String(data.get("templateType")) as
+                      | "interior"
+                      | "cover"
+                      | "title"
+                      | "hero"
+                      | "grid"
+                      | "caption"
+                      | "quote"
+                      | "closing"
+                      | "back_cover"
+                      | "custom",
+                    repeatable: data.get("repeatable") === "on",
+                    minRepeats: Number(data.get("minRepeats") ?? 0),
+                    maxRepeats: Number(data.get("maxRepeats") ?? 1),
+                    optional: data.get("optional") === "on",
+                  },
+                });
+                setSlotOpen(false);
+              }}
+            >
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-500">
+                Current spread{view.kind === "cover" ? " (cover)" : ` ${view.index + 1}`}
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-xs font-medium text-ink-800">
+                  Page type
+                  <select
+                    name="templateType"
+                    defaultValue={spread.templateType}
+                    className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                  >
+                    {[
+                      "interior",
+                      "cover",
+                      "title",
+                      "hero",
+                      "grid",
+                      "caption",
+                      "quote",
+                      "closing",
+                      "back_cover",
+                      "custom",
+                    ].map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="mt-6 flex items-center gap-2 text-xs font-medium text-ink-800">
+                  <input type="checkbox" name="repeatable" defaultChecked={spread.repeatable} />
+                  Repeatable spread
+                </label>
+                <label className="mt-6 flex items-center gap-2 text-xs font-medium text-ink-800">
+                  <input type="checkbox" name="optional" defaultChecked={spread.optional} />
+                  Optional (remove when photos are few)
+                </label>
+                <label className="text-xs font-medium text-ink-800">
+                  Minimum repeats
+                  <input
+                    name="minRepeats"
+                    type="number"
+                    min={0}
+                    max={20}
+                    defaultValue={spread.minRepeats}
+                    className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                  />
+                </label>
+                <label className="text-xs font-medium text-ink-800">
+                  Maximum repeats
+                  <input
+                    name="maxRepeats"
+                    type="number"
+                    min={1}
+                    max={20}
+                    defaultValue={spread.maxRepeats}
+                    className="mt-1 min-h-10 w-full rounded-md border border-line bg-white px-2 text-sm"
+                  />
+                </label>
+              </div>
+              <div className="flex justify-end">
+                <Button type="submit" variant="secondary">
+                  Apply spread settings
+                </Button>
+              </div>
+            </form>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={previewTestOpen} onOpenChange={setPreviewTestOpen}>
+        <DialogContent className="max-h-[86vh] w-[min(94vw,620px)] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Preview with test photos</DialogTitle>
+            <DialogDescription>
+              Fill the current draft with 12, 20, 40 or 100 synthetic photos. Nothing is saved.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="text-xs font-medium text-ink-800">
+              Photo count
+              <select
+                value={previewPhotoCount}
+                onChange={(event) =>
+                  setPreviewPhotoCount(Number(event.target.value) as 12 | 20 | 40 | 100)
+                }
+                className="mt-1 block min-h-10 rounded-md border border-line bg-white px-2 text-sm"
+              >
+                {[12, 20, 40, 100].map((count) => (
+                  <option key={count} value={count}>
+                    {count}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-medium text-ink-800">
+              Orientation
+              <select
+                value={previewOrientation}
+                onChange={(event) =>
+                  setPreviewOrientation(event.target.value as "mixed" | "portrait" | "landscape")
+                }
+                className="mt-1 block min-h-10 rounded-md border border-line bg-white px-2 text-sm"
+              >
+                <option value="mixed">Mixed</option>
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+            </label>
+            <Button
+              type="button"
+              disabled={busy || !document}
+              onClick={async () => {
+                setBusy(true);
+                setPublishError(null);
+                try {
+                  const result = await previewAdminTemplate(template.id, {
+                    photoCount: previewPhotoCount,
+                    orientation: previewOrientation,
+                    ...(document ? { document } : {}),
+                  });
+                  setPreviewTest(result);
+                } catch (cause) {
+                  setPublishError(cause instanceof Error ? cause.message : "Preview failed.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {busy ? "Filling…" : "Run test fill"}
+            </Button>
+          </div>
+          {previewTest ? (
+            <div className="mt-4 space-y-3">
+              <dl className="grid grid-cols-2 gap-2 rounded-lg border border-line bg-surface-muted p-3 text-xs sm:grid-cols-5">
+                <div>
+                  <dt className="text-ink-500">Photos</dt>
+                  <dd className="font-semibold text-ink-950">{previewTest.stats.photoCount}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink-500">Used</dt>
+                  <dd className="font-semibold text-ink-950">{previewTest.stats.used}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink-500">Unused</dt>
+                  <dd className="font-semibold text-ink-950">{previewTest.stats.unused}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink-500">Added spreads</dt>
+                  <dd className="font-semibold text-ink-950">
+                    {previewTest.stats.duplicatedSpreads}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-ink-500">Removed spreads</dt>
+                  <dd className="font-semibold text-ink-950">{previewTest.stats.removedSpreads}</dd>
+                </div>
+              </dl>
+              {previewTest.warnings.length > 0 ? (
+                <ul className="text-amber-900 space-y-1 text-xs">
+                  {previewTest.warnings.map((warning) => (
+                    <li key={warning.code}>{warning.message}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-success">Every photo found a slot.</p>
+              )}
+            </div>
+          ) : null}
+          {publishError ? (
+            <p
+              role="alert"
+              className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900"
+            >
+              {publishError}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={() => setPreviewTestOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={preflightOpen} onOpenChange={setPreflightOpen}>
         <DialogContent className="max-h-[86vh] w-[min(94vw,720px)] overflow-y-auto">
