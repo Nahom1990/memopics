@@ -1,3 +1,4 @@
+import { series, templates } from "@photobook/db/schema";
 import { describe, expect, it } from "vitest";
 
 import { createTestApp, signInUser } from "./test-helpers";
@@ -134,6 +135,92 @@ describe("admin template versions", () => {
       expect(versions.json().versions.map((entry: { version: number }) => entry.version)).toEqual([
         2, 1,
       ]);
+      expect(versions.json().versions[0].diff.fromVersion).toBe(1);
+      expect(versions.json().versions[1].diff.spreadsAdded).toBeGreaterThan(0);
+
+      const designerUnpublish = await test.app.inject({
+        method: "POST",
+        url: `/v1/admin/templates/${detail.id}/unpublish`,
+        headers: jsonHeaders(designer.cookie),
+        payload: { reason: "Designer cannot hide this" },
+      });
+      expect(designerUnpublish.statusCode).toBe(403);
+
+      const unpublish = await test.app.inject({
+        method: "POST",
+        url: `/v1/admin/templates/${detail.id}/unpublish`,
+        headers: jsonHeaders(admin.cookie),
+        payload: { reason: "Seasonal pause" },
+      });
+      expect(unpublish.statusCode).toBe(200);
+      expect(unpublish.json().status).toBe("unpublished");
+      const hidden = await test.app.inject({
+        method: "GET",
+        url: "/v1/catalog/templates/hillside-stories",
+      });
+      expect(hidden.statusCode).toBe(404);
+
+      const archived = await test.app.inject({
+        method: "POST",
+        url: `/v1/admin/templates/${detail.id}/archive`,
+        headers: jsonHeaders(admin.cookie),
+        payload: { reason: "Retired" },
+      });
+      expect(archived.statusCode).toBe(200);
+      expect(archived.json().status).toBe("archived");
+
+      const restored = await test.app.inject({
+        method: "POST",
+        url: `/v1/admin/templates/${detail.id}/restore`,
+        headers: jsonHeaders(admin.cookie),
+        payload: {},
+      });
+      expect(restored.statusCode).toBe(200);
+      expect(["unpublished", "published"]).toContain(restored.json().status);
+
+      const paginated = await test.app.inject({
+        method: "GET",
+        url: "/v1/admin/templates?limit=1&cursor=0",
+        headers: { cookie: admin.cookie },
+      });
+      expect(paginated.statusCode).toBe(200);
+      expect(paginated.json().items).toHaveLength(1);
+      expect(typeof paginated.json().nextCursor).toBe("string");
+    } finally {
+      await test.close();
+    }
+  });
+
+  it("pages a 500-template catalog within the admin performance budget", async () => {
+    const test = await createTestApp();
+    try {
+      const admin = await signInUser(test.database, { role: "admin", twoFactorEnabled: true });
+      const [firstSeries] = await test.database.db.select().from(series).limit(1);
+      expect(firstSeries).toBeDefined();
+      await test.database.db.insert(templates).values(
+        Array.from({ length: 500 }, (_, index) => ({
+          key: `perf-${index}`,
+          slug: `perf-template-${index}`,
+          seriesId: firstSeries!.id,
+          name: `Performance template ${index}`,
+          coverImageUrl: "/templates/custom-blank-classic.webp",
+          priceFromMinor: 149900,
+          status: "published" as const,
+          sortOrder: index,
+        })),
+      );
+
+      const started = performance.now();
+      const page = await test.app.inject({
+        method: "GET",
+        url: "/v1/admin/templates?limit=24&cursor=0&sort=name",
+        headers: { cookie: admin.cookie },
+      });
+      const elapsed = performance.now() - started;
+      expect(page.statusCode).toBe(200);
+      expect(page.json().items).toHaveLength(24);
+      expect(typeof page.json().nextCursor).toBe("string");
+      expect(elapsed).toBeLessThan(2_000);
     } finally {
       await test.close();
     }
@@ -233,6 +320,23 @@ describe("admin template versions", () => {
       });
       expect(asset.statusCode).toBe(201);
       expect(asset.json().licence).toBe("Studio-owned");
+      const assetId = asset.json<{ id: string }>().id;
+
+      const internalAsset = await test.app.inject({
+        method: "POST",
+        url: "/v1/admin/assets",
+        headers: jsonHeaders(admin.cookie),
+        payload: {
+          name: "Internal reference",
+          kind: "sample_photo",
+          url: "https://cdn.example.com/internal.webp",
+          mimeType: "image/webp",
+          licence: "Studio-owned",
+          publicUse: false,
+        },
+      });
+      expect(internalAsset.statusCode).toBe(201);
+      const internalAssetId = internalAsset.json<{ id: string }>().id;
 
       const project = await test.app.inject({
         method: "POST",
@@ -277,6 +381,65 @@ describe("admin template versions", () => {
       });
       expect(audit.statusCode).toBe(200);
       expect(audit.json().items[0].entityId).toBe(projectId);
+
+      const created = await test.app.inject({
+        method: "POST",
+        url: "/v1/admin/templates",
+        headers: jsonHeaders(admin.cookie),
+        payload: {
+          name: "Licence gate",
+          slug: "licence-gate",
+          seriesSlug: "custom",
+          config: { size: "20x20", binding: "hardcover", cover: "softcover", pageCount: 24 },
+          assetIds: [internalAssetId, assetId],
+        },
+      });
+      expect(created.statusCode).toBe(201);
+      const templateId = created.json<{ id: string }>().id;
+
+      const blocked = await test.app.inject({
+        method: "POST",
+        url: `/v1/admin/templates/${templateId}/publish`,
+        headers: jsonHeaders(admin.cookie),
+        payload: { acknowledgeWarnings: true },
+      });
+      expect(blocked.statusCode).toBe(400);
+      expect(blocked.json().detail).toContain("licence");
+
+      const overrideWithoutReason = await test.app.inject({
+        method: "POST",
+        url: `/v1/admin/templates/${templateId}/publish`,
+        headers: jsonHeaders(admin.cookie),
+        payload: { acknowledgeWarnings: true, allowUnlicensed: true },
+      });
+      expect(overrideWithoutReason.statusCode).toBe(400);
+
+      const overridden = await test.app.inject({
+        method: "POST",
+        url: `/v1/admin/templates/${templateId}/publish`,
+        headers: jsonHeaders(admin.cookie),
+        payload: {
+          acknowledgeWarnings: true,
+          allowUnlicensed: true,
+          overrideReason: "Approved by legal for internal review.",
+        },
+      });
+      expect(overridden.statusCode).toBe(200);
+
+      const overrideAudit = await test.app.inject({
+        method: "GET",
+        url: "/v1/admin/audit?action=template.publish",
+        headers: { cookie: admin.cookie },
+      });
+      expect(overrideAudit.statusCode).toBe(200);
+      expect(
+        overrideAudit
+          .json()
+          .items.some(
+            (entry: { entityId: string; metadata?: { licenceOverride?: boolean } }) =>
+              entry.entityId === templateId && entry.metadata?.licenceOverride === true,
+          ),
+      ).toBe(true);
     } finally {
       await test.close();
     }

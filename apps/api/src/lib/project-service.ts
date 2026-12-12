@@ -14,10 +14,12 @@ import {
   guestSessions,
   photoDerivatives,
   photos,
+  projectActivity,
   projectProductConfigs,
   projects,
   templates,
   templateVersions,
+  users,
 } from "@photobook/db/schema";
 import { and, asc, count, desc, eq, isNull, or, sum } from "drizzle-orm";
 import { basename } from "node:path";
@@ -35,6 +37,7 @@ export interface ProjectRow {
   template: Template | null;
   config: ProjectProductConfig | null;
   guestUserId: string | null;
+  ownerEmail: string | null;
 }
 
 export interface ProjectSummary {
@@ -55,6 +58,9 @@ export interface ProjectSummary {
   lastEditedAt: string;
   createdAt: string;
   thumbnailUrl: string | null;
+  autoFill: boolean;
+  ownerEmail: string | null;
+  staffLocked: boolean;
 }
 
 export interface PhotoWarning {
@@ -74,11 +80,27 @@ export interface PhotoSummary {
   previewUrl: string | null;
   createdAt: string;
   capturedAt: string | null;
+  blurScore: number | null;
   dpi: Record<string, unknown>;
 }
 
 export interface ProjectDetail extends ProjectSummary {
   photos: PhotoSummary[];
+  staffMode: boolean;
+  lastStaffEdit: {
+    email: string;
+    role: string;
+    at: string;
+    summary: string;
+  } | null;
+  activity: Array<{
+    id: string;
+    type: string;
+    summary: string;
+    actorEmail: string | null;
+    actorRole: string | null;
+    createdAt: string;
+  }>;
 }
 
 export function ownerForSession(session: {
@@ -140,11 +162,13 @@ export async function loadProject(db: Database, projectId: string): Promise<Proj
       template: templates,
       config: projectProductConfigs,
       guestUserId: guestSessions.userId,
+      ownerEmail: users.email,
     })
     .from(projects)
     .leftJoin(templates, eq(projects.templateId, templates.id))
     .leftJoin(projectProductConfigs, eq(projectProductConfigs.projectId, projects.id))
     .leftJoin(guestSessions, eq(projects.guestSessionId, guestSessions.id))
+    .leftJoin(users, eq(projects.userId, users.id))
     .where(and(eq(projects.id, projectId), isNull(projects.deletedAt)))
     .limit(1);
 
@@ -194,7 +218,12 @@ export async function auditStaffProjectView(
     userId?: string;
     role?: string;
   },
-  action: "project.staff_view" | "document.staff_view",
+  action:
+    | "project.staff_view"
+    | "document.staff_view"
+    | "project.staff_lock"
+    | "project.staff_unlock"
+    | "project.staff_restore",
   requestId: string,
 ): Promise<void> {
   if (
@@ -225,6 +254,7 @@ export async function createProject(
     templateSlug?: string | undefined;
     title?: string | undefined;
     config: ProductConfig;
+    autoFill?: boolean | undefined;
   },
   maxProjects: number,
 ): Promise<string> {
@@ -285,6 +315,7 @@ export async function createProject(
         title,
         status: "draft",
         productConfig: parsed,
+        autoFill: input.autoFill ?? true,
         lastEditedAt: new Date(),
       })
       .returning({ id: projects.id });
@@ -307,6 +338,7 @@ export async function createProject(
           config: parsed,
           photos: [],
           templateVersion: templateVersion.version,
+          mode: (input.autoFill ?? true) ? "auto" : "manual",
         },
       );
       const [document] = await tx
@@ -345,9 +377,14 @@ export async function createProject(
 export async function updateProject(
   db: Database,
   projectId: string,
-  input: { title?: string | undefined; config?: ProductConfig | undefined },
+  input: {
+    title?: string | undefined;
+    config?: ProductConfig | undefined;
+    autoFill?: boolean | undefined;
+  },
 ): Promise<void> {
   const patch: Partial<typeof projects.$inferInsert> = { lastEditedAt: new Date() };
+  if (input.autoFill !== undefined) patch.autoFill = input.autoFill;
   if (input.title !== undefined) {
     const title = input.title.trim().slice(0, 120);
     if (title.length === 0) throw new HttpError(400, "Project title cannot be empty.");
@@ -462,6 +499,9 @@ export async function projectSummary(db: Database, row: ProjectRow): Promise<Pro
     lastEditedAt: row.project.lastEditedAt.toISOString(),
     createdAt: row.project.createdAt.toISOString(),
     thumbnailUrl,
+    autoFill: row.project.autoFill,
+    ownerEmail: row.ownerEmail,
+    staffLocked: row.project.staffLockAt !== null,
   };
 }
 
@@ -498,11 +538,16 @@ export async function photoSummary(db: Database, photo: Photo): Promise<PhotoSum
     previewUrl: signed.get("preview") ?? null,
     createdAt: photo.createdAt.toISOString(),
     capturedAt: photo.capturedAt?.toISOString() ?? null,
+    blurScore: photo.blurScore ?? null,
     dpi: photo.dpi,
   };
 }
 
-export async function projectDetail(db: Database, row: ProjectRow): Promise<ProjectDetail> {
+export async function projectDetail(
+  db: Database,
+  row: ProjectRow,
+  viewer?: { userId?: string | undefined; role?: string | undefined },
+): Promise<ProjectDetail> {
   const summary = await projectSummary(db, row);
   const photoRows = await db
     .select()
@@ -510,7 +555,68 @@ export async function projectDetail(db: Database, row: ProjectRow): Promise<Proj
     .where(eq(photos.projectId, row.project.id))
     .orderBy(asc(photos.createdAt));
   const photoSummaries = await Promise.all(photoRows.map((photo) => photoSummary(db, photo)));
-  return { ...summary, photos: photoSummaries };
+  const activityRows = await db
+    .select({
+      id: projectActivity.id,
+      type: projectActivity.type,
+      summary: projectActivity.summary,
+      actorRole: projectActivity.actorRole,
+      createdAt: projectActivity.createdAt,
+      email: users.email,
+    })
+    .from(projectActivity)
+    .leftJoin(users, eq(projectActivity.actorUserId, users.id))
+    .where(eq(projectActivity.projectId, row.project.id))
+    .orderBy(desc(projectActivity.createdAt))
+    .limit(20);
+  const staffViewer =
+    Boolean(viewer?.role) &&
+    (viewer?.role === "designer" || viewer?.role === "admin") &&
+    row.project.userId !== viewer?.userId;
+  const staffMode = staffViewer;
+  const latestStaffEdit = activityRows.find((entry) => entry.type === "designer_edit");
+  return {
+    ...summary,
+    photos: photoSummaries,
+    staffMode,
+    lastStaffEdit: latestStaffEdit
+      ? {
+          email: latestStaffEdit.email ?? "A designer",
+          role: latestStaffEdit.actorRole ?? "designer",
+          at: latestStaffEdit.createdAt.toISOString(),
+          summary: latestStaffEdit.summary,
+        }
+      : null,
+    activity: activityRows.map((entry) => ({
+      id: entry.id,
+      type: entry.type,
+      summary: entry.summary,
+      actorEmail: staffViewer ? entry.email : null,
+      actorRole: entry.actorRole,
+      createdAt: entry.createdAt.toISOString(),
+    })),
+  };
+}
+
+export async function recordProjectActivity(
+  db: Database,
+  input: {
+    projectId: string;
+    type: string;
+    summary: string;
+    actorUserId?: string | null | undefined;
+    actorRole?: string | null | undefined;
+    metadata?: Record<string, unknown> | undefined;
+  },
+): Promise<void> {
+  await db.insert(projectActivity).values({
+    projectId: input.projectId,
+    type: input.type,
+    summary: input.summary,
+    actorUserId: input.actorUserId ?? null,
+    actorRole: input.actorRole ?? null,
+    metadata: input.metadata ?? {},
+  });
 }
 
 export async function listProjects(db: Database, owner: OwnerRef): Promise<ProjectSummary[]> {
@@ -520,11 +626,13 @@ export async function listProjects(db: Database, owner: OwnerRef): Promise<Proje
       template: templates,
       config: projectProductConfigs,
       guestUserId: guestSessions.userId,
+      ownerEmail: users.email,
     })
     .from(projects)
     .leftJoin(templates, eq(projects.templateId, templates.id))
     .leftJoin(projectProductConfigs, eq(projectProductConfigs.projectId, projects.id))
     .leftJoin(guestSessions, eq(projects.guestSessionId, guestSessions.id))
+    .leftJoin(users, eq(projects.userId, users.id))
     .where(and(ownerConditions(owner), isNull(projects.deletedAt)))
     .orderBy(desc(projects.lastEditedAt));
 

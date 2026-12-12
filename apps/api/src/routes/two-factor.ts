@@ -87,7 +87,7 @@ export const twoFactorRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post(
     "/2fa/enrol",
     {
-      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+      config: { rateLimit: { max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" } },
       schema: {
         tags: ["auth"],
         summary: "Start TOTP enrolment (idempotent until verified)",

@@ -12,14 +12,16 @@ import {
   users,
 } from "@photobook/db/schema";
 import {
+  autofillDocument,
   createTemplateDocument,
   defaultThemes,
   documentSchema,
+  hexColorSchema,
   validateTemplateDocument,
   type PhotoBookDocument,
   type Theme,
 } from "@photobook/document";
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
@@ -30,7 +32,26 @@ import {
   writeAudit,
 } from "../lib/admin-security";
 import { HttpError, requireDatabase } from "../lib/http";
+import { revalidateStorefront, templateRevalidationPaths } from "../lib/revalidate";
+import { sanitiseSvg } from "../lib/svg";
 import { problemResponses, productConfigSchema } from "../schemas";
+
+const templateStatusSchema = z.enum(["draft", "published", "unpublished", "archived"]);
+const templateSortSchema = z.enum(["sort", "name", "updated", "usage"]);
+
+const versionDiffSchema = z.object({
+  fromVersion: z.number().int().nullable(),
+  toVersion: z.number().int(),
+  spreadsAdded: z.number().int(),
+  spreadsRemoved: z.number().int(),
+  elementsAdded: z.number().int(),
+  elementsRemoved: z.number().int(),
+  elementsChanged: z.number().int(),
+  textChanged: z.number().int(),
+  photosChanged: z.number().int(),
+  themeChanged: z.boolean(),
+  pageCountDelta: z.number().int(),
+});
 
 const templateVersionSummarySchema = z.object({
   id: z.string(),
@@ -42,6 +63,8 @@ const templateVersionSummarySchema = z.object({
   publishedAt: z.string().nullable(),
   createdBy: z.string().nullable(),
   publishedBy: z.string().nullable(),
+  previewAssets: z.array(z.record(z.string(), z.unknown())).default([]),
+  diff: versionDiffSchema.nullable().optional(),
 });
 
 const templateVersionDocumentSchema = templateVersionSummarySchema.extend({
@@ -57,9 +80,20 @@ const adminTemplateSummarySchema = z.object({
   coverImageUrl: z.string(),
   priceFromMinor: z.number().int(),
   currency: z.string(),
-  status: z.enum(["draft", "published", "archived"]),
+  status: templateStatusSchema,
   isCustom: z.boolean(),
   sortOrder: z.number().int(),
+  featured: z.boolean(),
+  tags: z.array(z.string()),
+  gallery: z.array(z.string()),
+  availableSizes: z.array(z.string()),
+  availableBindings: z.array(z.string()),
+  minPages: z.number().int(),
+  maxPages: z.number().int(),
+  translationKey: z.string().nullable(),
+  assetIds: z.array(z.string()),
+  usageCount: z.number().int(),
+  lastEditedBy: z.string().nullable(),
   metadata: z.record(z.string(), z.unknown()),
   series: z.object({ id: z.string(), key: z.string(), slug: z.string(), name: z.string() }),
   publishedVersion: templateVersionSummarySchema.nullable(),
@@ -95,6 +129,10 @@ const assetSchema = z.object({
   licenceUrl: z.string().nullable(),
   attribution: z.string().nullable(),
   tags: z.array(z.unknown()),
+  publicUse: z.boolean(),
+  sanitised: z.boolean(),
+  metadata: z.record(z.string(), z.unknown()),
+  usageCount: z.number().int().default(0),
   isActive: z.boolean(),
   createdBy: z.string().nullable(),
   createdAt: z.string(),
@@ -112,8 +150,13 @@ const templateValidationIssueSchema = z.object({
 
 const templateListQuerySchema = z.object({
   q: z.string().max(120).optional(),
-  status: z.enum(["draft", "published", "archived"]).optional(),
-  limit: z.coerce.number().int().min(1).max(200).default(100),
+  status: templateStatusSchema.optional(),
+  seriesId: z.uuid().optional(),
+  groupId: z.uuid().optional(),
+  featured: z.coerce.boolean().optional(),
+  sort: templateSortSchema.default("sort"),
+  cursor: z.string().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
 function iso(value: Date | null): string | null {
@@ -131,11 +174,93 @@ function versionSummary(row: typeof templateVersions.$inferSelect) {
     publishedAt: iso(row.publishedAt),
     createdBy: row.createdBy,
     publishedBy: row.publishedBy,
+    previewAssets: Array.isArray(row.previewAssets)
+      ? (row.previewAssets.filter(
+          (entry): entry is Record<string, unknown> => typeof entry === "object" && entry !== null,
+        ) as Record<string, unknown>[])
+      : [],
   };
 }
 
 function versionWithDocument(row: typeof templateVersions.$inferSelect) {
   return { ...versionSummary(row), document: row.document };
+}
+
+function documentStats(document: Record<string, unknown>) {
+  const cover = document.cover as
+    { id?: string; elements?: Array<Record<string, unknown>> } | undefined;
+  const spreads = Array.isArray(document.spreads)
+    ? (document.spreads as Array<{ id?: string; elements?: Array<Record<string, unknown>> }>)
+    : [];
+  const allSpreadIds = [cover?.id, ...spreads.map((spread) => spread.id)].filter(
+    (value): value is string => typeof value === "string",
+  );
+  const spreadIds = new Set(allSpreadIds);
+  const elements = new Map<string, Record<string, unknown>>();
+  for (const spread of [cover, ...spreads]) {
+    for (const element of spread?.elements ?? []) {
+      if (typeof element.id === "string") elements.set(element.id, element);
+    }
+  }
+  const pageCount = Array.isArray(document.spreads)
+    ? (document.spreads as Array<{ pages?: unknown[] }>).reduce(
+        (total, spread) => total + (Array.isArray(spread.pages) ? spread.pages.length : 0),
+        0,
+      )
+    : 0;
+  return { spreadIds, elements, pageCount, theme: document.theme };
+}
+
+function diffDocuments(
+  previous: Record<string, unknown> | null,
+  next: Record<string, unknown>,
+  fromVersion: number | null,
+  toVersion: number,
+) {
+  const before = previous ? documentStats(previous) : null;
+  const after = documentStats(next);
+  let spreadsAdded = 0;
+  let spreadsRemoved = 0;
+  let elementsAdded = 0;
+  let elementsRemoved = 0;
+  let elementsChanged = 0;
+  let textChanged = 0;
+  let photosChanged = 0;
+  if (before) {
+    for (const id of after.spreadIds) if (!before.spreadIds.has(id)) spreadsAdded += 1;
+    for (const id of before.spreadIds) if (!after.spreadIds.has(id)) spreadsRemoved += 1;
+    for (const [id, element] of after.elements) {
+      const old = before.elements.get(id);
+      if (!old) {
+        elementsAdded += 1;
+        continue;
+      }
+      if (JSON.stringify(old) !== JSON.stringify(element)) {
+        elementsChanged += 1;
+        if (element.type === "text" && old.type === "text" && old.content !== element.content) {
+          textChanged += 1;
+        }
+        if (old.type === "photo-frame" && old.photoId !== element.photoId) photosChanged += 1;
+      }
+    }
+    for (const id of before.elements.keys()) if (!after.elements.has(id)) elementsRemoved += 1;
+  } else {
+    spreadsAdded = after.spreadIds.size;
+    elementsAdded = after.elements.size;
+  }
+  return {
+    fromVersion,
+    toVersion,
+    spreadsAdded,
+    spreadsRemoved,
+    elementsAdded,
+    elementsRemoved,
+    elementsChanged,
+    textChanged,
+    photosChanged,
+    themeChanged: before ? JSON.stringify(before.theme) !== JSON.stringify(after.theme) : false,
+    pageCountDelta: before ? after.pageCount - before.pageCount : after.pageCount,
+  };
 }
 
 function themeFromRow(row: typeof themes.$inferSelect): Theme {
@@ -155,6 +280,10 @@ function themeFromRow(row: typeof themes.$inferSelect): Theme {
     fontPairing: {
       display: typeof display === "string" ? display : fallback.fontPairing.display,
       body: typeof body === "string" ? body : fallback.fontPairing.body,
+      ethiopic:
+        typeof row.fontPairing.ethiopic === "string"
+          ? row.fontPairing.ethiopic
+          : (fallback.fontPairing.ethiopic ?? "Noto Sans Ethiopic"),
     },
     ...(background &&
     typeof background === "object" &&
@@ -163,6 +292,9 @@ function themeFromRow(row: typeof themes.$inferSelect): Theme {
       ? { background: background as Theme["background"] }
       : {}),
     stickerIds: stickers.length > 0 ? stickers : (fallback.stickerIds ?? []),
+    ...(row.defaultLook && typeof row.defaultLook === "object"
+      ? { defaultLook: row.defaultLook as Theme["defaultLook"] }
+      : {}),
   };
 }
 
@@ -192,10 +324,17 @@ async function versionsForTemplates(db: Database, templateIds: string[]) {
   return map;
 }
 
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === "string")
+    : [];
+}
+
 function summaryFromVersionRows(
   template: typeof templates.$inferSelect,
   templateSeries: { id: string; key: string; slug: string; name: string },
   versions: Array<typeof templateVersions.$inferSelect>,
+  usageCount = 0,
 ) {
   return {
     id: template.id,
@@ -209,6 +348,18 @@ function summaryFromVersionRows(
     status: template.status,
     isCustom: template.isCustom,
     sortOrder: template.sortOrder,
+    featured: template.featured,
+    tags: stringArray(template.tags),
+    gallery: stringArray(template.gallery),
+    availableSizes: stringArray(template.availableSizes),
+    availableBindings: stringArray(template.availableBindings),
+    minPages: template.minPages,
+    maxPages: template.maxPages,
+    translationKey: template.translationKey,
+    assetIds: stringArray(template.assetIds),
+    usageCount,
+    lastEditedBy:
+      typeof template.metadata.updatedBy === "string" ? template.metadata.updatedBy : null,
     metadata: template.metadata,
     series: templateSeries,
     publishedVersion: versions.find((entry) => entry.status === "published")
@@ -275,7 +426,11 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
         summary: "List templates with their draft and published versions",
         querystring: templateListQuerySchema,
         response: {
-          200: z.object({ items: z.array(adminTemplateSummarySchema) }),
+          200: z.object({
+            items: z.array(adminTemplateSummarySchema),
+            total: z.number().int(),
+            nextCursor: z.string().nullable(),
+          }),
           ...problemResponses,
         },
       },
@@ -286,9 +441,41 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       const conditions = [];
       if (request.query.q) {
         const term = `%${request.query.q.trim()}%`;
-        conditions.push(or(ilike(templates.name, term), ilike(templates.slug, term))!);
+        conditions.push(
+          or(
+            ilike(templates.name, term),
+            ilike(templates.slug, term),
+            ilike(templates.description, term),
+          )!,
+        );
       }
       if (request.query.status) conditions.push(eq(templates.status, request.query.status));
+      if (request.query.seriesId) conditions.push(eq(templates.seriesId, request.query.seriesId));
+      if (request.query.featured !== undefined) {
+        conditions.push(eq(templates.featured, request.query.featured));
+      }
+      if (request.query.groupId) {
+        const groupTemplates = db
+          .select({ templateId: templateGroups.templateId })
+          .from(templateGroups)
+          .where(eq(templateGroups.groupId, request.query.groupId));
+        conditions.push(inArray(templates.id, groupTemplates));
+      }
+
+      const offset = request.query.cursor ? Number.parseInt(request.query.cursor, 10) : 0;
+      const safeOffset = Number.isFinite(offset) && offset >= 0 ? offset : 0;
+      const order =
+        request.query.sort === "name"
+          ? [asc(templates.name)]
+          : request.query.sort === "updated"
+            ? [desc(templates.updatedAt)]
+            : request.query.sort === "usage"
+              ? [
+                  desc(
+                    sql`(SELECT count(*) FROM projects p WHERE p.template_id = ${templates.id} AND p.deleted_at IS NULL)`,
+                  ),
+                ]
+              : [asc(templates.sortOrder), asc(templates.name)];
 
       const rows = await db
         .select({
@@ -303,17 +490,42 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
         .from(templates)
         .innerJoin(series, eq(templates.seriesId, series.id))
         .where(conditions.length > 0 ? and(...conditions) : undefined)
-        .orderBy(asc(templates.sortOrder), asc(templates.name))
-        .limit(request.query.limit);
-      const versions = await versionsForTemplates(
-        db,
-        rows.map((row) => row.template.id),
+        .orderBy(...order)
+        .limit(request.query.limit)
+        .offset(safeOffset);
+      const [{ total = 0 } = { total: 0 }] = await db
+        .select({ total: count() })
+        .from(templates)
+        .where(conditions.length > 0 ? and(...conditions) : undefined);
+      const ids = rows.map((row) => row.template.id);
+      const [versions, usageRows] = await Promise.all([
+        versionsForTemplates(db, ids),
+        ids.length > 0
+          ? db
+              .select({ templateId: projects.templateId, total: count() })
+              .from(projects)
+              .where(and(inArray(projects.templateId, ids), isNull(projects.deletedAt)))
+              .groupBy(projects.templateId)
+          : Promise.resolve([]),
+      ]);
+      const usage = new Map(
+        usageRows
+          .filter((row): row is { templateId: string; total: number } => Boolean(row.templateId))
+          .map((row) => [row.templateId, Number(row.total)]),
       );
       reply.header("cache-control", "no-store");
       return {
         items: rows.map((row) =>
-          summaryFromVersionRows(row.template, row.series, versions.get(row.template.id) ?? []),
+          summaryFromVersionRows(
+            row.template,
+            row.series,
+            versions.get(row.template.id) ?? [],
+            usage.get(row.template.id) ?? 0,
+          ),
         ),
+        total: Number(total),
+        nextCursor:
+          safeOffset + rows.length < Number(total) ? String(safeOffset + rows.length) : null,
       };
     },
   );
@@ -336,6 +548,15 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           metadata: z.record(z.string(), z.unknown()).optional(),
           config: productConfigSchema.optional(),
           themeKey: z.string().min(1).max(120).optional(),
+          tags: z.array(z.string().max(40)).max(30).optional(),
+          gallery: z.array(z.string().max(2000)).max(20).optional(),
+          availableSizes: z.array(z.string().max(40)).max(10).optional(),
+          availableBindings: z.array(z.string().max(40)).max(10).optional(),
+          minPages: z.number().int().min(4).max(400).optional(),
+          maxPages: z.number().int().min(4).max(400).optional(),
+          featured: z.boolean().optional(),
+          translationKey: z.string().max(160).nullable().optional(),
+          assetIds: z.array(z.uuid()).max(100).optional(),
         }),
         response: { 201: adminTemplateDetailSchema, ...problemResponses },
       },
@@ -408,7 +629,20 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
             status: "draft",
             isCustom: seriesRow.slug === "custom",
             sortOrder: 1000,
-            metadata: { ...(request.body.metadata ?? {}), createdBy: session.userId },
+            tags: request.body.tags ?? [],
+            gallery: request.body.gallery ?? [],
+            availableSizes: request.body.availableSizes ?? [],
+            availableBindings: request.body.availableBindings ?? [],
+            minPages: request.body.minPages ?? 4,
+            maxPages: request.body.maxPages ?? 400,
+            featured: request.body.featured ?? false,
+            translationKey: request.body.translationKey ?? `template.${slug}`,
+            assetIds: request.body.assetIds ?? [],
+            metadata: {
+              ...(request.body.metadata ?? {}),
+              createdBy: session.userId,
+              updatedBy: session.email,
+            },
           })
           .returning();
         if (!template) throw new HttpError(500, "Could not create the template.");
@@ -486,7 +720,17 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       return {
         ...summaryFromVersionRows(loaded.template, loaded.series, versions),
         groups,
-        versions: versions.map(versionSummary),
+        versions: versions.map((entry, index) => ({
+          ...versionSummary(entry),
+          diff: diffDocuments(
+            index + 1 < versions.length
+              ? (versions[index + 1]!.document as Record<string, unknown>)
+              : null,
+            entry.document as Record<string, unknown>,
+            index + 1 < versions.length ? versions[index + 1]!.version : null,
+            entry.version,
+          ),
+        })),
         draft: draft ? versionWithDocument(draft) : null,
         published: published ? versionWithDocument(published) : null,
       };
@@ -510,7 +754,16 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           seriesId: z.uuid().optional(),
           groupIds: z.array(z.uuid()).max(20).optional(),
           metadata: z.record(z.string(), z.unknown()).optional(),
-          status: z.enum(["draft", "published", "archived"]).optional(),
+          status: templateStatusSchema.optional(),
+          tags: z.array(z.string().max(40)).max(30).optional(),
+          gallery: z.array(z.string().max(2000)).max(20).optional(),
+          availableSizes: z.array(z.string().max(40)).max(10).optional(),
+          availableBindings: z.array(z.string().max(40)).max(10).optional(),
+          minPages: z.number().int().min(4).max(400).optional(),
+          maxPages: z.number().int().min(4).max(400).optional(),
+          featured: z.boolean().optional(),
+          translationKey: z.string().max(160).nullable().optional(),
+          assetIds: z.array(z.uuid()).max(100).optional(),
         }),
         response: { 200: adminTemplateDetailSchema, ...problemResponses },
       },
@@ -524,7 +777,8 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
         request.body.priceFromMinor !== undefined ||
         request.body.currency !== undefined ||
         request.body.seriesId !== undefined ||
-        request.body.groupIds !== undefined;
+        request.body.groupIds !== undefined ||
+        request.body.featured !== undefined;
       if (changesVisibility && session.role !== "admin") {
         throw new AuthorizationError(
           403,
@@ -564,6 +818,11 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
             throw new HttpError(400, "Choose valid catalog groups.");
           }
         }
+      }
+      const nextMinPages = request.body.minPages ?? current.minPages;
+      const nextMaxPages = request.body.maxPages ?? current.maxPages;
+      if (nextMinPages < 4 || nextMaxPages < nextMinPages || nextMaxPages > 400) {
+        throw new HttpError(400, "Page limits must satisfy 4 <= min pages <= max pages <= 400.");
       }
       if (request.body.slug) {
         const nextSlug = slugify(request.body.slug);
@@ -606,9 +865,27 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
             ...(request.body.currency ? { currency: request.body.currency.toUpperCase() } : {}),
             ...(request.body.seriesId ? { seriesId: request.body.seriesId } : {}),
             ...(request.body.status ? { status: request.body.status } : {}),
+            ...(request.body.tags ? { tags: request.body.tags } : {}),
+            ...(request.body.gallery ? { gallery: request.body.gallery } : {}),
+            ...(request.body.availableSizes ? { availableSizes: request.body.availableSizes } : {}),
+            ...(request.body.availableBindings
+              ? { availableBindings: request.body.availableBindings }
+              : {}),
+            ...(request.body.minPages !== undefined ? { minPages: request.body.minPages } : {}),
+            ...(request.body.maxPages !== undefined ? { maxPages: request.body.maxPages } : {}),
+            ...(request.body.featured !== undefined ? { featured: request.body.featured } : {}),
+            ...(request.body.translationKey !== undefined
+              ? { translationKey: request.body.translationKey }
+              : {}),
+            ...(request.body.assetIds ? { assetIds: request.body.assetIds } : {}),
             ...(request.body.metadata
               ? { metadata: { ...current.metadata, ...request.body.metadata } }
               : {}),
+            metadata: {
+              ...current.metadata,
+              ...(request.body.metadata ?? {}),
+              updatedBy: session.email,
+            },
             updatedAt: new Date(),
           })
           .where(eq(templates.id, current.id));
@@ -655,6 +932,9 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
         .where(eq(templateGroups.templateId, request.params.id));
       const published = loaded.versions.find((entry) => entry.status === "published") ?? null;
       const draft = loaded.versions.find((entry) => entry.status === "draft") ?? null;
+      await revalidateStorefront(
+        templateRevalidationPaths({ ...loaded.template, previousSlug: current.slug }),
+      );
       reply.header("cache-control", "no-store");
       return {
         ...summaryFromVersionRows(loaded.template, loaded.series, loaded.versions),
@@ -830,6 +1110,8 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           document: z.unknown().optional(),
           changeSummary: z.string().max(500).optional(),
           acknowledgeWarnings: z.boolean().optional(),
+          allowUnlicensed: z.boolean().optional(),
+          overrideReason: z.string().max(500).optional(),
         }),
         response: {
           200: z.object({
@@ -865,11 +1147,76 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
         const source = request.body?.document ?? draft.document;
         const parsed = await assertTemplateDocument(source, template.id);
         const issues = validateTemplateDocument(parsed);
-        const critical = issues.filter((issue) => issue.severity === "critical");
+        const pageCount = parsed.spreads.reduce((total, spread) => total + spread.pages.length, 0);
+        if (pageCount < template.minPages || pageCount > template.maxPages) {
+          issues.push({
+            code: "template-page-range",
+            severity: "critical",
+            message: `The book has ${pageCount} pages but the template allows ${template.minPages}–${template.maxPages}.`,
+            remedy: "Add or remove spreads, or update the template page limits.",
+          });
+        }
+        const linkedAssetIds = [
+          ...stringArray(template.assetIds),
+          ...Object.values(parsed.assets)
+            .map((asset) => asset.templateAssetId)
+            .filter((value): value is string => Boolean(value)),
+          ...[parsed.cover, ...parsed.spreads]
+            .flatMap((spread) => spread.elements)
+            .map((element) =>
+              element.type === "photo-frame" ? element.templatePhotoSlot?.sampleAssetId : null,
+            )
+            .filter((value): value is string => Boolean(value)),
+        ];
+        if (linkedAssetIds.length > 0) {
+          const linkedAssets = await tx
+            .select({
+              id: templateAssets.id,
+              name: templateAssets.name,
+              licence: templateAssets.licence,
+              publicUse: templateAssets.publicUse,
+              isActive: templateAssets.isActive,
+            })
+            .from(templateAssets)
+            .where(inArray(templateAssets.id, [...new Set(linkedAssetIds)]));
+          const found = new Set(linkedAssets.map((asset) => asset.id));
+          for (const assetId of new Set(linkedAssetIds)) {
+            if (!found.has(assetId)) {
+              issues.push({
+                code: "missing-template-asset",
+                severity: "critical",
+                message: "A linked asset is missing from the asset library.",
+                remedy: "Relink the asset or remove it from the template.",
+              });
+            }
+          }
+          const unlicensed = linkedAssets.filter(
+            (asset) => asset.licence.trim().length === 0 || !asset.publicUse || !asset.isActive,
+          );
+          if (unlicensed.length > 0) {
+            issues.push({
+              code: "unlicensed-template-asset",
+              severity: request.body?.allowUnlicensed ? "warning" : "critical",
+              message: `Public-template licence approval is missing for ${unlicensed.map((asset) => asset.name).join(", ")}.`,
+              remedy:
+                "Fill in the source/licence, allow public use and reactivate the asset, or use an audited admin override.",
+            });
+          }
+        }
+        let critical = issues.filter((issue) => issue.severity === "critical");
         const warnings = issues.filter((issue) => issue.severity === "warning");
         const notes = issues.filter((issue) => issue.severity === "info");
-        if (critical.length > 0) {
+        if (
+          critical.length > 0 &&
+          request.body?.allowUnlicensed &&
+          critical.every((issue) => issue.code === "unlicensed-template-asset")
+        ) {
+          critical = [];
+        } else if (critical.length > 0) {
           throw new HttpError(400, critical.map((issue) => issue.message).join(" "));
+        }
+        if (request.body?.allowUnlicensed && !request.body.overrideReason?.trim()) {
+          throw new HttpError(400, "An admin override needs a reason.");
         }
         if (warnings.length > 0 && !request.body?.acknowledgeWarnings) {
           throw new HttpError(
@@ -902,6 +1249,19 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
             publishedBy: admin.userId,
             updatedAt: now,
             changeSummary: request.body?.changeSummary ?? draft.changeSummary,
+            previewAssets: [
+              { kind: "cover", url: template.coverImageUrl, spreadId: parsed.cover.id },
+              ...stringArray(template.gallery).map((url, index) => ({
+                kind: "gallery",
+                url,
+                index,
+              })),
+              ...parsed.spreads.slice(0, 12).map((spread, index) => ({
+                kind: "spread",
+                spreadId: spread.id,
+                index,
+              })),
+            ],
           })
           .where(eq(templateVersions.id, draft.id))
           .returning();
@@ -929,11 +1289,15 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           metadata: {
             version: published.version,
             warnings: warnings.map((issue) => issue.code),
+            licenceOverride: Boolean(request.body?.allowUnlicensed),
+            overrideReason: request.body?.overrideReason ?? null,
           },
         });
         return { published: versionSummary(published), warnings: [...warnings, ...notes] };
       });
 
+      const loaded = await loadAdminTemplate(db, request.params.id);
+      await revalidateStorefront(templateRevalidationPaths(loaded.template));
       reply.header("cache-control", "no-store");
       return result;
     },
@@ -1042,8 +1406,476 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
         return created;
       });
 
+      const loaded = await loadAdminTemplate(db, request.params.id);
+      await revalidateStorefront(templateRevalidationPaths(loaded.template));
       reply.header("cache-control", "no-store");
       return { published: versionSummary(published) };
+    },
+  );
+
+  app.post(
+    "/templates/:id/unpublish",
+    {
+      schema: {
+        tags: ["admin-templates"],
+        summary: "Hide a published template from the storefront without deleting versions",
+        params: z.object({ id: z.uuid() }),
+        body: z.object({ reason: z.string().max(500).optional() }).default({}),
+        response: { 200: adminTemplateSummarySchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const admin = await requireAdminMutation(request, db);
+      const [template] = await db
+        .select()
+        .from(templates)
+        .where(eq(templates.id, request.params.id))
+        .limit(1);
+      if (!template) throw new HttpError(404, "Template not found.");
+      const [updated] = await db
+        .update(templates)
+        .set({
+          status: "unpublished",
+          metadata: {
+            ...template.metadata,
+            previousStatus: template.status,
+            unpublishedAt: new Date().toISOString(),
+            unpublishedReason: request.body.reason ?? null,
+            updatedBy: admin.email,
+          },
+          updatedAt: new Date(),
+        })
+        .where(eq(templates.id, template.id))
+        .returning();
+      if (!updated) throw new HttpError(500, "Could not unpublish the template.");
+      await writeAudit(db, {
+        actorUserId: admin.userId,
+        action: "template.unpublish",
+        entityType: "template",
+        entityId: template.id,
+        requestId: request.id,
+        before: { status: template.status },
+        after: { status: updated.status },
+        metadata: { reason: request.body.reason ?? null },
+      });
+      const loaded = await loadAdminTemplate(db, template.id);
+      await revalidateStorefront(templateRevalidationPaths(loaded.template));
+      reply.header("cache-control", "no-store");
+      return summaryFromVersionRows(loaded.template, loaded.series, loaded.versions);
+    },
+  );
+
+  app.post(
+    "/templates/:id/archive",
+    {
+      schema: {
+        tags: ["admin-templates"],
+        summary: "Archive a template while keeping existing projects renderable",
+        params: z.object({ id: z.uuid() }),
+        response: { 200: adminTemplateSummarySchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const admin = await requireAdminMutation(request, db);
+      const [template] = await db
+        .select()
+        .from(templates)
+        .where(eq(templates.id, request.params.id))
+        .limit(1);
+      if (!template) throw new HttpError(404, "Template not found.");
+      const [updated] = await db
+        .update(templates)
+        .set({
+          status: "archived",
+          metadata: {
+            ...template.metadata,
+            previousStatus: template.status,
+            archivedAt: new Date().toISOString(),
+            updatedBy: admin.email,
+          },
+          updatedAt: new Date(),
+        })
+        .where(eq(templates.id, template.id))
+        .returning();
+      if (!updated) throw new HttpError(500, "Could not archive the template.");
+      await writeAudit(db, {
+        actorUserId: admin.userId,
+        action: "template.archive",
+        entityType: "template",
+        entityId: template.id,
+        requestId: request.id,
+        before: { status: template.status },
+        after: { status: updated.status },
+      });
+      const loaded = await loadAdminTemplate(db, template.id);
+      await revalidateStorefront(templateRevalidationPaths(loaded.template));
+      reply.header("cache-control", "no-store");
+      return summaryFromVersionRows(loaded.template, loaded.series, loaded.versions);
+    },
+  );
+
+  app.post(
+    "/templates/:id/restore",
+    {
+      schema: {
+        tags: ["admin-templates"],
+        summary: "Restore an archived or unpublished template",
+        params: z.object({ id: z.uuid() }),
+        response: { 200: adminTemplateSummarySchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const admin = await requireAdminMutation(request, db);
+      const loaded = await loadAdminTemplate(db, request.params.id);
+      const hasPublished = loaded.versions.some((version) => version.status === "published");
+      const [updated] = await db
+        .update(templates)
+        .set({
+          status: hasPublished ? "unpublished" : "draft",
+          metadata: {
+            ...loaded.template.metadata,
+            restoredAt: new Date().toISOString(),
+            updatedBy: admin.email,
+          },
+          updatedAt: new Date(),
+        })
+        .where(eq(templates.id, loaded.template.id))
+        .returning();
+      if (!updated) throw new HttpError(500, "Could not restore the template.");
+      await writeAudit(db, {
+        actorUserId: admin.userId,
+        action: "template.restore",
+        entityType: "template",
+        entityId: updated.id,
+        requestId: request.id,
+        before: { status: loaded.template.status },
+        after: { status: updated.status },
+      });
+      const next = await loadAdminTemplate(db, updated.id);
+      await revalidateStorefront(templateRevalidationPaths(next.template));
+      reply.header("cache-control", "no-store");
+      return summaryFromVersionRows(next.template, next.series, next.versions, 0);
+    },
+  );
+
+  app.delete(
+    "/templates/:id",
+    {
+      schema: {
+        tags: ["admin-templates"],
+        summary: "Soft-delete used templates; hard-delete never-published drafts",
+        params: z.object({ id: z.uuid() }),
+        response: {
+          200: z.object({ deleted: z.boolean(), archived: z.boolean() }),
+          ...problemResponses,
+        },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const admin = await requireAdminMutation(request, db);
+      const loaded = await loadAdminTemplate(db, request.params.id);
+      const [{ total = 0 } = { total: 0 }] = await db
+        .select({ total: count() })
+        .from(projects)
+        .where(eq(projects.templateId, loaded.template.id));
+      const everPublished = loaded.versions.some(
+        (version) => version.status === "published" || version.publishedAt !== null,
+      );
+      if (Number(total) > 0 || everPublished) {
+        await db
+          .update(templates)
+          .set({
+            status: "archived",
+            metadata: {
+              ...loaded.template.metadata,
+              archivedAt: new Date().toISOString(),
+              deleteReason: "Template has history or projects",
+              updatedBy: admin.email,
+            },
+            updatedAt: new Date(),
+          })
+          .where(eq(templates.id, loaded.template.id));
+        await writeAudit(db, {
+          actorUserId: admin.userId,
+          action: "template.archive",
+          entityType: "template",
+          entityId: loaded.template.id,
+          requestId: request.id,
+          metadata: { projectUsage: Number(total), everPublished },
+        });
+        await revalidateStorefront(templateRevalidationPaths(loaded.template));
+        reply.header("cache-control", "no-store");
+        return { deleted: false, archived: true };
+      }
+      await db.delete(templates).where(eq(templates.id, loaded.template.id));
+      await writeAudit(db, {
+        actorUserId: admin.userId,
+        action: "template.delete",
+        entityType: "template",
+        entityId: loaded.template.id,
+        requestId: request.id,
+        before: { name: loaded.template.name, slug: loaded.template.slug },
+      });
+      await revalidateStorefront(templateRevalidationPaths(loaded.template));
+      reply.header("cache-control", "no-store");
+      return { deleted: true, archived: false };
+    },
+  );
+
+  app.post(
+    "/templates/:id/duplicate",
+    {
+      schema: {
+        tags: ["admin-templates"],
+        summary: "Duplicate a template for a variant, with optional text/place/accent replacement",
+        params: z.object({ id: z.uuid() }),
+        body: z.object({
+          name: z.string().min(1).max(120),
+          slug: z.string().min(1).max(100).optional(),
+          titleFrom: z.string().max(120).optional(),
+          titleTo: z.string().max(120).optional(),
+          place: z.string().max(120).optional(),
+          accentColor: hexColorSchema.optional(),
+          seriesId: z.uuid().optional(),
+        }),
+        response: { 201: adminTemplateDetailSchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const admin = await requireAdminMutation(request, db);
+      const source = await loadAdminTemplate(db, request.params.id);
+      const slug = slugify(request.body.slug ?? request.body.name);
+      if (!slug) throw new HttpError(400, "The template needs a usable slug.");
+      const [duplicate] = await db
+        .select({ id: templates.id })
+        .from(templates)
+        .where(eq(templates.slug, slug))
+        .limit(1);
+      if (duplicate) throw new HttpError(409, "A template with that slug already exists.");
+      const version =
+        source.versions.find((entry) => entry.status === "draft") ??
+        source.versions.find((entry) => entry.status === "published") ??
+        source.versions[0];
+      if (!version) throw new HttpError(409, "The source template has no version to copy.");
+      const sourceGroups = await db
+        .select({ groupId: templateGroups.groupId })
+        .from(templateGroups)
+        .where(eq(templateGroups.templateId, source.template.id));
+
+      const created = await db.transaction(async (tx) => {
+        const [template] = await tx
+          .insert(templates)
+          .values({
+            key: `template.admin.${slug}`,
+            slug,
+            seriesId: request.body.seriesId ?? source.template.seriesId,
+            themeId: source.template.themeId,
+            name: request.body.name,
+            description: source.template.description,
+            coverImageUrl: source.template.coverImageUrl,
+            priceFromMinor: source.template.priceFromMinor,
+            currency: source.template.currency,
+            status: "draft",
+            isCustom: source.template.isCustom,
+            sortOrder: source.template.sortOrder + 1,
+            tags: source.template.tags,
+            gallery: source.template.gallery,
+            availableSizes: source.template.availableSizes,
+            availableBindings: source.template.availableBindings,
+            minPages: source.template.minPages,
+            maxPages: source.template.maxPages,
+            featured: false,
+            translationKey: `template.${slug}`,
+            assetIds: source.template.assetIds,
+            metadata: {
+              ...source.template.metadata,
+              duplicatedFrom: source.template.id,
+              createdBy: admin.userId,
+              updatedBy: admin.email,
+            },
+          })
+          .returning();
+        if (!template) throw new HttpError(500, "Could not duplicate the template.");
+        if (sourceGroups.length > 0) {
+          await tx.insert(templateGroups).values(
+            sourceGroups.map((entry, index) => ({
+              templateId: template.id,
+              groupId: entry.groupId,
+              isPrimary: index === 0,
+            })),
+          );
+        }
+        let raw = JSON.stringify(version.document);
+        if (request.body.titleFrom && request.body.titleTo) {
+          raw = raw.replaceAll(request.body.titleFrom, request.body.titleTo);
+        }
+        if (request.body.place) raw = raw.replaceAll("{{place}}", request.body.place);
+        const document = JSON.parse(raw) as PhotoBookDocument;
+        if (request.body.accentColor) {
+          document.theme.accentColors = [
+            request.body.accentColor,
+            document.theme.accentColors[1] ?? request.body.accentColor,
+            document.theme.accentColors[2] ?? request.body.accentColor,
+          ];
+        }
+        document.template = { id: template.id, name: request.body.name, version: 1 };
+        document.projectId = `template:${template.id}`;
+        await tx.insert(templateVersions).values({
+          templateId: template.id,
+          version: 1,
+          status: "draft",
+          document: document as unknown as Record<string, unknown>,
+          changeSummary: `Duplicated from ${source.template.name}`,
+          createdBy: admin.userId,
+        });
+        await writeAudit(tx as unknown as Database, {
+          actorUserId: admin.userId,
+          action: "template.duplicate",
+          entityType: "template",
+          entityId: template.id,
+          requestId: request.id,
+          metadata: { sourceTemplateId: source.template.id, replacements: request.body },
+        });
+        return template;
+      });
+      const loaded = await loadAdminTemplate(db, created.id);
+      const draft = loaded.versions.find((entry) => entry.status === "draft") ?? null;
+      const published = loaded.versions.find((entry) => entry.status === "published") ?? null;
+      reply.header("cache-control", "no-store");
+      reply.code(201);
+      return {
+        ...summaryFromVersionRows(loaded.template, loaded.series, loaded.versions),
+        groups: [],
+        versions: loaded.versions.map(versionSummary),
+        draft: draft ? versionWithDocument(draft) : null,
+        published: published ? versionWithDocument(published) : null,
+      };
+    },
+  );
+
+  app.post(
+    "/templates/:id/preview",
+    {
+      schema: {
+        tags: ["admin-templates"],
+        summary: "Fill a template with synthetic test photos without saving a project",
+        params: z.object({ id: z.uuid() }),
+        body: z.object({
+          photoCount: z.union([z.literal(12), z.literal(20), z.literal(40), z.literal(100)]),
+          orientation: z.enum(["mixed", "portrait", "landscape"]).default("mixed"),
+          document: z.unknown().optional(),
+        }),
+        response: {
+          200: z.object({
+            document: z.record(z.string(), z.unknown()),
+            warnings: z.array(z.object({ code: z.string(), message: z.string() })),
+            stats: z.object({
+              photoCount: z.number().int(),
+              used: z.number().int(),
+              unused: z.number().int(),
+              duplicatedSpreads: z.number().int(),
+              removedSpreads: z.number().int(),
+            }),
+          }),
+          ...problemResponses,
+        },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      await resolvePrivilegedSession(request, db);
+      const source = await loadAdminTemplate(db, request.params.id);
+      const version =
+        source.versions.find((entry) => entry.status === "draft") ??
+        source.versions.find((entry) => entry.status === "published");
+      if (!version && !request.body.document) {
+        throw new HttpError(409, "Save a draft before previewing this template.");
+      }
+      const document = request.body.document
+        ? await assertTemplateDocument(request.body.document, source.template.id)
+        : documentSchema.parse(version!.document);
+      const photos = Array.from({ length: request.body.photoCount }, (_, index) => {
+        const landscape =
+          request.body.orientation === "landscape" ||
+          (request.body.orientation === "mixed" && index % 3 !== 0);
+        return {
+          id: `test-photo-${index + 1}`,
+          width: landscape ? 4000 : 3000,
+          height: landscape ? 3000 : 4000,
+          capturedAt: new Date(Date.UTC(2024, 4, 1 + index)).toISOString(),
+          blurScore: 80 + (index % 7) * 10,
+          warnings: index % 9 === 0 ? [{ code: "blurry" }] : [],
+        };
+      });
+      const result = autofillDocument(document, photos, {
+        title: source.template.name,
+        place: source.template.name,
+        mode: "auto",
+      });
+      reply.header("cache-control", "no-store");
+      return {
+        document: result.document as unknown as Record<string, unknown>,
+        warnings: result.warnings,
+        stats: {
+          photoCount: request.body.photoCount,
+          used: result.usedPhotoIds.length,
+          unused: result.unusedPhotoIds.length,
+          duplicatedSpreads: result.duplicatedSpreads,
+          removedSpreads: result.removedSpreads,
+        },
+      };
+    },
+  );
+
+  app.post(
+    "/templates/bulk",
+    {
+      schema: {
+        tags: ["admin-templates"],
+        summary: "Bulk unpublish or archive templates",
+        body: z.object({
+          ids: z.array(z.uuid()).min(1).max(100),
+          action: z.enum(["unpublish", "archive", "restore"]),
+        }),
+        response: {
+          200: z.object({ updated: z.number().int(), ids: z.array(z.string()) }),
+          ...problemResponses,
+        },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const admin = await requireAdminMutation(request, db);
+      const ids = [...new Set(request.body.ids)];
+      const status =
+        request.body.action === "archive"
+          ? "archived"
+          : request.body.action === "unpublish"
+            ? "unpublished"
+            : "draft";
+      await db
+        .update(templates)
+        .set({
+          status,
+          updatedAt: new Date(),
+          metadata: sql`${templates.metadata} || ${JSON.stringify({ updatedBy: admin.email })}::jsonb`,
+        })
+        .where(inArray(templates.id, ids));
+      await writeAudit(db, {
+        actorUserId: admin.userId,
+        action: `template.bulk_${request.body.action}`,
+        entityType: "template",
+        requestId: request.id,
+        metadata: { ids },
+      });
+      await revalidateStorefront(["/", "/templates", "/admin/templates"]);
+      reply.header("cache-control", "no-store");
+      return { updated: ids.length, ids };
     },
   );
 
@@ -1078,16 +1910,26 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           )!,
         );
       }
-      const rows = await db
-        .select()
-        .from(templateAssets)
-        .where(conditions.length > 0 ? and(...conditions) : undefined)
-        .orderBy(desc(templateAssets.createdAt))
-        .limit(200);
+      const [rows, templateAssetRows] = await Promise.all([
+        db
+          .select()
+          .from(templateAssets)
+          .where(conditions.length > 0 ? and(...conditions) : undefined)
+          .orderBy(desc(templateAssets.createdAt))
+          .limit(200),
+        db.select({ assetIds: templates.assetIds }).from(templates),
+      ]);
+      const usage = new Map<string, number>();
+      for (const template of templateAssetRows) {
+        for (const id of stringArray(template.assetIds)) {
+          usage.set(id, (usage.get(id) ?? 0) + 1);
+        }
+      }
       reply.header("cache-control", "no-store");
       return {
         items: rows.map((row) => ({
           ...row,
+          usageCount: usage.get(row.id) ?? 0,
           createdAt: row.createdAt.toISOString(),
           updatedAt: row.updatedAt.toISOString(),
         })),
@@ -1113,6 +1955,8 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           licenceUrl: assetUrlSchema.nullable().optional(),
           attribution: z.string().max(300).nullable().optional(),
           tags: z.array(z.string().max(40)).max(20).default([]),
+          publicUse: z.boolean().default(true),
+          metadata: z.record(z.string(), z.unknown()).optional(),
         }),
         response: { 201: assetSchema, ...problemResponses },
       },
@@ -1135,6 +1979,9 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           licenceUrl: request.body.licenceUrl ?? null,
           attribution: request.body.attribution ?? null,
           tags: request.body.tags,
+          publicUse: request.body.publicUse,
+          sanitised: request.body.mimeType.includes("svg"),
+          metadata: request.body.metadata ?? {},
           createdBy: session.userId,
         })
         .returning();
@@ -1151,6 +1998,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       reply.code(201);
       return {
         ...asset,
+        usageCount: 0,
         createdAt: asset.createdAt.toISOString(),
         updatedAt: asset.updatedAt.toISOString(),
       };
@@ -1172,7 +2020,9 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           licenceUrl: assetUrlSchema.nullable().optional(),
           attribution: z.string().max(300).nullable().optional(),
           tags: z.array(z.string().max(40)).max(20).optional(),
+          publicUse: z.boolean().optional(),
           isActive: z.boolean().optional(),
+          metadata: z.record(z.string(), z.unknown()).optional(),
         }),
         response: { 200: assetSchema, ...problemResponses },
       },
@@ -1199,7 +2049,11 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
             ? { attribution: request.body.attribution }
             : {}),
           ...(request.body.tags ? { tags: request.body.tags } : {}),
+          ...(request.body.publicUse !== undefined ? { publicUse: request.body.publicUse } : {}),
           ...(request.body.isActive !== undefined ? { isActive: request.body.isActive } : {}),
+          ...(request.body.metadata
+            ? { metadata: { ...current.metadata, ...request.body.metadata } }
+            : {}),
           updatedAt: new Date(),
         })
         .where(eq(templateAssets.id, current.id))
@@ -1214,12 +2068,95 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
         before: { name: current.name, licence: current.licence, isActive: current.isActive },
         after: request.body,
       });
+      const templateRows = await db.select({ assetIds: templates.assetIds }).from(templates);
+      const usageCount = templateRows.filter((row) =>
+        stringArray(row.assetIds).includes(current.id),
+      ).length;
       reply.header("cache-control", "no-store");
       return {
         ...updated,
+        usageCount,
         createdAt: updated.createdAt.toISOString(),
         updatedAt: updated.updatedAt.toISOString(),
       };
+    },
+  );
+
+  app.post(
+    "/assets/sanitise-svg",
+    {
+      schema: {
+        tags: ["admin-assets"],
+        summary: "Sanitise an SVG before registering it as a template asset",
+        body: z.object({ svg: z.string().min(1).max(2_000_000) }),
+        response: {
+          200: z.object({ svg: z.string(), removed: z.array(z.string()) }),
+          ...problemResponses,
+        },
+      },
+    },
+    async (request) => {
+      try {
+        return sanitiseSvg(request.body.svg);
+      } catch (error) {
+        throw new HttpError(400, error instanceof Error ? error.message : "Invalid SVG.");
+      }
+    },
+  );
+
+  app.delete(
+    "/assets/:id",
+    {
+      schema: {
+        tags: ["admin-assets"],
+        summary: "Archive an asset, refusing deletion when a template still uses it",
+        params: z.object({ id: z.uuid() }),
+        response: {
+          200: z.object({ archived: z.boolean(), usageCount: z.number().int() }),
+          ...problemResponses,
+        },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const admin = await requireAdminMutation(request, db);
+      const [asset] = await db
+        .select()
+        .from(templateAssets)
+        .where(eq(templateAssets.id, request.params.id))
+        .limit(1);
+      if (!asset) throw new HttpError(404, "Asset not found.");
+      const templateRows = await db.select({ assetIds: templates.assetIds }).from(templates);
+      const usageCount = templateRows.filter((row) =>
+        stringArray(row.assetIds).includes(asset.id),
+      ).length;
+      if (usageCount > 0) {
+        await db
+          .update(templateAssets)
+          .set({ isActive: false, updatedAt: new Date() })
+          .where(eq(templateAssets.id, asset.id));
+        await writeAudit(db, {
+          actorUserId: admin.userId,
+          action: "template.asset.archive",
+          entityType: "template_asset",
+          entityId: asset.id,
+          requestId: request.id,
+          metadata: { usageCount, reason: "Still used by templates" },
+        });
+        reply.header("cache-control", "no-store");
+        return { archived: true, usageCount };
+      }
+      await db.delete(templateAssets).where(eq(templateAssets.id, asset.id));
+      await writeAudit(db, {
+        actorUserId: admin.userId,
+        action: "template.asset.delete",
+        entityType: "template_asset",
+        entityId: asset.id,
+        requestId: request.id,
+        before: { name: asset.name, licence: asset.licence },
+      });
+      reply.header("cache-control", "no-store");
+      return { archived: false, usageCount: 0 };
     },
   );
 
@@ -1470,6 +2407,157 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           sortOrder: row.sortOrder,
           isActive: row.isActive,
         })),
+      };
+    },
+  );
+
+  app.post(
+    "/catalog/groups",
+    {
+      schema: {
+        tags: ["admin-catalog"],
+        summary: "Create a catalog group or gift-recipient subgroup",
+        body: z.object({
+          name: z.string().min(1).max(120),
+          slug: z.string().min(1).max(100).optional(),
+          description: z.string().max(1000).nullable().optional(),
+          kind: z.enum(["group", "subgroup"]).default("group"),
+          parentId: z.uuid().nullable().optional(),
+          sortOrder: z.number().int().min(-10000).max(10000).default(0),
+          isActive: z.boolean().default(true),
+        }),
+        response: {
+          201: z.object({
+            id: z.string(),
+            key: z.string(),
+            slug: z.string(),
+            name: z.string(),
+            kind: z.enum(["group", "subgroup"]),
+            parentId: z.string().nullable(),
+            sortOrder: z.number().int(),
+            isActive: z.boolean(),
+          }),
+          ...problemResponses,
+        },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const admin = await requireAdminMutation(request, db);
+      const slug = slugify(request.body.slug ?? request.body.name);
+      if (!slug) throw new HttpError(400, "The group needs a usable slug.");
+      if (request.body.kind === "subgroup" && !request.body.parentId) {
+        throw new HttpError(400, "Choose a parent group for a subgroup.");
+      }
+      const [duplicate] = await db
+        .select({ id: catalogGroups.id })
+        .from(catalogGroups)
+        .where(or(eq(catalogGroups.slug, slug), eq(catalogGroups.key, `group.${slug}`)))
+        .limit(1);
+      if (duplicate) throw new HttpError(409, "A catalog group with that slug already exists.");
+      const [created] = await db
+        .insert(catalogGroups)
+        .values({
+          key: `group.${slug}`,
+          slug,
+          name: request.body.name,
+          description: request.body.description ?? null,
+          kind: request.body.kind,
+          parentId: request.body.parentId ?? null,
+          sortOrder: request.body.sortOrder,
+          isActive: request.body.isActive,
+        })
+        .returning();
+      if (!created) throw new HttpError(500, "Could not create the catalog group.");
+      await writeAudit(db, {
+        actorUserId: admin.userId,
+        action: "catalog.group.create",
+        entityType: "catalog_group",
+        entityId: created.id,
+        requestId: request.id,
+        after: request.body,
+      });
+      reply.header("cache-control", "no-store");
+      reply.code(201);
+      return {
+        id: created.id,
+        key: created.key,
+        slug: created.slug,
+        name: created.name,
+        kind: created.kind,
+        parentId: created.parentId,
+        sortOrder: created.sortOrder,
+        isActive: created.isActive,
+      };
+    },
+  );
+
+  app.post(
+    "/catalog/series",
+    {
+      schema: {
+        tags: ["admin-catalog"],
+        summary: "Create a catalog series",
+        body: z.object({
+          name: z.string().min(1).max(120),
+          slug: z.string().min(1).max(100).optional(),
+          description: z.string().max(1000).nullable().optional(),
+          sortOrder: z.number().int().min(-10000).max(10000).default(0),
+          isActive: z.boolean().default(true),
+        }),
+        response: {
+          201: z.object({
+            id: z.string(),
+            key: z.string(),
+            slug: z.string(),
+            name: z.string(),
+            sortOrder: z.number().int(),
+            isActive: z.boolean(),
+          }),
+          ...problemResponses,
+        },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const admin = await requireAdminMutation(request, db);
+      const slug = slugify(request.body.slug ?? request.body.name);
+      if (!slug) throw new HttpError(400, "The series needs a usable slug.");
+      const [duplicate] = await db
+        .select({ id: series.id })
+        .from(series)
+        .where(or(eq(series.slug, slug), eq(series.key, `series.${slug}`)))
+        .limit(1);
+      if (duplicate) throw new HttpError(409, "A series with that slug already exists.");
+      const [created] = await db
+        .insert(series)
+        .values({
+          key: `series.${slug}`,
+          slug,
+          name: request.body.name,
+          description: request.body.description ?? null,
+          sortOrder: request.body.sortOrder,
+          isActive: request.body.isActive,
+        })
+        .returning();
+      if (!created) throw new HttpError(500, "Could not create the series.");
+      await writeAudit(db, {
+        actorUserId: admin.userId,
+        action: "catalog.series.create",
+        entityType: "series",
+        entityId: created.id,
+        requestId: request.id,
+        after: request.body,
+      });
+      reply.header("cache-control", "no-store");
+      reply.code(201);
+      return {
+        id: created.id,
+        key: created.key,
+        slug: created.slug,
+        name: created.name,
+        sortOrder: created.sortOrder,
+        isActive: created.isActive,
       };
     },
   );

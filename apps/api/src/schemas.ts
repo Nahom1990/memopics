@@ -190,16 +190,22 @@ export const createProjectSchema = z.object({
   templateSlug: z.string().min(1).max(120).optional(),
   title: z.string().min(1).max(120).optional(),
   config: productConfigSchema,
+  autoFill: z.boolean().default(true),
 });
 
 export const updateProjectSchema = z
   .object({
     title: z.string().min(1).max(120).optional(),
     config: productConfigSchema.optional(),
+    autoFill: z.boolean().optional(),
   })
-  .refine((value) => value.title !== undefined || value.config !== undefined, {
-    message: "Provide a title or product configuration to update.",
-  });
+  .refine(
+    (value) =>
+      value.title !== undefined || value.config !== undefined || value.autoFill !== undefined,
+    {
+      message: "Provide a title, product configuration or auto-fill choice to update.",
+    },
+  );
 
 export const projectParamsSchema = z.object({
   id: z.string().uuid(),
@@ -242,6 +248,7 @@ export const photoSummarySchema = z.object({
   previewUrl: z.string().nullable(),
   createdAt: z.string(),
   capturedAt: z.string().nullable(),
+  blurScore: z.number().nullable().default(null),
   dpi: z.record(z.string(), z.unknown()),
 });
 
@@ -265,10 +272,30 @@ export const projectSummarySchema = z.object({
   lastEditedAt: z.string(),
   createdAt: z.string(),
   thumbnailUrl: z.string().nullable(),
+  autoFill: z.boolean().default(true),
+  ownerEmail: z.string().nullable().default(null),
+  staffLocked: z.boolean().default(false),
 });
 
 export const projectDetailSchema = projectSummarySchema.extend({
   photos: z.array(photoSummarySchema),
+  staffMode: z.boolean().default(false),
+  lastStaffEdit: z
+    .object({ email: z.string(), role: z.string(), at: z.string(), summary: z.string() })
+    .nullable()
+    .default(null),
+  activity: z
+    .array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        summary: z.string(),
+        actorEmail: z.string().nullable(),
+        actorRole: z.string().nullable(),
+        createdAt: z.string(),
+      }),
+    )
+    .default([]),
 });
 
 export const documentBodySchema = z.object({
@@ -301,8 +328,16 @@ export const documentVersionsResponseSchema = z.object({
     z.object({
       revision: z.number().int().min(1),
       createdAt: z.string(),
+      actorEmail: z.string().nullable().default(null),
+      actorRole: z.string().nullable().default(null),
+      label: z.string().default("Autosave snapshot"),
     }),
   ),
+});
+
+export const projectDetailLockSchema = z.object({
+  locked: z.boolean(),
+  lockedAt: z.string().nullable(),
 });
 
 export const preflightIssueSchema = z.object({

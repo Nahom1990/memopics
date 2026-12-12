@@ -6,7 +6,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { publicProductRules } from "@photobook/projects";
 
 import { env } from "../env";
-import { requireDatabase } from "../lib/http";
+import { HttpError, requireDatabase } from "../lib/http";
 import { withIdempotency } from "../lib/idempotency";
 import {
   auditStaffProjectView,
@@ -18,6 +18,7 @@ import {
   photoSummary,
   projectDetail,
   purgeProject,
+  recordProjectActivity,
   requireProjectAccess,
   updateProject,
 } from "../lib/project-service";
@@ -117,6 +118,7 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
             templateSlug: request.body.templateSlug,
             title: request.body.title,
             config: request.body.config,
+            autoFill: request.body.autoFill,
           },
           env.PROJECT_MAX_PER_OWNER,
         );
@@ -145,7 +147,10 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
       requireProjectAccess(row, session);
       await auditStaffProjectView(db, row, session, "project.staff_view", request.id);
       reply.header("cache-control", "no-store");
-      return projectDetail(db, row);
+      return projectDetail(db, row, {
+        userId: session.kind === "user" ? session.userId : undefined,
+        role: session.kind === "user" ? session.role : undefined,
+      });
     },
   );
 
@@ -165,8 +170,33 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
       const session = await resolveApiSession(db, request.headers.cookie);
       const row = await loadProject(db, request.params.id);
       requireProjectAccess(row, session);
+      const staff =
+        session.kind === "user" && (session.role === "designer" || session.role === "admin");
+      if (row.project.staffLockAt && !staff) {
+        throw new HttpError(
+          423,
+          "A designer is reviewing this book. Editing is paused until they unlock it.",
+        );
+      }
       await updateProject(db, request.params.id, request.body);
-      return projectDetail(db, await loadProject(db, request.params.id));
+      if (
+        session.kind === "user" &&
+        (session.role === "designer" || session.role === "admin") &&
+        row.project.userId !== session.userId
+      ) {
+        await recordProjectActivity(db, {
+          projectId: row.project.id,
+          type: "designer_edit",
+          summary: `Updated ${Object.keys(request.body).join(", ")}`,
+          actorUserId: session.userId,
+          actorRole: session.role,
+          metadata: { fields: Object.keys(request.body) },
+        });
+      }
+      return projectDetail(db, await loadProject(db, request.params.id), {
+        userId: session.kind === "user" ? session.userId : undefined,
+        role: session.kind === "user" ? session.role : undefined,
+      });
     },
   );
 
@@ -185,6 +215,14 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
       const session = await resolveApiSession(db, request.headers.cookie);
       const row = await loadProject(db, request.params.id);
       requireProjectAccess(row, session);
+      const staff =
+        session.kind === "user" && (session.role === "designer" || session.role === "admin");
+      if (row.project.staffLockAt && !staff) {
+        throw new HttpError(
+          423,
+          "A designer is reviewing this book. Editing is paused until they unlock it.",
+        );
+      }
       await markProjectDeleted(db, request.params.id);
       const queued = await enqueueProjectCleanup(request.params.id).catch(() => false);
       if (!queued) {

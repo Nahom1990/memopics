@@ -45,13 +45,13 @@ describe("catalog API", () => {
     expect(custom).toMatchObject({ name: "Custom", templateCount: 2 });
   });
 
-  it("paginates all 31 templates with a stable cursor", async () => {
+  it("paginates all 34 templates with a stable cursor", async () => {
     const { app } = await testApp();
     const first = await app.inject({ method: "GET", url: "/v1/catalog/templates" });
     expect(first.statusCode).toBe(200);
     const firstBody = first.json();
     expect(firstBody.items).toHaveLength(24);
-    expect(firstBody.total).toBe(31);
+    expect(firstBody.total).toBe(34);
     expect(firstBody.nextCursor).toEqual(expect.any(String));
 
     const second = await app.inject({
@@ -60,20 +60,20 @@ describe("catalog API", () => {
     });
     expect(second.statusCode).toBe(200);
     const secondBody = second.json();
-    expect(secondBody.items).toHaveLength(7);
+    expect(secondBody.items).toHaveLength(10);
     expect(secondBody.nextCursor).toBeNull();
 
     const ids = new Set([
       ...firstBody.items.map((item: { id: string }) => item.id),
       ...secondBody.items.map((item: { id: string }) => item.id),
     ]);
-    expect(ids.size).toBe(31);
+    expect(ids.size).toBe(34);
   });
 
   it("filters by group, subgroup, series and search text", async () => {
     const { app } = await testApp();
     const travel = await app.inject({ method: "GET", url: "/v1/catalog/templates?group=travel" });
-    expect(travel.json().total).toBe(13);
+    expect(travel.json().total).toBe(14);
 
     const baby = await app.inject({
       method: "GET",
@@ -92,7 +92,7 @@ describe("catalog API", () => {
       method: "GET",
       url: "/v1/catalog/templates?series=travel-by-country",
     });
-    expect(country.json().total).toBe(5);
+    expect(country.json().total).toBe(6);
 
     const search = await app.inject({ method: "GET", url: "/v1/catalog/templates?q=italy" });
     expect(search.json().items).toHaveLength(1);
