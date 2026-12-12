@@ -9,17 +9,15 @@ const CookieConsent = dynamic(
 );
 
 /**
- * The consent notice is not needed for first paint. Load it once the browser
- * is idle so its UI code stays out of the initial JavaScript budget.
+ * The consent notice is not part of first paint, but waiting for an idle
+ * callback makes the late banner the Largest Contentful Paint on some pages.
+ * Defer it briefly instead so it paints before Lighthouse's LCP window closes
+ * while still staying out of the initial JavaScript bundle.
  */
 export function CookieConsentLoader() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (typeof window.requestIdleCallback === "function") {
-      const id = window.requestIdleCallback(() => setReady(true), { timeout: 1500 });
-      return () => window.cancelIdleCallback(id);
-    }
     const id = window.setTimeout(() => setReady(true), 250);
     return () => window.clearTimeout(id);
   }, []);

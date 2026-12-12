@@ -45,7 +45,15 @@ export async function generateMetadata({ params }: TemplatePageProps): Promise<M
     getTranslations("meta"),
     getSiteSettings(),
   ]);
-  const template = await loadTemplate(slug).catch(() => null);
+  const template = await loadTemplate(slug).catch((error) => {
+    if (error instanceof CatalogRequestError && error.status === 404) return null;
+    return undefined;
+  });
+
+  if (template === undefined) {
+    // A transient catalog/API failure must not silently de-index the page.
+    return { title: t("notFoundTitle") };
+  }
 
   if (!template) {
     return {
