@@ -47,6 +47,26 @@ export const envSchema = baseServerEnvSchema
       .default(10 * 1024 * 1024 * 1024),
     UPLOAD_SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
     UPLOAD_URL_EXPIRY_SECONDS: z.coerce.number().int().min(60).max(43_200).default(3600),
+    ASSET_MAX_PHOTO_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .default(50 * 1024 * 1024),
+    ASSET_MAX_SVG_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .default(2 * 1024 * 1024),
+    ASSET_LIBRARY_QUOTA_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .default(10 * 1024 * 1024 * 1024),
+    ASSET_SIGNED_URL_EXPIRY_SECONDS: z.coerce.number().int().min(60).max(86_400).default(3600),
+    ASSET_URL_IMPORT_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
     S3_ENDPOINT: optionalUrl,
     S3_PUBLIC_ENDPOINT: optionalUrl,
     S3_REGION: z.string().min(1).default("us-east-1"),

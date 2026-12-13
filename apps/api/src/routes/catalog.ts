@@ -11,6 +11,7 @@ import { and, asc, count, desc, eq, exists, gt, ilike, inArray, or, sql } from "
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 
 import { env } from "../env";
+import { loadAssetsByIds, signAssetVariant } from "../lib/admin-assets";
 import { decodeCursor, encodeCursor, HttpError, requireDatabase } from "../lib/http";
 import {
   catalogGroupsResponseSchema,
@@ -22,6 +23,17 @@ import {
   templateParamsSchema,
   type CatalogTemplatesQuery,
 } from "../schemas";
+
+function galleryAssetItems(value: unknown): Array<{ assetId: string; alt: string }> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const item = entry as Record<string, unknown>;
+    return typeof item.assetId === "string" && typeof item.alt === "string"
+      ? [{ assetId: item.assetId, alt: item.alt }]
+      : [];
+  });
+}
 
 function priceFormatted(amountMinor: number, currency: string): string {
   try {
@@ -223,6 +235,7 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
           name: templates.name,
           description: templates.description,
           coverImageUrl: templates.coverImageUrl,
+          coverAssetId: templates.coverAssetId,
           priceFromMinor: templates.priceFromMinor,
           currency: templates.currency,
           isCustom: templates.isCustom,
@@ -244,26 +257,35 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
         page.map((row) => row.id),
       );
       const last = page.at(-1);
+      const coverAssets = await loadAssetsByIds(
+        db,
+        page.flatMap((row) => (row.coverAssetId ? [row.coverAssetId] : [])),
+      );
 
       return {
-        items: page.map((row) => ({
-          id: row.id,
-          key: row.key,
-          slug: row.slug,
-          name: row.name,
-          description: row.description,
-          coverImageUrl: row.coverImageUrl,
-          priceFromMinor: row.priceFromMinor,
-          currency: row.currency.trim(),
-          priceFormatted: priceFormatted(row.priceFromMinor, row.currency),
-          isCustom: row.isCustom,
-          series: {
-            key: row.seriesKey,
-            slug: row.seriesSlug,
-            name: row.seriesName,
-          },
-          groups: groupMap.get(row.id) ?? [],
-        })),
+        items: await Promise.all(
+          page.map(async (row) => {
+            const cover = row.coverAssetId ? coverAssets.get(row.coverAssetId) : null;
+            return {
+              id: row.id,
+              key: row.key,
+              slug: row.slug,
+              name: row.name,
+              description: row.description,
+              coverImageUrl: cover ? await signAssetVariant(cover, "card") : row.coverImageUrl,
+              priceFromMinor: row.priceFromMinor,
+              currency: row.currency.trim(),
+              priceFormatted: priceFormatted(row.priceFromMinor, row.currency),
+              isCustom: row.isCustom,
+              series: {
+                key: row.seriesKey,
+                slug: row.seriesSlug,
+                name: row.seriesName,
+              },
+              groups: groupMap.get(row.id) ?? [],
+            };
+          }),
+        ),
         nextCursor:
           hasMore && last ? encodeCursor({ sortOrder: last.sortOrder, id: last.id }) : null,
         total,
@@ -291,6 +313,11 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
           name: templates.name,
           description: templates.description,
           coverImageUrl: templates.coverImageUrl,
+          coverAssetId: templates.coverAssetId,
+          coverAlt: templates.coverAlt,
+          coverFocusX: templates.coverFocusX,
+          coverFocusY: templates.coverFocusY,
+          galleryAssets: templates.galleryAssets,
           priceFromMinor: templates.priceFromMinor,
           currency: templates.currency,
           isCustom: templates.isCustom,
@@ -313,6 +340,21 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!row) {
         throw new HttpError(404, "Template not found.");
       }
+
+      const gallery = galleryAssetItems(row.galleryAssets);
+      const mediaAssets = await loadAssetsByIds(db, [
+        ...(row.coverAssetId ? [row.coverAssetId] : []),
+        ...gallery.map((item) => item.assetId),
+      ]);
+      const cover = row.coverAssetId ? mediaAssets.get(row.coverAssetId) : null;
+      const galleryUrls = (
+        await Promise.all(
+          gallery.map(async (item) => {
+            const asset = mediaAssets.get(item.assetId);
+            return asset ? signAssetVariant(asset, "detail") : "";
+          }),
+        )
+      ).filter(Boolean);
 
       const [groupMap, publishedVersion] = await Promise.all([
         groupRowsForTemplates(db, [row.id]),
@@ -337,12 +379,12 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
         slug: row.slug,
         name: row.name,
         description: row.description,
-        coverImageUrl: row.coverImageUrl,
+        coverImageUrl: cover ? await signAssetVariant(cover, "card") : row.coverImageUrl,
         priceFromMinor: row.priceFromMinor,
         currency: row.currency.trim(),
         priceFormatted: priceFormatted(row.priceFromMinor, row.currency),
         isCustom: row.isCustom,
-        metadata: row.metadata,
+        metadata: galleryUrls.length > 0 ? { ...row.metadata, gallery: galleryUrls } : row.metadata,
         series: {
           key: row.seriesKey,
           slug: row.seriesSlug,

@@ -1,4 +1,4 @@
-import { series, templates } from "@photobook/db/schema";
+import { series, templateAssets, templates } from "@photobook/db/schema";
 import { describe, expect, it } from "vitest";
 
 import { createTestApp, signInUser } from "./test-helpers";
@@ -276,67 +276,96 @@ describe("admin template versions", () => {
       });
       const customer = await signInUser(test.database, { role: "customer" });
 
-      const unsafeUrl = await test.app.inject({
-        method: "POST",
+      const customerList = await test.app.inject({
+        method: "GET",
         url: "/v1/admin/assets",
-        headers: jsonHeaders(designer.cookie),
-        payload: {
-          name: "Paper texture",
-          kind: "background",
-          url: "javascript:alert(1)",
-          mimeType: "image/webp",
-          licence: "Studio-owned",
-        },
+        headers: { cookie: customer.cookie },
       });
-      expect(unsafeUrl.statusCode).toBe(400);
+      expect(customerList.statusCode).toBe(403);
 
-      const missingLicence = await test.app.inject({
-        method: "POST",
-        url: "/v1/admin/assets",
-        headers: jsonHeaders(designer.cookie),
-        payload: {
+      const [asset] = await test.database.db
+        .insert(templateAssets)
+        .values({
           name: "Paper texture",
           kind: "background",
-          url: "https://cdn.example.com/paper.webp",
+          url: "",
           mimeType: "image/webp",
-          licence: " ",
-        },
-      });
-      expect(missingLicence.statusCode).toBe(400);
-
-      const asset = await test.app.inject({
-        method: "POST",
-        url: "/v1/admin/assets",
-        headers: jsonHeaders(designer.cookie),
-        payload: {
-          name: "Paper texture",
-          kind: "background",
-          url: "https://cdn.example.com/paper.webp",
-          mimeType: "image/webp",
+          sizeBytes: 1024,
           licence: "Studio-owned",
           attribution: "Luma studio",
           tags: ["paper", "warm"],
-        },
-      });
-      expect(asset.statusCode).toBe(201);
-      expect(asset.json().licence).toBe("Studio-owned");
-      const assetId = asset.json<{ id: string }>().id;
+        })
+        .returning();
+      if (!asset) throw new Error("Could not create asset fixture.");
 
-      const internalAsset = await test.app.inject({
-        method: "POST",
-        url: "/v1/admin/assets",
-        headers: jsonHeaders(admin.cookie),
-        payload: {
+      const [deletable] = await test.database.db
+        .insert(templateAssets)
+        .values({
+          name: "Disposable texture",
+          kind: "background",
+          url: "",
+          mimeType: "image/webp",
+          sizeBytes: 1024,
+          licence: "Studio-owned",
+          tags: ["paper"],
+        })
+        .returning();
+      if (!deletable) throw new Error("Could not create asset fixture.");
+      const [internalAsset] = await test.database.db
+        .insert(templateAssets)
+        .values({
           name: "Internal reference",
           kind: "sample_photo",
-          url: "https://cdn.example.com/internal.webp",
+          url: "",
           mimeType: "image/webp",
+          sizeBytes: 1024,
           licence: "Studio-owned",
           publicUse: false,
-        },
+        })
+        .returning();
+      if (!internalAsset) throw new Error("Could not create internal asset fixture.");
+      const assetId = asset.id;
+
+      const list = await test.app.inject({
+        method: "GET",
+        url: "/v1/admin/assets",
+        headers: { cookie: designer.cookie },
       });
-      expect(internalAsset.statusCode).toBe(201);
-      const internalAssetId = internalAsset.json<{ id: string }>().id;
+      expect(list.statusCode).toBe(200);
+      expect(list.json().items.some((entry: { id: string }) => entry.id === asset.id)).toBe(true);
+
+      const designerPatch = await test.app.inject({
+        method: "PATCH",
+        url: `/v1/admin/assets/${deletable.id}`,
+        headers: jsonHeaders(designer.cookie),
+        payload: { licence: "CC0 1.0", publicUse: false, tags: ["paper"] },
+      });
+      expect(designerPatch.statusCode).toBe(200);
+      expect(designerPatch.json().licence).toBe("CC0 1.0");
+      expect(designerPatch.json().publicUse).toBe(false);
+
+      const customerPatch = await test.app.inject({
+        method: "PATCH",
+        url: `/v1/admin/assets/${deletable.id}`,
+        headers: jsonHeaders(customer.cookie),
+        payload: { licence: "stolen" },
+      });
+      expect(customerPatch.statusCode).toBe(403);
+
+      const designerDelete = await test.app.inject({
+        method: "DELETE",
+        url: `/v1/admin/assets/${deletable.id}`,
+        headers: { cookie: designer.cookie, origin },
+      });
+      expect(designerDelete.statusCode).toBe(403);
+
+      const adminDelete = await test.app.inject({
+        method: "DELETE",
+        url: `/v1/admin/assets/${deletable.id}`,
+        headers: { cookie: admin.cookie, origin },
+      });
+      expect(adminDelete.statusCode).toBe(200);
+      expect(adminDelete.json().deleted).toBe(true);
 
       const project = await test.app.inject({
         method: "POST",
@@ -358,13 +387,15 @@ describe("admin template versions", () => {
       });
       expect(customerDenied.statusCode).toBe(403);
 
-      const list = await test.app.inject({
+      const projects = await test.app.inject({
         method: "GET",
         url: "/v1/admin/projects",
         headers: { cookie: designer.cookie },
       });
-      expect(list.statusCode).toBe(200);
-      expect(list.json().items.some((entry: { id: string }) => entry.id === projectId)).toBe(true);
+      expect(projects.statusCode).toBe(200);
+      expect(projects.json().items.some((entry: { id: string }) => entry.id === projectId)).toBe(
+        true,
+      );
 
       const access = await test.app.inject({
         method: "POST",
@@ -391,7 +422,7 @@ describe("admin template versions", () => {
           slug: "licence-gate",
           seriesSlug: "custom",
           config: { size: "20x20", binding: "hardcover", cover: "softcover", pageCount: 24 },
-          assetIds: [internalAssetId, assetId],
+          assetIds: [internalAsset.id, assetId],
         },
       });
       expect(created.statusCode).toBe(201);

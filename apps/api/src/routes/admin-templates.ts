@@ -25,6 +25,7 @@ import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql } from "driz
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
+import { signAssetVariant } from "../lib/admin-assets";
 import {
   assertSameOrigin,
   requireAdminMutation,
@@ -33,7 +34,6 @@ import {
 } from "../lib/admin-security";
 import { HttpError, requireDatabase } from "../lib/http";
 import { revalidateStorefront, templateRevalidationPaths } from "../lib/revalidate";
-import { sanitiseSvg } from "../lib/svg";
 import { problemResponses, productConfigSchema } from "../schemas";
 
 const templateStatusSchema = z.enum(["draft", "published", "unpublished", "archived"]);
@@ -71,6 +71,13 @@ const templateVersionDocumentSchema = templateVersionSummarySchema.extend({
   document: z.record(z.string(), z.unknown()),
 });
 
+const templateGalleryAssetSchema = z.object({
+  assetId: z.uuid(),
+  alt: z.string().trim().min(1).max(300),
+  focusX: z.number().int().min(0).max(100).default(50),
+  focusY: z.number().int().min(0).max(100).default(50),
+});
+
 const adminTemplateSummarySchema = z.object({
   id: z.string(),
   key: z.string(),
@@ -78,6 +85,11 @@ const adminTemplateSummarySchema = z.object({
   name: z.string(),
   description: z.string().nullable(),
   coverImageUrl: z.string(),
+  coverAssetId: z.string().nullable(),
+  coverAlt: z.string().nullable(),
+  coverFocusX: z.number().int(),
+  coverFocusY: z.number().int(),
+  galleryAssets: z.array(templateGalleryAssetSchema),
   priceFromMinor: z.number().int(),
   currency: z.string(),
   status: templateStatusSchema,
@@ -109,34 +121,6 @@ const adminTemplateDetailSchema = adminTemplateSummarySchema.extend({
   versions: z.array(templateVersionSummarySchema),
   draft: templateVersionDocumentSchema.nullable(),
   published: templateVersionDocumentSchema.nullable(),
-});
-
-const assetUrlSchema = z
-  .url()
-  .max(2000)
-  .refine((value) => /^https?:\/\//i.test(value), "Use an http(s) URL.");
-
-const assetSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  kind: z.enum(["sticker", "background", "sample_photo", "logo", "font"]),
-  url: z.string(),
-  mimeType: z.string(),
-  sizeBytes: z.number().int(),
-  widthPx: z.number().int().nullable(),
-  heightPx: z.number().int().nullable(),
-  licence: z.string(),
-  licenceUrl: z.string().nullable(),
-  attribution: z.string().nullable(),
-  tags: z.array(z.unknown()),
-  publicUse: z.boolean(),
-  sanitised: z.boolean(),
-  metadata: z.record(z.string(), z.unknown()),
-  usageCount: z.number().int().default(0),
-  isActive: z.boolean(),
-  createdBy: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
 });
 
 const templateValidationIssueSchema = z.object({
@@ -324,6 +308,23 @@ async function versionsForTemplates(db: Database, templateIds: string[]) {
   return map;
 }
 
+function galleryAssets(value: unknown): Array<z.infer<typeof templateGalleryAssetSchema>> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const item = entry as Record<string, unknown>;
+    if (typeof item.assetId !== "string" || typeof item.alt !== "string") return [];
+    return [
+      {
+        assetId: item.assetId,
+        alt: item.alt,
+        focusX: typeof item.focusX === "number" ? item.focusX : 50,
+        focusY: typeof item.focusY === "number" ? item.focusY : 50,
+      },
+    ];
+  });
+}
+
 function stringArray(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((entry): entry is string => typeof entry === "string")
@@ -335,6 +336,7 @@ function summaryFromVersionRows(
   templateSeries: { id: string; key: string; slug: string; name: string },
   versions: Array<typeof templateVersions.$inferSelect>,
   usageCount = 0,
+  resolvedMedia?: { coverUrl?: string | null; galleryUrls?: string[] },
 ) {
   return {
     id: template.id,
@@ -342,7 +344,12 @@ function summaryFromVersionRows(
     slug: template.slug,
     name: template.name,
     description: template.description,
-    coverImageUrl: template.coverImageUrl,
+    coverImageUrl: resolvedMedia?.coverUrl ?? template.coverImageUrl,
+    coverAssetId: template.coverAssetId,
+    coverAlt: template.coverAlt,
+    coverFocusX: template.coverFocusX,
+    coverFocusY: template.coverFocusY,
+    galleryAssets: galleryAssets(template.galleryAssets),
     priceFromMinor: template.priceFromMinor,
     currency: template.currency.trim(),
     status: template.status,
@@ -350,7 +357,7 @@ function summaryFromVersionRows(
     sortOrder: template.sortOrder,
     featured: template.featured,
     tags: stringArray(template.tags),
-    gallery: stringArray(template.gallery),
+    gallery: resolvedMedia?.galleryUrls ?? stringArray(template.gallery),
     availableSizes: stringArray(template.availableSizes),
     availableBindings: stringArray(template.availableBindings),
     minPages: template.minPages,
@@ -371,6 +378,43 @@ function summaryFromVersionRows(
     versionCount: versions.length,
     updatedAt: template.updatedAt.toISOString(),
   };
+}
+
+async function resolveTemplateMedia(
+  db: Database,
+  rows: Array<{
+    id: string;
+    coverAssetId: string | null;
+    galleryAssets: unknown;
+  }>,
+): Promise<Map<string, { coverUrl?: string | null; galleryUrls?: string[] }>> {
+  const ids = [
+    ...new Set(
+      rows.flatMap((row) => [
+        ...(row.coverAssetId ? [row.coverAssetId] : []),
+        ...galleryAssets(row.galleryAssets).map((item) => item.assetId),
+      ]),
+    ),
+  ];
+  if (ids.length === 0) return new Map();
+  const assets = await db.select().from(templateAssets).where(inArray(templateAssets.id, ids));
+  const byId = new Map(assets.map((asset) => [asset.id, asset]));
+  const result = new Map<string, { coverUrl?: string | null; galleryUrls?: string[] }>();
+  for (const row of rows) {
+    const cover = row.coverAssetId ? byId.get(row.coverAssetId) : null;
+    const coverUrl = cover ? await signAssetVariant(cover, "card") : null;
+    const galleryUrls = await Promise.all(
+      galleryAssets(row.galleryAssets).map(async (item) => {
+        const asset = byId.get(item.assetId);
+        return asset ? signAssetVariant(asset, "detail") : "";
+      }),
+    );
+    result.set(row.id, {
+      coverUrl,
+      galleryUrls: galleryUrls.filter(Boolean),
+    });
+  }
+  return result;
 }
 
 async function loadAdminTemplate(db: Database, id: string) {
@@ -394,7 +438,8 @@ async function loadAdminTemplate(db: Database, id: string) {
     .from(templateVersions)
     .where(eq(templateVersions.templateId, id))
     .orderBy(desc(templateVersions.version));
-  return { ...row, versions };
+  const media = (await resolveTemplateMedia(db, [row.template])).get(id);
+  return { ...row, versions, media };
 }
 
 async function assertTemplateDocument(
@@ -513,6 +558,10 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           .filter((row): row is { templateId: string; total: number } => Boolean(row.templateId))
           .map((row) => [row.templateId, Number(row.total)]),
       );
+      const media = await resolveTemplateMedia(
+        db,
+        rows.map((row) => row.template),
+      );
       reply.header("cache-control", "no-store");
       return {
         items: rows.map((row) =>
@@ -521,6 +570,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
             row.series,
             versions.get(row.template.id) ?? [],
             usage.get(row.template.id) ?? 0,
+            media.get(row.template.id),
           ),
         ),
         total: Number(total),
@@ -679,7 +729,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       const draft = versions.find((entry) => entry.status === "draft") ?? null;
       reply.code(201);
       return {
-        ...summaryFromVersionRows(loaded.template, loaded.series, versions),
+        ...summaryFromVersionRows(loaded.template, loaded.series, versions, 0, loaded.media),
         groups: [],
         versions: versions.map(versionSummary),
         draft: draft ? versionWithDocument(draft) : null,
@@ -718,7 +768,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       const draft = versions.find((entry) => entry.status === "draft") ?? null;
       reply.header("cache-control", "no-store");
       return {
-        ...summaryFromVersionRows(loaded.template, loaded.series, versions),
+        ...summaryFromVersionRows(loaded.template, loaded.series, versions, 0, loaded.media),
         groups,
         versions: versions.map((entry, index) => ({
           ...versionSummary(entry),
@@ -749,6 +799,11 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           slug: z.string().min(1).max(100).optional(),
           description: z.string().max(2000).nullable().optional(),
           coverImageUrl: z.string().min(1).max(2000).optional(),
+          coverAssetId: z.uuid().nullable().optional(),
+          coverAlt: z.string().trim().min(1).max(300).nullable().optional(),
+          coverFocusX: z.number().int().min(0).max(100).optional(),
+          coverFocusY: z.number().int().min(0).max(100).optional(),
+          galleryAssets: z.array(templateGalleryAssetSchema).max(20).optional(),
           priceFromMinor: z.number().int().nonnegative().optional(),
           currency: z.string().length(3).optional(),
           seriesId: z.uuid().optional(),
@@ -803,6 +858,32 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           .where(eq(series.id, request.body.seriesId))
           .limit(1);
         if (!targetSeries) throw new HttpError(400, "Choose a valid series.");
+      }
+      const mediaAssetIds = [
+        ...(request.body.coverAssetId ? [request.body.coverAssetId] : []),
+        ...(request.body.galleryAssets ?? []).map((item) => item.assetId),
+      ];
+      if (mediaAssetIds.length > 0) {
+        const unique = [...new Set(mediaAssetIds)];
+        const found = await db
+          .select({ id: templateAssets.id, isActive: templateAssets.isActive })
+          .from(templateAssets)
+          .where(inArray(templateAssets.id, unique));
+        const foundIds = new Set(found.map((asset) => asset.id));
+        const missing = unique.filter((id) => !foundIds.has(id));
+        if (missing.length > 0) {
+          throw new HttpError(400, "Choose cover and gallery images from the asset library.");
+        }
+        const inactive = found.filter((asset) => !asset.isActive);
+        if (inactive.length > 0) {
+          throw new HttpError(409, "Restore archived assets before using them in a template.");
+        }
+      }
+      if (request.body.galleryAssets) {
+        const ids = request.body.galleryAssets.map((item) => item.assetId);
+        if (new Set(ids).size !== ids.length) {
+          throw new HttpError(400, "Each gallery image can appear only once.");
+        }
       }
       if (request.body.groupIds) {
         const uniqueGroupIds = [...new Set(request.body.groupIds)];
@@ -859,6 +940,17 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
               ? { description: request.body.description }
               : {}),
             ...(request.body.coverImageUrl ? { coverImageUrl: request.body.coverImageUrl } : {}),
+            ...(request.body.coverAssetId !== undefined
+              ? { coverAssetId: request.body.coverAssetId }
+              : {}),
+            ...(request.body.coverAlt !== undefined ? { coverAlt: request.body.coverAlt } : {}),
+            ...(request.body.coverFocusX !== undefined
+              ? { coverFocusX: request.body.coverFocusX }
+              : {}),
+            ...(request.body.coverFocusY !== undefined
+              ? { coverFocusY: request.body.coverFocusY }
+              : {}),
+            ...(request.body.galleryAssets ? { galleryAssets: request.body.galleryAssets } : {}),
             ...(request.body.priceFromMinor !== undefined
               ? { priceFromMinor: request.body.priceFromMinor }
               : {}),
@@ -937,7 +1029,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       );
       reply.header("cache-control", "no-store");
       return {
-        ...summaryFromVersionRows(loaded.template, loaded.series, loaded.versions),
+        ...summaryFromVersionRows(loaded.template, loaded.series, loaded.versions, 0, loaded.media),
         groups,
         versions: loaded.versions.map(versionSummary),
         draft: draft ? versionWithDocument(draft) : null,
@@ -1094,7 +1186,13 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       });
       const loaded = await loadAdminTemplate(db, request.params.id);
       reply.header("cache-control", "no-store");
-      return summaryFromVersionRows(loaded.template, loaded.series, loaded.versions);
+      return summaryFromVersionRows(
+        loaded.template,
+        loaded.series,
+        loaded.versions,
+        0,
+        loaded.media,
+      );
     },
   );
 
@@ -1158,6 +1256,8 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
         }
         const linkedAssetIds = [
           ...stringArray(template.assetIds),
+          ...(template.coverAssetId ? [template.coverAssetId] : []),
+          ...galleryAssets(template.galleryAssets).map((item) => item.assetId),
           ...Object.values(parsed.assets)
             .map((asset) => asset.templateAssetId)
             .filter((value): value is string => Boolean(value)),
@@ -1200,6 +1300,24 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
               message: `Public-template licence approval is missing for ${unlicensed.map((asset) => asset.name).join(", ")}.`,
               remedy:
                 "Fill in the source/licence, allow public use and reactivate the asset, or use an audited admin override.",
+            });
+          }
+        }
+        if (template.coverAssetId && !template.coverAlt?.trim()) {
+          issues.push({
+            code: "cover-alt-required",
+            severity: "critical",
+            message: "The cover image needs alternative text before publishing.",
+            remedy: "Add a short description of the cover image in template media.",
+          });
+        }
+        for (const image of galleryAssets(template.galleryAssets)) {
+          if (!image.alt.trim()) {
+            issues.push({
+              code: "gallery-alt-required",
+              severity: "critical",
+              message: "Every gallery image needs alternative text before publishing.",
+              remedy: "Describe each gallery image in template media.",
             });
           }
         }
@@ -1462,7 +1580,13 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       const loaded = await loadAdminTemplate(db, template.id);
       await revalidateStorefront(templateRevalidationPaths(loaded.template));
       reply.header("cache-control", "no-store");
-      return summaryFromVersionRows(loaded.template, loaded.series, loaded.versions);
+      return summaryFromVersionRows(
+        loaded.template,
+        loaded.series,
+        loaded.versions,
+        0,
+        loaded.media,
+      );
     },
   );
 
@@ -1512,7 +1636,13 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       const loaded = await loadAdminTemplate(db, template.id);
       await revalidateStorefront(templateRevalidationPaths(loaded.template));
       reply.header("cache-control", "no-store");
-      return summaryFromVersionRows(loaded.template, loaded.series, loaded.versions);
+      return summaryFromVersionRows(
+        loaded.template,
+        loaded.series,
+        loaded.versions,
+        0,
+        loaded.media,
+      );
     },
   );
 
@@ -1557,7 +1687,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       const next = await loadAdminTemplate(db, updated.id);
       await revalidateStorefront(templateRevalidationPaths(next.template));
       reply.header("cache-control", "no-store");
-      return summaryFromVersionRows(next.template, next.series, next.versions, 0);
+      return summaryFromVersionRows(next.template, next.series, next.versions, 0, next.media);
     },
   );
 
@@ -1749,7 +1879,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       reply.header("cache-control", "no-store");
       reply.code(201);
       return {
-        ...summaryFromVersionRows(loaded.template, loaded.series, loaded.versions),
+        ...summaryFromVersionRows(loaded.template, loaded.series, loaded.versions, 0, loaded.media),
         groups: [],
         versions: loaded.versions.map(versionSummary),
         draft: draft ? versionWithDocument(draft) : null,
@@ -1876,287 +2006,6 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       await revalidateStorefront(["/", "/templates", "/admin/templates"]);
       reply.header("cache-control", "no-store");
       return { updated: ids.length, ids };
-    },
-  );
-
-  app.get(
-    "/assets",
-    {
-      schema: {
-        tags: ["admin-assets"],
-        summary: "List reusable template assets and licences",
-        querystring: z.object({
-          kind: z.enum(["sticker", "background", "sample_photo", "logo", "font"]).optional(),
-          q: z.string().max(120).optional(),
-        }),
-        response: {
-          200: z.object({ items: z.array(assetSchema) }),
-          ...problemResponses,
-        },
-      },
-    },
-    async (request, reply) => {
-      const db = requireDatabase(app);
-      await resolvePrivilegedSession(request, db);
-      const conditions = [];
-      if (request.query.kind) conditions.push(eq(templateAssets.kind, request.query.kind));
-      if (request.query.q) {
-        const term = `%${request.query.q.trim()}%`;
-        conditions.push(
-          or(
-            ilike(templateAssets.name, term),
-            ilike(templateAssets.licence, term),
-            ilike(templateAssets.attribution, term),
-          )!,
-        );
-      }
-      const [rows, templateAssetRows] = await Promise.all([
-        db
-          .select()
-          .from(templateAssets)
-          .where(conditions.length > 0 ? and(...conditions) : undefined)
-          .orderBy(desc(templateAssets.createdAt))
-          .limit(200),
-        db.select({ assetIds: templates.assetIds }).from(templates),
-      ]);
-      const usage = new Map<string, number>();
-      for (const template of templateAssetRows) {
-        for (const id of stringArray(template.assetIds)) {
-          usage.set(id, (usage.get(id) ?? 0) + 1);
-        }
-      }
-      reply.header("cache-control", "no-store");
-      return {
-        items: rows.map((row) => ({
-          ...row,
-          usageCount: usage.get(row.id) ?? 0,
-          createdAt: row.createdAt.toISOString(),
-          updatedAt: row.updatedAt.toISOString(),
-        })),
-      };
-    },
-  );
-
-  app.post(
-    "/assets",
-    {
-      schema: {
-        tags: ["admin-assets"],
-        summary: "Register an asset with a licence and optional attribution",
-        body: z.object({
-          name: z.string().min(1).max(160),
-          kind: z.enum(["sticker", "background", "sample_photo", "logo", "font"]),
-          url: assetUrlSchema,
-          mimeType: z.string().min(1).max(120),
-          sizeBytes: z.number().int().nonnegative().default(0),
-          widthPx: z.number().int().positive().nullable().optional(),
-          heightPx: z.number().int().positive().nullable().optional(),
-          licence: z.string().trim().min(1).max(160),
-          licenceUrl: assetUrlSchema.nullable().optional(),
-          attribution: z.string().max(300).nullable().optional(),
-          tags: z.array(z.string().max(40)).max(20).default([]),
-          publicUse: z.boolean().default(true),
-          metadata: z.record(z.string(), z.unknown()).optional(),
-        }),
-        response: { 201: assetSchema, ...problemResponses },
-      },
-    },
-    async (request, reply) => {
-      const db = requireDatabase(app);
-      assertSameOrigin(request);
-      const session = await resolvePrivilegedSession(request, db);
-      const [asset] = await db
-        .insert(templateAssets)
-        .values({
-          name: request.body.name,
-          kind: request.body.kind,
-          url: request.body.url,
-          mimeType: request.body.mimeType,
-          sizeBytes: request.body.sizeBytes,
-          widthPx: request.body.widthPx ?? null,
-          heightPx: request.body.heightPx ?? null,
-          licence: request.body.licence.trim(),
-          licenceUrl: request.body.licenceUrl ?? null,
-          attribution: request.body.attribution ?? null,
-          tags: request.body.tags,
-          publicUse: request.body.publicUse,
-          sanitised: request.body.mimeType.includes("svg"),
-          metadata: request.body.metadata ?? {},
-          createdBy: session.userId,
-        })
-        .returning();
-      if (!asset) throw new HttpError(500, "Could not add the asset.");
-      await writeAudit(db, {
-        actorUserId: session.userId,
-        action: "template.asset.create",
-        entityType: "template_asset",
-        entityId: asset.id,
-        requestId: request.id,
-        after: { name: asset.name, kind: asset.kind, licence: asset.licence },
-      });
-      reply.header("cache-control", "no-store");
-      reply.code(201);
-      return {
-        ...asset,
-        usageCount: 0,
-        createdAt: asset.createdAt.toISOString(),
-        updatedAt: asset.updatedAt.toISOString(),
-      };
-    },
-  );
-
-  app.patch(
-    "/assets/:id",
-    {
-      schema: {
-        tags: ["admin-assets"],
-        summary: "Update asset metadata or archive an asset",
-        params: z.object({ id: z.uuid() }),
-        body: z.object({
-          name: z.string().min(1).max(160).optional(),
-          url: assetUrlSchema.optional(),
-          mimeType: z.string().min(1).max(120).optional(),
-          licence: z.string().trim().min(1).max(160).optional(),
-          licenceUrl: assetUrlSchema.nullable().optional(),
-          attribution: z.string().max(300).nullable().optional(),
-          tags: z.array(z.string().max(40)).max(20).optional(),
-          publicUse: z.boolean().optional(),
-          isActive: z.boolean().optional(),
-          metadata: z.record(z.string(), z.unknown()).optional(),
-        }),
-        response: { 200: assetSchema, ...problemResponses },
-      },
-    },
-    async (request, reply) => {
-      const db = requireDatabase(app);
-      assertSameOrigin(request);
-      const session = await resolvePrivilegedSession(request, db);
-      const [current] = await db
-        .select()
-        .from(templateAssets)
-        .where(eq(templateAssets.id, request.params.id))
-        .limit(1);
-      if (!current) throw new HttpError(404, "Asset not found.");
-      const [updated] = await db
-        .update(templateAssets)
-        .set({
-          ...(request.body.name ? { name: request.body.name } : {}),
-          ...(request.body.url ? { url: request.body.url } : {}),
-          ...(request.body.mimeType ? { mimeType: request.body.mimeType } : {}),
-          ...(request.body.licence ? { licence: request.body.licence.trim() } : {}),
-          ...(request.body.licenceUrl !== undefined ? { licenceUrl: request.body.licenceUrl } : {}),
-          ...(request.body.attribution !== undefined
-            ? { attribution: request.body.attribution }
-            : {}),
-          ...(request.body.tags ? { tags: request.body.tags } : {}),
-          ...(request.body.publicUse !== undefined ? { publicUse: request.body.publicUse } : {}),
-          ...(request.body.isActive !== undefined ? { isActive: request.body.isActive } : {}),
-          ...(request.body.metadata
-            ? { metadata: { ...current.metadata, ...request.body.metadata } }
-            : {}),
-          updatedAt: new Date(),
-        })
-        .where(eq(templateAssets.id, current.id))
-        .returning();
-      if (!updated) throw new HttpError(500, "Could not update the asset.");
-      await writeAudit(db, {
-        actorUserId: session.userId,
-        action: "template.asset.update",
-        entityType: "template_asset",
-        entityId: current.id,
-        requestId: request.id,
-        before: { name: current.name, licence: current.licence, isActive: current.isActive },
-        after: request.body,
-      });
-      const templateRows = await db.select({ assetIds: templates.assetIds }).from(templates);
-      const usageCount = templateRows.filter((row) =>
-        stringArray(row.assetIds).includes(current.id),
-      ).length;
-      reply.header("cache-control", "no-store");
-      return {
-        ...updated,
-        usageCount,
-        createdAt: updated.createdAt.toISOString(),
-        updatedAt: updated.updatedAt.toISOString(),
-      };
-    },
-  );
-
-  app.post(
-    "/assets/sanitise-svg",
-    {
-      schema: {
-        tags: ["admin-assets"],
-        summary: "Sanitise an SVG before registering it as a template asset",
-        body: z.object({ svg: z.string().min(1).max(2_000_000) }),
-        response: {
-          200: z.object({ svg: z.string(), removed: z.array(z.string()) }),
-          ...problemResponses,
-        },
-      },
-    },
-    async (request) => {
-      try {
-        return sanitiseSvg(request.body.svg);
-      } catch (error) {
-        throw new HttpError(400, error instanceof Error ? error.message : "Invalid SVG.");
-      }
-    },
-  );
-
-  app.delete(
-    "/assets/:id",
-    {
-      schema: {
-        tags: ["admin-assets"],
-        summary: "Archive an asset, refusing deletion when a template still uses it",
-        params: z.object({ id: z.uuid() }),
-        response: {
-          200: z.object({ archived: z.boolean(), usageCount: z.number().int() }),
-          ...problemResponses,
-        },
-      },
-    },
-    async (request, reply) => {
-      const db = requireDatabase(app);
-      const admin = await requireAdminMutation(request, db);
-      const [asset] = await db
-        .select()
-        .from(templateAssets)
-        .where(eq(templateAssets.id, request.params.id))
-        .limit(1);
-      if (!asset) throw new HttpError(404, "Asset not found.");
-      const templateRows = await db.select({ assetIds: templates.assetIds }).from(templates);
-      const usageCount = templateRows.filter((row) =>
-        stringArray(row.assetIds).includes(asset.id),
-      ).length;
-      if (usageCount > 0) {
-        await db
-          .update(templateAssets)
-          .set({ isActive: false, updatedAt: new Date() })
-          .where(eq(templateAssets.id, asset.id));
-        await writeAudit(db, {
-          actorUserId: admin.userId,
-          action: "template.asset.archive",
-          entityType: "template_asset",
-          entityId: asset.id,
-          requestId: request.id,
-          metadata: { usageCount, reason: "Still used by templates" },
-        });
-        reply.header("cache-control", "no-store");
-        return { archived: true, usageCount };
-      }
-      await db.delete(templateAssets).where(eq(templateAssets.id, asset.id));
-      await writeAudit(db, {
-        actorUserId: admin.userId,
-        action: "template.asset.delete",
-        entityType: "template_asset",
-        entityId: asset.id,
-        requestId: request.id,
-        before: { name: asset.name, licence: asset.licence },
-      });
-      reply.header("cache-control", "no-store");
-      return { archived: false, usageCount: 0 };
     },
   );
 

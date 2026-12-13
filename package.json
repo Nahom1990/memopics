@@ -45,7 +45,9 @@
     "lighthouse": "node scripts/lighthouse.mjs",
     "test:e2e:phase5": "playwright test -c playwright.phase5.config.ts",
     "test:e2e:phase5b": "playwright test -c playwright.phase5b.config.ts",
-    "audit:geometry": "dotenv -e .env -- tsx apps/api/scripts/audit-element-geometry.mts"
+    "audit:geometry": "dotenv -e .env -- tsx apps/api/scripts/audit-element-geometry.mts",
+    "templates:export": "dotenv -e .env -- tsx apps/api/src/template-cli.ts export",
+    "templates:import": "dotenv -e .env -- tsx apps/api/src/template-cli.ts import"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
