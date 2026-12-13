@@ -48,6 +48,13 @@ export default defineConfig({
       timeout: 120_000,
       env,
     },
+    {
+      command: "pnpm --filter @photobook/worker dev",
+      url: "http://localhost:4100/health",
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env,
+    },
   ],
   projects: [
     {
