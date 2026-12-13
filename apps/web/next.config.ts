@@ -12,9 +12,10 @@ const apiOrigin = new URL(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4
 // Signed thumbnail and upload URLs point directly at object storage. The
 // endpoint must be browser-reachable; in local Docker it differs from the
 // internal MinIO hostname used by the API and worker.
-const storageOrigin = new URL(
+const storageURL = new URL(
   process.env.S3_PUBLIC_ENDPOINT ?? process.env.S3_ENDPOINT ?? "http://localhost:9000",
-).origin;
+);
+const storageOrigin = storageURL.origin;
 const browserOrigins = [...new Set([apiOrigin, storageOrigin])].join(" ");
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -72,6 +73,18 @@ const nextConfig: NextConfig = {
     minimumCacheTTL: 60 * 60 * 24 * 365,
     deviceSizes: [360, 640, 768, 1024, 1280, 1600],
     imageSizes: [64, 96, 128, 256, 384],
+    // Asset-library covers and galleries are signed object-storage URLs.
+    remotePatterns: [
+      {
+        protocol: storageURL.protocol.replace(":", "") as "http" | "https",
+        hostname: storageURL.hostname,
+        port: storageURL.port,
+        pathname: "/**",
+      },
+    ],
+    // Local development and the Playwright suite serve signed storage URLs
+    // from MinIO on a loopback address. Production must use a public endpoint.
+    dangerouslyAllowLocalIP: !isProduction,
   },
   async headers() {
     return [

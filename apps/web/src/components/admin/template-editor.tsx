@@ -31,6 +31,7 @@ import {
 } from "@/components/editor/editor-panels";
 import { EditorTools } from "@/components/editor/editor-tools";
 import {
+  ImagesIcon,
   LayoutIcon,
   PaletteIcon,
   StickerIcon,
@@ -47,9 +48,12 @@ import {
   submitAdminTemplate,
   type AdminTemplateDetail,
   type AdminTemplateVersion,
+  type TemplateAsset,
 } from "@/lib/admin-template-api";
+import { TemplateSamplePanel } from "./template-sample-panel";
 
 const tabs: Array<{ id: EditorPanel; label: string; Icon: typeof LayoutIcon }> = [
+  { id: "images", label: "Images", Icon: ImagesIcon },
   { id: "layouts", label: "Layouts", Icon: LayoutIcon },
   { id: "templates", label: "Themes", Icon: TemplateIcon },
   { id: "backgrounds", label: "Backgrounds", Icon: PaletteIcon },
@@ -76,6 +80,7 @@ function initialDocument(template: AdminTemplateDetail): PhotoBookDocument | nul
 function fakeProject(
   template: AdminTemplateDetail,
   document: PhotoBookDocument | null,
+  assets: TemplateAsset[],
 ): ProjectDetail {
   const config = document
     ? {
@@ -109,7 +114,37 @@ function fakeProject(
     staffMode: false,
     lastStaffEdit: null,
     activity: [],
-    photos: [],
+    photos: assets
+      .filter(
+        (asset) =>
+          asset.kind === "sample_photo" && asset.processingState !== "failed" && asset.isActive,
+      )
+      .map((asset) => ({
+        id: asset.id,
+        state: asset.processingState === "ready" ? ("ready" as const) : ("processing" as const),
+        filename: asset.originalFilename ?? asset.name,
+        width: asset.widthPx,
+        height: asset.heightPx,
+        warnings: [],
+        failureReason: asset.failureReason,
+        thumbUrl: asset.thumbUrl || null,
+        previewUrl: asset.previewUrl || null,
+        createdAt: asset.createdAt,
+        capturedAt: null,
+        blurScore: null,
+        dpi: Object.fromEntries(
+          Object.entries(asset.dpi).flatMap(([key, value]) => {
+            const dpi =
+              typeof value === "number"
+                ? value
+                : value && typeof value === "object" && "dpi" in value
+                  ? Number((value as { dpi?: unknown }).dpi)
+                  : NaN;
+            return Number.isFinite(dpi) && dpi > 0 ? [[key, { dpi, status: "ok" }] as const] : [];
+          }),
+        ),
+        templateAssetId: asset.id,
+      })),
   } as ProjectDetail & { createdAt: string };
 }
 
@@ -130,9 +165,11 @@ function SeverityBadge({ severity }: { severity: "critical" | "warning" | "info"
 export function TemplateEditor({
   template,
   role,
+  assets,
 }: {
   template: AdminTemplateDetail;
   role: "designer" | "admin";
+  assets: TemplateAsset[];
 }) {
   const initialized = useRef(false);
   const saving = useRef(false);
@@ -144,6 +181,7 @@ export function TemplateEditor({
   const panel = useEditorStore((state) => state.panel);
   const setPanel = useEditorStore((state) => state.setPanel);
   const [ready, setReady] = useState(false);
+  const [libraryAssets, setLibraryAssets] = useState(assets);
   const [preflightOpen, setPreflightOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
@@ -361,7 +399,7 @@ export function TemplateEditor({
     );
   }
 
-  const project = fakeProject(template, document);
+  const project = fakeProject(template, document, libraryAssets);
 
   if (isPhone) {
     return (
@@ -550,10 +588,34 @@ export function TemplateEditor({
               aria-labelledby={`template-tab-${panel}`}
               className="flex min-h-0 w-56 flex-col sm:w-64 lg:w-72"
             >
+              {panel === "images" ? (
+                <TemplateSamplePanel
+                  assets={libraryAssets}
+                  onUploaded={(asset) =>
+                    setLibraryAssets((current) => [
+                      asset,
+                      ...current.filter((entry) => entry.id !== asset.id),
+                    ])
+                  }
+                />
+              ) : null}
               {panel === "layouts" ? <LayoutsPanel project={project} /> : null}
               {panel === "templates" ? <TemplatesPanel /> : null}
-              {panel === "backgrounds" ? <BackgroundsPanel /> : null}
-              {panel === "stickers" ? <StickersPanel /> : null}
+              {panel === "backgrounds" ? (
+                <BackgroundsPanel
+                  libraryAssets={libraryAssets.filter(
+                    (asset) => asset.kind === "background" && asset.isActive,
+                  )}
+                />
+              ) : null}
+              {panel === "stickers" ? (
+                <StickersPanel
+                  libraryAssets={libraryAssets.filter(
+                    (asset) =>
+                      (asset.kind === "sticker" || asset.kind === "logo") && asset.isActive,
+                  )}
+                />
+              ) : null}
             </section>
           </aside>
 

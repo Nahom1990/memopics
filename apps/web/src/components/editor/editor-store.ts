@@ -53,6 +53,7 @@ export interface PhotoAssetInput {
   widthPx?: number | null;
   heightPx?: number | null;
   dpi?: number | null;
+  templateAssetId?: string | null;
 }
 
 function toPhotoAsset(photoId: string, input?: PhotoAssetInput): Asset {
@@ -63,6 +64,7 @@ function toPhotoAsset(photoId: string, input?: PhotoAssetInput): Asset {
     widthPx: Math.max(1, Math.round(input?.widthPx ?? 2000)),
     heightPx: Math.max(1, Math.round(input?.heightPx ?? 1500)),
     ...(input?.dpi && input.dpi > 0 ? { dpi: input.dpi } : {}),
+    ...(input?.templateAssetId ? { templateAssetId: input.templateAssetId } : {}),
   };
 }
 
@@ -115,6 +117,7 @@ interface EditorStore {
   addText(content?: string): void;
   addPhoto(photoId: string, asset?: PhotoAssetInput): void;
   addPhotoAt(photoId: string, xMm: number, yMm: number, asset?: PhotoAssetInput): void;
+  placeSampleInSelectedSlot(assetId: string, asset?: PhotoAssetInput): boolean;
   addShape(shape: ShapeElement["shape"]): void;
   addSticker(assetId: string, tint?: string | null): void;
   addStickerAt(assetId: string, xMm: number, yMm: number, tint?: string | null): void;
@@ -675,6 +678,24 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     ) {
       set({ selectedIds: [element.id] });
     }
+  },
+  placeSampleInSelectedSlot(assetId, asset) {
+    const state = get();
+    if (!state.document || state.selectedIds.length !== 1) return false;
+    const elementId = state.selectedIds[0];
+    if (!elementId) return false;
+    const element = [state.document.cover, ...state.document.spreads]
+      .flatMap((spread) => spread.elements)
+      .find((entry) => entry.id === elementId);
+    if (!element || element.type !== "photo-frame" || element.templateSlot !== "photo") {
+      return false;
+    }
+    return state.execute({
+      type: "place-slot-sample",
+      elementId,
+      assetId,
+      asset: toPhotoAsset(assetId, asset),
+    });
   },
   addShape(shape) {
     const state = get();

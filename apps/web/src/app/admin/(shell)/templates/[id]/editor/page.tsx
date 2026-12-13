@@ -5,7 +5,11 @@ import { AdminPageHeader } from "@/components/admin/admin-ui";
 import { TemplateEditorRoot } from "@/components/admin/template-editor-root";
 import { adminApi } from "@/lib/admin-api";
 import { requireStaffShell } from "@/lib/admin-session";
-import type { AdminTemplateDetail } from "@/lib/admin-template-api";
+import type { AdminTemplateDetail, TemplateAsset } from "@/lib/admin-template-api";
+
+interface AssetsResponse {
+  items: TemplateAsset[];
+}
 
 export default async function AdminTemplateEditorPage({
   params,
@@ -14,7 +18,10 @@ export default async function AdminTemplateEditorPage({
 }) {
   const session = await requireStaffShell();
   const { id } = await params;
-  const result = await adminApi<AdminTemplateDetail>(`/v1/admin/templates/${id}`);
+  const [result, assets] = await Promise.all([
+    adminApi<AdminTemplateDetail>(`/v1/admin/templates/${id}`),
+    adminApi<AssetsResponse>("/v1/admin/assets?limit=500"),
+  ]);
 
   if (!result.ok || !result.data) {
     return (
@@ -39,5 +46,11 @@ export default async function AdminTemplateEditorPage({
     );
   }
 
-  return <TemplateEditorRoot template={result.data} role={session.role} />;
+  return (
+    <TemplateEditorRoot
+      template={result.data}
+      role={session.role}
+      assets={assets.data?.items ?? []}
+    />
+  );
 }

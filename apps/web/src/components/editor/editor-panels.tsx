@@ -27,6 +27,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useCopy } from "@/components/client-copy";
+import type { TemplateAsset } from "@/lib/admin-template-api";
 import {
   deletePhoto,
   recordEvent,
@@ -82,6 +83,7 @@ function photoAssetInput(photo: ProjectPhoto) {
     ...(photo.width ? { widthPx: photo.width } : {}),
     ...(photo.height ? { heightPx: photo.height } : {}),
     ...(dpis.length > 0 ? { dpi: Math.max(...dpis) } : {}),
+    ...(photo.templateAssetId ? { templateAssetId: photo.templateAssetId } : {}),
   };
 }
 
@@ -954,9 +956,10 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
   );
 }
 
-export function BackgroundsPanel() {
+export function BackgroundsPanel({ libraryAssets = [] }: { libraryAssets?: TemplateAsset[] }) {
   const t = useCopy("editor");
   const document = useEditorStore((state) => state.document);
+  const addPhoto = useEditorStore((state) => state.addPhoto);
   const view = useEditorStore((state) => state.view);
   const setBackground = useEditorStore((state) => state.setBackground);
   const spread = useEditorStore((state) =>
@@ -1159,6 +1162,50 @@ export function BackgroundsPanel() {
           </div>
         </section>
 
+        {libraryAssets.length > 0 ? (
+          <section>
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
+              Library backgrounds
+            </h3>
+            <p className="mt-1 text-[10px] text-ink-500">
+              Licensed template assets. They are added as a full-bleed photo layer and do not enter
+              customer photo libraries.
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {libraryAssets.map((asset) => (
+                <button
+                  key={asset.id}
+                  type="button"
+                  className="overflow-hidden rounded-lg border border-line text-left hover:border-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                  onClick={() =>
+                    addPhoto(asset.id, {
+                      widthPx: asset.widthPx,
+                      heightPx: asset.heightPx,
+                      templateAssetId: asset.id,
+                    })
+                  }
+                  title={`${asset.name} · ${asset.licence}`}
+                >
+                  <span className="block h-12 bg-surface-muted">
+                    {asset.thumbUrl || asset.previewUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={asset.thumbUrl || asset.previewUrl}
+                        alt=""
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : null}
+                  </span>
+                  <span className="block truncate px-2 py-1 text-[10px] font-medium text-ink-700">
+                    {asset.name}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
         <section className="space-y-2 rounded-lg bg-surface-muted p-3">
           <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
             {t("editBackground")}
@@ -1208,9 +1255,10 @@ export function BackgroundsPanel() {
   );
 }
 
-export function StickersPanel() {
+export function StickersPanel({ libraryAssets = [] }: { libraryAssets?: TemplateAsset[] }) {
   const t = useCopy("editor");
   const addSticker = useEditorStore((state) => state.addSticker);
+  const addPhoto = useEditorStore((state) => state.addPhoto);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<(typeof stickerCategories)[number]>("all");
   const [tint, setTint] = useState("#be185d");
@@ -1289,6 +1337,51 @@ export function StickersPanel() {
             ))}
           </ul>
         )}
+
+        {libraryAssets.length > 0 ? (
+          <section className="mt-4">
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
+              Library stickers and logos
+            </h3>
+            <p className="mt-1 text-[10px] text-ink-500">
+              Licensed template assets. Add one as an image layer; the publish check records its
+              licence.
+            </p>
+            <ul className="mt-2 grid grid-cols-3 gap-2">
+              {libraryAssets.map((asset) => (
+                <li key={asset.id}>
+                  <button
+                    type="button"
+                    className="block w-full rounded-lg border border-line bg-surface-raised p-1.5 hover:border-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                    onClick={() =>
+                      addPhoto(asset.id, {
+                        widthPx: asset.widthPx,
+                        heightPx: asset.heightPx,
+                        templateAssetId: asset.id,
+                      })
+                    }
+                    title={`${asset.name} · ${asset.licence}`}
+                  >
+                    {asset.thumbUrl || asset.previewUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={asset.thumbUrl || asset.previewUrl}
+                        alt=""
+                        className="mx-auto h-12 w-12 object-contain"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span className="flex h-12 items-center justify-center text-[10px] text-ink-500">
+                        {asset.processingState}
+                      </span>
+                    )}
+                    <span className="sr-only">{asset.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
       </div>
       <p className="border-t border-line p-3 text-[11px] leading-relaxed text-ink-600">
         {t("stickerDragHint")}

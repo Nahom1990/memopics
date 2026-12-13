@@ -24,6 +24,8 @@ export interface ProjectPhoto {
   capturedAt: string | null;
   blurScore: number | null;
   dpi: Record<string, { dpi: number; status: string }>;
+  /** Template-mode samples map back to a licensed asset-library record. */
+  templateAssetId?: string | null;
 }
 
 export interface ProjectSummary {

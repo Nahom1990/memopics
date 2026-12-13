@@ -33,6 +33,10 @@ const serverEnvSchema = z
       (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
       z.url().optional(),
     ),
+    ASSET_URL_IMPORT_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
     DATABASE_URL: z.url(),
     AUTH_URL: z.url(),
     AUTH_SECRET: z.string().min(32),

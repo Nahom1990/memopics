@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 
-import type { AdminTemplateDetail } from "@/lib/admin-template-api";
+import type { AdminTemplateDetail, TemplateAsset } from "@/lib/admin-template-api";
 
 const TemplateEditor = dynamic(
   () => import("./template-editor").then((module) => module.TemplateEditor),
@@ -21,9 +21,11 @@ const TemplateEditor = dynamic(
 export function TemplateEditorRoot({
   template,
   role,
+  assets,
 }: {
   template: AdminTemplateDetail;
   role: "designer" | "admin";
+  assets: TemplateAsset[];
 }) {
-  return <TemplateEditor template={template} role={role} />;
+  return <TemplateEditor template={template} role={role} assets={assets} />;
 }

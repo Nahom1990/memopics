@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 
 import { AdminNotice, AdminPageHeader } from "@/components/admin/admin-ui";
 import { ConfirmSubmitButton } from "@/components/admin/confirm-submit-button";
+import { TemplateMediaFields } from "@/components/admin/template-media-fields";
 import { adminApi } from "@/lib/admin-api";
 import { requireStaffShell } from "@/lib/admin-session";
 import type {
@@ -44,7 +45,32 @@ async function updateTemplateAction(id: string, formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
   const slug = String(formData.get("slug") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
-  const coverImageUrl = String(formData.get("coverImageUrl") ?? "").trim();
+  const coverAssetId = String(formData.get("coverAssetId") ?? "").trim();
+  const coverAlt = String(formData.get("coverAlt") ?? "").trim();
+  const coverFocusX = Math.round(Number(formData.get("coverFocusX") ?? 50));
+  const coverFocusY = Math.round(Number(formData.get("coverFocusY") ?? 50));
+  const galleryAssets = (() => {
+    try {
+      const value = JSON.parse(String(formData.get("galleryAssets") ?? "[]")) as unknown;
+      if (!Array.isArray(value)) return [];
+      return value
+        .filter(
+          (entry): entry is { assetId: string; alt: string; focusX: number; focusY: number } =>
+            Boolean(entry) &&
+            typeof entry === "object" &&
+            typeof (entry as { assetId?: unknown }).assetId === "string" &&
+            typeof (entry as { alt?: unknown }).alt === "string",
+        )
+        .map((entry) => ({
+          assetId: entry.assetId,
+          alt: entry.alt.trim(),
+          focusX: Math.max(0, Math.min(100, Math.round(Number(entry.focusX ?? 50)))),
+          focusY: Math.max(0, Math.min(100, Math.round(Number(entry.focusY ?? 50)))),
+        }));
+    } catch {
+      return [];
+    }
+  })();
   const currency = String(formData.get("currency") ?? "ETB")
     .trim()
     .toUpperCase();
@@ -69,17 +95,26 @@ async function updateTemplateAction(id: string, formData: FormData) {
       `/admin/templates/${id}?error=Page%20limits%20must%20satisfy%204%20%3C%3D%20min%20%3C%3D%20max.`,
     );
   }
+  if (galleryAssets.some((entry) => !entry.alt)) {
+    redirect(`/admin/templates/${id}?error=Every%20gallery%20image%20needs%20alt%20text.`);
+  }
+  if (coverAssetId && !coverAlt) {
+    redirect(`/admin/templates/${id}?error=Add%20alt%20text%20for%20the%20cover%20image.`);
+  }
   body.name = name;
   body.slug = slug;
   body.description = description || null;
-  if (coverImageUrl) body.coverImageUrl = coverImageUrl;
+  body.coverAssetId = coverAssetId || null;
+  body.coverAlt = coverAlt || null;
+  body.coverFocusX = Number.isFinite(coverFocusX) ? coverFocusX : 50;
+  body.coverFocusY = Number.isFinite(coverFocusY) ? coverFocusY : 50;
+  body.galleryAssets = galleryAssets;
   body.currency = currency;
   body.translationKey = translationKey || null;
   body.priceFromMinor = priceFromMinor;
   body.minPages = minPages;
   body.maxPages = maxPages;
   body.tags = lines(formData.get("tags"));
-  body.gallery = lines(formData.get("gallery"));
   body.availableSizes = lines(formData.get("availableSizes"));
   body.availableBindings = lines(formData.get("availableBindings"));
   body.groupIds = formData.getAll("groupIds").map(String).filter(Boolean);
@@ -222,6 +257,12 @@ export default async function AdminTemplateDetailPage({
             >
               Open editor
             </Link>
+            <a
+              href={`/admin/templates/export?templateId=${template.id}`}
+              className="inline-flex min-h-11 items-center rounded-md border border-line px-4 text-sm font-medium text-ink-900 hover:bg-surface-muted"
+            >
+              Export package
+            </a>
             <Link
               href="/admin/templates"
               className="inline-flex min-h-11 items-center rounded-md border border-line px-4 text-sm font-medium text-ink-900 hover:bg-surface-muted"
@@ -267,15 +308,6 @@ export default async function AdminTemplateDetailPage({
                   maxLength={2000}
                   defaultValue={template.description ?? ""}
                   className="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm"
-                />
-              </label>
-              <label className="text-sm font-medium text-ink-800 sm:col-span-2">
-                Cover image URL
-                <input
-                  name="coverImageUrl"
-                  maxLength={2000}
-                  defaultValue={template.coverImageUrl}
-                  className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm"
                 />
               </label>
               <label className="text-sm font-medium text-ink-800">
@@ -370,16 +402,17 @@ export default async function AdminTemplateDetailPage({
                   className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm"
                 />
               </label>
-              <label className="text-sm font-medium text-ink-800 sm:col-span-2">
-                Gallery image URLs
-                <textarea
-                  name="gallery"
-                  rows={3}
-                  defaultValue={template.gallery.join("\n")}
-                  className="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm"
-                />
-              </label>
             </div>
+
+            <TemplateMediaFields
+              assets={assets.data?.items ?? []}
+              initialCoverAssetId={template.coverAssetId}
+              initialCoverAlt={template.coverAlt}
+              initialCoverFocusX={template.coverFocusX}
+              initialCoverFocusY={template.coverFocusY}
+              initialGalleryAssets={template.galleryAssets}
+              {...(template.coverAssetId ? {} : { legacyCoverUrl: template.coverImageUrl })}
+            />
 
             <fieldset className="rounded-lg border border-line p-3">
               <legend className="px-1 text-sm font-semibold text-ink-900">Catalog groups</legend>
@@ -457,10 +490,11 @@ export default async function AdminTemplateDetailPage({
             <div className="relative aspect-[4/5] overflow-hidden rounded-lg border border-line bg-surface-muted">
               <Image
                 src={template.coverImageUrl}
-                alt={`${template.name} cover`}
+                alt={template.coverAlt ?? `${template.name} cover`}
                 fill
                 sizes="(min-width: 1024px) 22rem, 100vw"
                 className="object-cover"
+                style={{ objectPosition: `${template.coverFocusX}% ${template.coverFocusY}%` }}
               />
             </div>
             <dl className="mt-4 space-y-2 text-sm">

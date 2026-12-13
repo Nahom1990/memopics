@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 
 import { AdminNotice, AdminPageHeader } from "@/components/admin/admin-ui";
 import { ConfirmSubmitButton } from "@/components/admin/confirm-submit-button";
+import { TemplatePackageTools } from "@/components/admin/template-package-tools";
 import { adminApi } from "@/lib/admin-api";
 import { requireStaffShell } from "@/lib/admin-session";
 import type { AdminTemplateSummary } from "@/lib/admin-template-api";
@@ -473,6 +474,8 @@ export default async function AdminTemplatesPage({
           ) : null}
         </>
       )}
+
+      <TemplatePackageTools />
     </div>
   );
 }

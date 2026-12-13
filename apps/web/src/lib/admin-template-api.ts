@@ -34,6 +34,13 @@ export interface AdminTemplateVersionDocument extends AdminTemplateVersion {
   document: PhotoBookDocument;
 }
 
+export interface TemplateGalleryAsset {
+  assetId: string;
+  alt: string;
+  focusX: number;
+  focusY: number;
+}
+
 export interface AdminTemplateSummary {
   id: string;
   key: string;
@@ -41,6 +48,11 @@ export interface AdminTemplateSummary {
   name: string;
   description: string | null;
   coverImageUrl: string;
+  coverAssetId: string | null;
+  coverAlt: string | null;
+  coverFocusX: number;
+  coverFocusY: number;
+  galleryAssets: TemplateGalleryAsset[];
   priceFromMinor: number;
   currency: string;
   status: "draft" | "published" | "unpublished" | "archived";
@@ -72,11 +84,44 @@ export interface AdminTemplateDetail extends AdminTemplateSummary {
   published: AdminTemplateVersionDocument | null;
 }
 
+export interface AssetUsageRef {
+  id: string;
+  name: string;
+  slug: string;
+  status: "draft" | "published" | "unpublished" | "archived";
+}
+
+export interface AssetUsage {
+  count: number;
+  published: AssetUsageRef[];
+  templates: AssetUsageRef[];
+}
+
+export interface AssetWarning {
+  code: string;
+  message: string;
+}
+
+export interface AssetDerivative {
+  bucket: string;
+  key: string;
+  mimeType: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+}
+
 export interface TemplateAsset {
   id: string;
   name: string;
-  kind: "sticker" | "background" | "sample_photo" | "logo" | "font";
+  kind: "sticker" | "background" | "sample_photo" | "logo" | "font" | "cover_image";
   url: string;
+  thumbUrl: string;
+  previewUrl: string;
+  cardUrl: string;
+  editUrl: string;
+  socialUrl: string;
+  originalUrl: string | null;
   mimeType: string;
   sizeBytes: number;
   widthPx: number | null;
@@ -84,15 +129,254 @@ export interface TemplateAsset {
   licence: string;
   licenceUrl: string | null;
   attribution: string | null;
-  tags: unknown[];
+  source: string | null;
+  tags: string[];
   publicUse: boolean;
   sanitised: boolean;
+  processingState: "uploading" | "processing" | "ready" | "failed";
+  currentVersion: number;
+  failureReason: string | null;
+  dpi: Record<string, unknown>;
+  warnings: AssetWarning[];
+  sanitisedRemoved: string[];
+  originalFilename: string | null;
+  storageBucket: string | null;
+  storageKey: string | null;
+  detectedMimeType: string | null;
+  checksumSha256: string | null;
+  derivatives: Record<string, AssetDerivative>;
   metadata: Record<string, unknown>;
-  usageCount: number;
+  usage: AssetUsage;
+  usageCount?: number;
   isActive: boolean;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AssetVersion {
+  id: string;
+  version: number;
+  originalFilename: string;
+  mimeType: string;
+  sizeBytes: number;
+  widthPx: number | null;
+  heightPx: number | null;
+  checksumSha256: string | null;
+  warnings: AssetWarning[];
+  dpi: Record<string, unknown>;
+  metadata: Record<string, unknown>;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface AssetUploadInit {
+  assetId: string;
+  uploadId: string;
+  version: number;
+  key: string;
+  partSizeBytes: number;
+  totalParts: number;
+  expiresAt: string;
+  parts: Array<{ partNumber: number; sizeBytes: number; url: string }>;
+}
+
+export interface IncompleteAssetUpload {
+  uploadId: string;
+  assetId: string;
+  name: string;
+  kind: TemplateAsset["kind"];
+  version: number;
+  filename: string;
+  sizeBytes: number;
+  partSizeBytes: number;
+  totalParts: number;
+  expiresAt: string;
+  uploadedParts: number[];
+  thumbUrl: string;
+  processingState: TemplateAsset["processingState"];
+}
+
+export interface TemplatePackagePreview {
+  dryRun: boolean;
+  templates: Array<{
+    sourceId: string;
+    slug: string;
+    name: string;
+    action: "create" | "rename" | "skip";
+    nextSlug: string;
+    assetCount: number;
+  }>;
+  assets: { created: number; reused: number; missingFiles: number };
+  warnings: string[];
+  createdTemplateIds: string[];
+}
+
+function assetQueryString(query: {
+  kind?: string;
+  q?: string;
+  tag?: string;
+  licence?: string;
+  usage?: "used" | "unused";
+  includeArchived?: boolean;
+  limit?: number;
+}): string {
+  const params = new URLSearchParams();
+  if (query.kind) params.set("kind", query.kind);
+  if (query.q) params.set("q", query.q);
+  if (query.tag) params.set("tag", query.tag);
+  if (query.licence) params.set("licence", query.licence);
+  if (query.usage) params.set("usage", query.usage);
+  if (query.includeArchived) params.set("includeArchived", "true");
+  if (query.limit) params.set("limit", String(query.limit));
+  return params.size > 0 ? `?${params.toString()}` : "";
+}
+
+export async function fetchAdminAssets(
+  query: {
+    kind?: string;
+    q?: string;
+    tag?: string;
+    licence?: string;
+    usage?: "used" | "unused";
+    includeArchived?: boolean;
+    limit?: number;
+  } = {},
+): Promise<{ items: TemplateAsset[]; total: number }> {
+  return request(`/v1/admin/assets${assetQueryString(query)}`);
+}
+
+export async function fetchAdminAsset(
+  id: string,
+): Promise<{ asset: TemplateAsset; versions: AssetVersion[] }> {
+  return request(`/v1/admin/assets/${id}`);
+}
+
+export async function initAssetUpload(input: {
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  name: string;
+  kind: TemplateAsset["kind"];
+  licence: string;
+  licenceType?: string;
+  licenceUrl?: string | null;
+  attribution?: string | null;
+  source?: string | null;
+  tags: string[];
+  publicUse: boolean;
+}): Promise<AssetUploadInit> {
+  return request("/v1/admin/assets/uploads", { method: "POST", body: input });
+}
+
+export async function initAssetReplace(
+  assetId: string,
+  input: { filename: string; mimeType: string; sizeBytes: number },
+): Promise<AssetUploadInit> {
+  return request(`/v1/admin/assets/${assetId}/uploads`, { method: "POST", body: input });
+}
+
+export async function signAssetUploadParts(
+  uploadId: string,
+  partNumbers: number[],
+): Promise<{ parts: AssetUploadInit["parts"]; uploadedParts: number[] }> {
+  return request(`/v1/admin/assets/uploads/${uploadId}/parts`, {
+    method: "POST",
+    body: { partNumbers },
+  });
+}
+
+export async function completeAssetUpload(
+  uploadId: string,
+  parts: Array<{ partNumber: number; etag: string }>,
+): Promise<{ assetId: string; uploadId: string; version: number; processingState: "processing" }> {
+  return request(`/v1/admin/assets/uploads/${uploadId}/complete`, {
+    method: "POST",
+    body: { parts },
+  });
+}
+
+export async function abortAssetUpload(
+  uploadId: string,
+): Promise<{ aborted: true; assetId: string }> {
+  return request(`/v1/admin/assets/uploads/${uploadId}/abort`, { method: "POST", body: {} });
+}
+
+export async function fetchIncompleteAssetUploads(): Promise<{ items: IncompleteAssetUpload[] }> {
+  return request("/v1/admin/assets/uploads");
+}
+
+export async function updateAdminAsset(
+  id: string,
+  input: {
+    name?: string;
+    kind?: TemplateAsset["kind"];
+    licence?: string;
+    licenceUrl?: string | null;
+    attribution?: string | null;
+    source?: string | null;
+    tags?: string[];
+    publicUse?: boolean;
+    isActive?: boolean;
+    metadata?: Record<string, unknown>;
+  },
+): Promise<TemplateAsset> {
+  return request(`/v1/admin/assets/${id}`, { method: "PATCH", body: input });
+}
+
+export async function deleteAdminAsset(
+  id: string,
+  override = false,
+): Promise<{ archived: boolean; deleted: boolean; usage: AssetUsage }> {
+  return request(`/v1/admin/assets/${id}${override ? "?override=true" : ""}`, {
+    method: "DELETE",
+  });
+}
+
+export async function importAdminAssetUrl(input: {
+  url: string;
+  name: string;
+  kind: TemplateAsset["kind"];
+  licence: string;
+  licenceUrl?: string | null;
+  attribution?: string | null;
+  source?: string | null;
+  tags: string[];
+  publicUse: boolean;
+}): Promise<TemplateAsset> {
+  return request("/v1/admin/assets/import-url", { method: "POST", body: input });
+}
+
+async function requestForm<T>(path: string, form: FormData): Promise<T> {
+  const response = await fetch(apiUrl(path), {
+    method: "POST",
+    credentials: "include",
+    body: form,
+    cache: "no-store",
+  });
+  const body = (await response.json().catch(() => null)) as unknown;
+  if (!response.ok) {
+    throw new Error(messageFrom(body, `Request failed (${response.status})`));
+  }
+  return body as T;
+}
+
+export async function previewTemplatePackage(
+  file: File,
+  conflictPolicy: "rename" | "skip" | "fail" = "rename",
+): Promise<TemplatePackagePreview> {
+  const form = new FormData();
+  form.set("package", file);
+  return requestForm(`/v1/admin/templates/import/preview?conflictPolicy=${conflictPolicy}`, form);
+}
+
+export async function importTemplatePackageFile(
+  file: File,
+  conflictPolicy: "rename" | "skip" | "fail" = "rename",
+): Promise<TemplatePackagePreview> {
+  const form = new FormData();
+  form.set("package", file);
+  return requestForm(`/v1/admin/templates/import?conflictPolicy=${conflictPolicy}`, form);
 }
 
 export interface AdminProject {
@@ -215,6 +499,11 @@ export async function updateAdminTemplate(
     slug?: string;
     description?: string | null;
     coverImageUrl?: string;
+    coverAssetId?: string | null;
+    coverAlt?: string | null;
+    coverFocusX?: number;
+    coverFocusY?: number;
+    galleryAssets?: TemplateGalleryAsset[];
     priceFromMinor?: number;
     currency?: string;
     seriesId?: string;
@@ -363,51 +652,6 @@ export async function previewAdminTemplate(
     body: input,
   });
   return { ...result, document: migrateDocument(result.document) };
-}
-
-export async function sanitiseAdminSvg(svg: string) {
-  return request<{ svg: string; removed: string[] }>("/v1/admin/assets/sanitise-svg", {
-    method: "POST",
-    body: { svg },
-  });
-}
-
-export async function deleteAdminAsset(id: string) {
-  return request<{ archived: boolean; usageCount: number }>(`/v1/admin/assets/${id}`, {
-    method: "DELETE",
-  });
-}
-
-export async function fetchAdminAssets(query: { kind?: string; q?: string } = {}) {
-  const params = new URLSearchParams();
-  if (query.kind) params.set("kind", query.kind);
-  if (query.q) params.set("q", query.q);
-  const suffix = params.size > 0 ? `?${params.toString()}` : "";
-  return request<{ items: TemplateAsset[] }>(`/v1/admin/assets${suffix}`);
-}
-
-export async function createAdminAsset(input: {
-  name: string;
-  kind: TemplateAsset["kind"];
-  url: string;
-  mimeType: string;
-  licence: string;
-  licenceUrl?: string | null;
-  attribution?: string | null;
-  tags?: string[];
-}) {
-  return request<TemplateAsset>("/v1/admin/assets", { method: "POST", body: input });
-}
-
-export async function updateAdminAsset(
-  id: string,
-  input: Partial<Pick<TemplateAsset, "name" | "url" | "mimeType" | "licence" | "isActive">> & {
-    licenceUrl?: string | null;
-    attribution?: string | null;
-    tags?: string[];
-  },
-) {
-  return request<TemplateAsset>(`/v1/admin/assets/${id}`, { method: "PATCH", body: input });
 }
 
 export async function fetchAdminProjects(query: { q?: string } = {}) {
