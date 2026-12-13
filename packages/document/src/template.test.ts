@@ -111,4 +111,51 @@ describe("template documents", () => {
       issues.some((issue) => issue.code === "no-photo-slots" && issue.severity === "critical"),
     ).toBe(true);
   });
+  it("never copies template sample assets into a customer project", () => {
+    const template = templateDocument();
+    const frame = template.cover.elements.find(
+      (element) => element.type === "photo-frame" && element.templateSlot === "photo",
+    );
+    if (!frame || frame.type !== "photo-frame") throw new Error("Missing photo slot");
+    frame.photoId = "sample-asset";
+    frame.templatePhotoSlot = {
+      ...(frame.templatePhotoSlot ?? {
+        orientation: "any",
+        role: "standard",
+        priority: 0,
+        mayBeEmpty: true,
+        samplePhotoId: null,
+        sampleAssetId: null,
+      }),
+      sampleAssetId: "sample-asset",
+      samplePhotoId: "sample-asset",
+    };
+    template.assets["sample-asset"] = {
+      photoId: "sample-asset",
+      originalKey: "",
+      editKey: "",
+      widthPx: 2000,
+      heightPx: 1500,
+      templateAssetId: "sample-asset",
+    };
+
+    const filled = fillTemplateDocument(template, {
+      projectId: "project-empty",
+      title: "No photos yet",
+      config,
+      now: "2026-12-11T10:00:00.000Z",
+      photos: [],
+    });
+    const frames = [filled.cover, ...filled.spreads]
+      .flatMap((spread) => spread.elements)
+      .filter((element) => element.type === "photo-frame");
+    expect(frames.every((entry) => entry.photoId === null)).toBe(true);
+    expect(
+      frames.every(
+        (entry) =>
+          !entry.templatePhotoSlot?.sampleAssetId && !entry.templatePhotoSlot?.samplePhotoId,
+      ),
+    ).toBe(true);
+    expect(filled.assets).toEqual({});
+  });
 });

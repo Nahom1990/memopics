@@ -282,7 +282,28 @@ export function fillTemplateDocumentResult(
   base.createdAt = now;
   base.updatedAt = now;
   base.milestones = [];
+  // Sample photos are authoring aids. They are registered as template assets
+  // and must never be copied into a customer's photo library or rendered in
+  // their book, even when the customer has no photos yet.
+  const templateAssetKeys = new Set(
+    Object.entries(base.assets)
+      .filter(([, asset]) => Boolean(asset.templateAssetId))
+      .map(([key]) => key),
+  );
   base.assets = {};
+  for (const spread of [base.cover, ...base.spreads]) {
+    for (const element of spread.elements) {
+      if (element.type !== "photo-frame") continue;
+      if (element.photoId && templateAssetKeys.has(element.photoId)) element.photoId = null;
+      if (element.templatePhotoSlot) {
+        element.templatePhotoSlot = {
+          ...element.templatePhotoSlot,
+          samplePhotoId: null,
+          sampleAssetId: null,
+        };
+      }
+    }
+  }
   base.cover.spineWidthMm = coverWrapMm({
     size: base.product.size,
     binding: base.product.binding,

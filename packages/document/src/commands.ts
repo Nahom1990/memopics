@@ -125,6 +125,12 @@ export type DocumentCommand =
       style: Partial<TextStyle>;
     }
   | {
+      type: "place-slot-sample";
+      elementId: string;
+      assetId: string;
+      asset?: Asset;
+    }
+  | {
       type: "update-photo";
       elementId: string;
       photoId?: string | null;
@@ -597,6 +603,24 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       }
       return;
     }
+    case "place-slot-sample": {
+      const { element } = findElement(document, command.elementId);
+      if (element.type !== "photo-frame" || element.templateSlot !== "photo") {
+        throw new CommandError("Choose a photo slot first.");
+      }
+      element.photoId = command.assetId;
+      ensurePhotoAsset(document, command.assetId, command.asset);
+      element.templatePhotoSlot = {
+        orientation: "any",
+        role: "standard",
+        priority: 0,
+        mayBeEmpty: true,
+        samplePhotoId: null,
+        ...(element.templatePhotoSlot ?? {}),
+        sampleAssetId: command.assetId,
+      };
+      return;
+    }
     case "update-photo": {
       const { element } = findElement(document, command.elementId);
       if (element.type !== "photo-frame") throw new CommandError("That element is not a photo.");
@@ -829,6 +853,7 @@ export function applyPatches(document: PhotoBookDocument, patches: Patch[]): Pho
 export const commandLabels: Record<DocumentCommand["type"], string> = {
   "add-element": "Add element",
   "add-elements": "Add elements",
+  "place-slot-sample": "Place sample photo",
   "move-elements": "Move",
   "set-element-rect": "Transform",
   "rotate-element": "Rotate",
