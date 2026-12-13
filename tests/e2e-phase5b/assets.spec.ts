@@ -244,6 +244,12 @@ test("uploads assets, authors template media, publishes and round-trips a packag
 
   await page.goto("/admin/templates");
   await page.getByText("Create a template draft").click();
+  const createForm = page
+    .locator("form")
+    .filter({ has: page.getByRole("button", { name: "Create draft and open editor" }) });
+  await createForm.locator('select[name="seriesId"]').selectOption({
+    label: "World Heritage (world-heritage)",
+  });
   await page.getByLabel("Name", { exact: true }).fill(templateName);
   await page.getByLabel("Slug (optional)").fill(templateSlug);
   await page.getByLabel("Price from (ETB minor units)").fill("189900");

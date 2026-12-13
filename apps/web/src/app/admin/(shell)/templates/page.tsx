@@ -19,7 +19,13 @@ interface TemplatesResponse {
 
 interface TaxonomyResponse {
   groups: Array<{ id: string; name: string; kind: "group" | "subgroup" }>;
-  series: Array<{ id: string; name: string }>;
+  series: Array<{
+    id: string;
+    key: string;
+    slug: string;
+    name: string;
+    isActive: boolean;
+  }>;
 }
 
 function formatDate(value: string): string {
@@ -35,7 +41,7 @@ async function createTemplateAction(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
   const slug = String(formData.get("slug") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
-  const seriesSlug = String(formData.get("seriesSlug") ?? "custom").trim() || "custom";
+  const seriesId = String(formData.get("seriesId") ?? "").trim();
   const rawPrice = Number(formData.get("priceFromMinor") ?? 0);
   const priceFromMinor = Number.isFinite(rawPrice) && rawPrice >= 0 ? Math.round(rawPrice) : 0;
   if (!name) redirect("/admin/templates?error=Give%20the%20template%20a%20name.");
@@ -46,7 +52,7 @@ async function createTemplateAction(formData: FormData) {
       name,
       ...(slug ? { slug } : {}),
       ...(description ? { description } : {}),
-      seriesSlug,
+      ...(seriesId ? { seriesId } : {}),
       priceFromMinor,
     },
   });
@@ -136,6 +142,13 @@ export default async function AdminTemplatesPage({
   ]);
   const nextParams = new URLSearchParams(params);
   if (result.data?.nextCursor) nextParams.set("cursor", result.data.nextCursor);
+  const series = taxonomy.data?.series ?? [];
+  const defaultSeriesId = (
+    series.find((entry) => entry.slug === "custom" && entry.isActive) ??
+    series.find((entry) => entry.slug === "custom") ??
+    series.find((entry) => entry.isActive) ??
+    series[0]
+  )?.id;
 
   return (
     <div className="space-y-7">
@@ -171,14 +184,28 @@ export default async function AdminTemplatesPage({
               className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm"
             />
           </label>
-          <label className="text-sm font-medium text-ink-800">
-            Series slug or key
-            <input
-              name="seriesSlug"
-              defaultValue="custom"
-              className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm"
-            />
-          </label>
+          <div>
+            <label className="text-sm font-medium text-ink-800">
+              Series
+              <select
+                name="seriesId"
+                required
+                aria-describedby="template-series-help"
+                defaultValue={defaultSeriesId ?? ""}
+                className="mt-1 min-h-11 w-full rounded-md border border-line bg-white px-3 text-sm"
+              >
+                {series.length === 0 ? <option value="">No series available</option> : null}
+                {series.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.name} ({entry.slug}){entry.isActive ? "" : " — inactive"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p id="template-series-help" className="mt-1 text-xs text-ink-600">
+              Choose an existing catalog series. Create a new series under Catalog groups first.
+            </p>
+          </div>
           <label className="text-sm font-medium text-ink-800">
             Price from (ETB minor units)
             <input
