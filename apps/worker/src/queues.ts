@@ -2,15 +2,24 @@ import { getDatabase } from "@photobook/db";
 import {
   CLEANUP_QUEUE,
   PHOTO_QUEUE,
+  TEMPLATE_ASSET_QUEUE,
   type CleanupJobData,
   type PhotoJobData,
+  type TemplateAssetJobData,
 } from "@photobook/projects";
-import { projects, photos, uploadSessions } from "@photobook/db/schema";
+import {
+  projects,
+  photos,
+  templateAssetUploads,
+  templateAssets,
+  uploadSessions,
+} from "@photobook/db/schema";
 import { and, eq, isNotNull, isNull, lt, ne } from "drizzle-orm";
 import { Queue, Worker, type ConnectionOptions, type Job } from "bullmq";
 
 import { workerEnv } from "./env";
 import { processPhotoWithTimeout } from "./image-pipeline";
+import { processTemplateAssetWithTimeout } from "./template-asset-pipeline";
 import {
   derivativesBucket,
   originalsBucket,
@@ -70,6 +79,56 @@ export async function sweep(log: WorkerLog): Promise<void> {
     .where(and(eq(photos.state, "processing"), lt(photos.processingStartedAt, reaperBefore)))
     .returning({ id: photos.id });
   if (reaped.length > 0) log.warn({ count: reaped.length }, "reaped stuck photo jobs");
+
+  const reapedAssets = await db
+    .update(templateAssets)
+    .set({
+      processingState: "failed",
+      failureReason: "Asset processing took too long. Retry the upload in a moment.",
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(templateAssets.processingState, "processing"),
+        lt(templateAssets.updatedAt, reaperBefore),
+      ),
+    )
+    .returning({ id: templateAssets.id });
+  if (reapedAssets.length > 0) log.warn({ count: reapedAssets.length }, "reaped stuck asset jobs");
+
+  const expiredAssetUploads = await db
+    .select()
+    .from(templateAssetUploads)
+    .where(
+      and(
+        ne(templateAssetUploads.state, "completed"),
+        ne(templateAssetUploads.state, "aborted"),
+        lt(templateAssetUploads.expiresAt, new Date()),
+      ),
+    );
+  for (const upload of expiredAssetUploads) {
+    await storage
+      .abortMultipartUpload({
+        bucket: upload.bucket,
+        key: upload.objectKey,
+        uploadId: upload.s3UploadId,
+      })
+      .catch(() => undefined);
+    await db
+      .update(templateAssetUploads)
+      .set({ state: "expired", updatedAt: new Date() })
+      .where(eq(templateAssetUploads.id, upload.id));
+    await db
+      .update(templateAssets)
+      .set({
+        processingState: "failed",
+        failureReason: "This upload expired before it finished. Upload the file again.",
+        updatedAt: new Date(),
+      })
+      .where(
+        and(eq(templateAssets.id, upload.assetId), eq(templateAssets.processingState, "uploading")),
+      );
+  }
 
   const expiredUploads = await db
     .select({ session: uploadSessions, photoId: photos.id })
@@ -179,6 +238,34 @@ export function startWorkers(log: WorkerLog): RunningWorkers | null {
     );
   });
 
+  const assetWorker = new Worker<TemplateAssetJobData>(
+    TEMPLATE_ASSET_QUEUE,
+    async (job: Job<TemplateAssetJobData>) => {
+      const result = await processTemplateAssetWithTimeout(job.data, { db });
+      log.info(
+        { assetId: job.data.assetId, version: job.data.version, state: result.state },
+        "template asset processed",
+      );
+      return result;
+    },
+    {
+      connection: options,
+      concurrency: workerEnv.WORKER_CONCURRENCY,
+      lockDuration: workerEnv.IMAGE_TIMEOUT_MS + 30_000,
+      maxStalledCount: 2,
+    },
+  );
+  const assetDlq = new Queue("luma-template-asset-dlq", { connection: options });
+  assetWorker.on("failed", (job, error) => {
+    if (!job) return;
+    log.error({ assetId: job.data.assetId, err: error }, "template asset job failed");
+    void assetDlq.add(
+      "dead-template-asset",
+      { ...job.data, failedReason: error.message },
+      { removeOnComplete: { age: 30 * 24 * 3600 } },
+    );
+  });
+
   const cleanupWorker = new Worker<CleanupJobData>(
     CLEANUP_QUEUE,
     async (job) => {
@@ -214,8 +301,10 @@ export function startWorkers(log: WorkerLog): RunningWorkers | null {
     close: async () => {
       await Promise.all([
         photoWorker.close(),
+        assetWorker.close(),
         cleanupWorker.close(),
         dlq.close(),
+        assetDlq.close(),
         cleanupQueue.close(),
       ]);
     },
