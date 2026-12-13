@@ -50,6 +50,22 @@ export const templateAssetKindEnum = pgEnum("template_asset_kind", [
   "sample_photo",
   "logo",
   "font",
+  "cover_image",
+]);
+
+export const templateAssetProcessingStateEnum = pgEnum("template_asset_processing_state", [
+  "uploading",
+  "processing",
+  "ready",
+  "failed",
+]);
+
+export const templateAssetUploadStateEnum = pgEnum("template_asset_upload_state", [
+  "initiated",
+  "uploading",
+  "completed",
+  "aborted",
+  "expired",
 ]);
 
 export const projectStatusEnum = pgEnum("project_status", ["draft", "archived"]);
@@ -311,6 +327,13 @@ export const templates = pgTable(
     name: text("name").notNull(),
     description: text("description"),
     coverImageUrl: text("cover_image_url").notNull(),
+    coverAssetId: uuid("cover_asset_id").references((): AnyPgColumn => templateAssets.id, {
+      onDelete: "set null",
+    }),
+    coverAlt: text("cover_alt"),
+    coverFocusX: integer("cover_focus_x").default(50).notNull(),
+    coverFocusY: integer("cover_focus_y").default(50).notNull(),
+    galleryAssets: jsonb("gallery_assets").$type<unknown[]>().default([]).notNull(),
     priceFromMinor: integer("price_from_minor").notNull(),
     currency: char("currency", { length: 3 }).default("ETB").notNull(),
     status: templateStatusEnum("status").default("published").notNull(),
@@ -407,6 +430,20 @@ export const templateAssets = pgTable(
     tags: jsonb("tags").$type<unknown[]>().default([]).notNull(),
     publicUse: boolean("public_use").default(true).notNull(),
     sanitised: boolean("sanitised").default(false).notNull(),
+    source: text("source"),
+    originalFilename: text("original_filename"),
+    storageBucket: text("storage_bucket"),
+    storageKey: text("storage_key"),
+    detectedMimeType: text("detected_mime_type"),
+    checksumSha256: text("checksum_sha256"),
+    processingState: templateAssetProcessingStateEnum("processing_state")
+      .default("ready")
+      .notNull(),
+    currentVersion: integer("current_version").default(1).notNull(),
+    failureReason: text("failure_reason"),
+    dpi: jsonb("dpi").$type<Record<string, unknown>>().default({}).notNull(),
+    warnings: jsonb("warnings").$type<unknown[]>().default([]).notNull(),
+    derivatives: jsonb("derivatives").$type<Record<string, unknown>>().default({}).notNull(),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}).notNull(),
     isActive: boolean("is_active").default(true).notNull(),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
@@ -416,12 +453,73 @@ export const templateAssets = pgTable(
   (table) => [
     index("template_assets_kind_active_idx").on(table.kind, table.isActive),
     index("template_assets_created_at_idx").on(table.createdAt),
+    index("template_assets_processing_state_idx").on(table.processingState),
     check("template_assets_size_nonnegative", sql`${table.sizeBytes} >= 0`),
     check(
       "template_assets_dimensions_positive",
       sql`(${table.widthPx} IS NULL OR ${table.widthPx} > 0) AND (${table.heightPx} IS NULL OR ${table.heightPx} > 0)`,
     ),
     check("template_assets_licence_present", sql`length(btrim(${table.licence})) > 0`),
+    check("template_assets_version_positive", sql`${table.currentVersion} > 0`),
+  ],
+);
+
+export const templateAssetVersions = pgTable(
+  "template_asset_versions",
+  {
+    id: id(),
+    assetId: uuid("asset_id")
+      .notNull()
+      .references(() => templateAssets.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    originalFilename: text("original_filename").notNull(),
+    bucket: text("bucket").notNull(),
+    objectKey: text("object_key").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).default(0).notNull(),
+    widthPx: integer("width_px"),
+    heightPx: integer("height_px"),
+    checksumSha256: text("checksum_sha256"),
+    derivatives: jsonb("derivatives").$type<Record<string, unknown>>().default({}).notNull(),
+    warnings: jsonb("warnings").$type<unknown[]>().default([]).notNull(),
+    dpi: jsonb("dpi").$type<Record<string, unknown>>().default({}).notNull(),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}).notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("template_asset_versions_asset_version_unique").on(table.assetId, table.version),
+    index("template_asset_versions_asset_created_idx").on(table.assetId, table.createdAt),
+    check("template_asset_versions_version_positive", sql`${table.version} > 0`),
+  ],
+);
+
+export const templateAssetUploads = pgTable(
+  "template_asset_uploads",
+  {
+    id: id(),
+    assetId: uuid("asset_id")
+      .notNull()
+      .references(() => templateAssets.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    s3UploadId: text("s3_upload_id").notNull(),
+    bucket: text("bucket").notNull(),
+    objectKey: text("object_key").notNull(),
+    partSizeBytes: bigint("part_size_bytes", { mode: "number" }).notNull(),
+    totalParts: integer("total_parts").notNull(),
+    declaredSizeBytes: bigint("declared_size_bytes", { mode: "number" }).notNull(),
+    declaredMimeType: text("declared_mime_type").notNull(),
+    state: templateAssetUploadStateEnum("state").default("initiated").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    index("template_asset_uploads_asset_idx").on(table.assetId),
+    index("template_asset_uploads_state_expires_idx").on(table.state, table.expiresAt),
+    check("template_asset_uploads_version_positive", sql`${table.version} > 0`),
+    check("template_asset_uploads_parts_positive", sql`${table.totalParts} > 0`),
   ],
 );
 
@@ -775,6 +873,8 @@ export const schema = {
   templateGroups,
   templateVersions,
   templateAssets,
+  templateAssetVersions,
+  templateAssetUploads,
   siteSettings,
   projects,
   projectProductConfigs,
@@ -801,6 +901,8 @@ export type Series = typeof series.$inferSelect;
 export type Template = typeof templates.$inferSelect;
 export type TemplateVersion = typeof templateVersions.$inferSelect;
 export type TemplateAsset = typeof templateAssets.$inferSelect;
+export type TemplateAssetVersion = typeof templateAssetVersions.$inferSelect;
+export type TemplateAssetUpload = typeof templateAssetUploads.$inferSelect;
 export type SiteSetting = typeof siteSettings.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type ProjectProductConfig = typeof projectProductConfigs.$inferSelect;
