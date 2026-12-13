@@ -19,11 +19,13 @@ const sessionToken = randomBytes(32).toString("base64url");
 let client: Client;
 let userId: string;
 
-async function expectNoSeriousAxe(page: Page) {
+async function expectNoSeriousAxe(page: Page, selector?: string) {
   let lastError: unknown;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      const results = await new AxeBuilder({ page }).analyze();
+      const builder = new AxeBuilder({ page });
+      if (selector) builder.include(selector);
+      const results = await builder.analyze();
       const serious = results.violations.filter(
         (violation) => violation.impact === "serious" || violation.impact === "critical",
       );
@@ -53,6 +55,13 @@ async function signIn(page: Page, cookieValue: string) {
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin\/2fa\/setup$/);
   const key = page.locator("code");
+  try {
+    await expect(key).not.toHaveText("Preparing…", { timeout: 10_000 });
+  } catch {
+    // The dev API can restart while the first page compiles; retry the enrol
+    // request once instead of treating a transient startup as a test failure.
+    await page.reload();
+  }
   await expect(key).not.toHaveText("Preparing…", { timeout: 30_000 });
   const secret = (await key.innerText()).trim();
   const untilNextWindow = 30_000 - (Date.now() % 30_000);
@@ -264,11 +273,13 @@ test("uploads assets, authors template media, publishes and round-trips a packag
   await expect(sampleButton).toBeVisible();
   await sampleButton.click();
   await expect(page.getByText("1 element selected")).toBeVisible();
+  await expectNoSeriousAxe(page, "#template-panel-images");
   await page.screenshot({
     path: "docs/screenshots/phase-5b/template-samples-1280.png",
     fullPage: true,
   });
   await page.setViewportSize({ width: 768, height: 1024 });
+  await expectNoSeriousAxe(page, "#template-panel-images");
   await page.screenshot({
     path: "docs/screenshots/phase-5b/template-samples-768.png",
     fullPage: true,
