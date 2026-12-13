@@ -40,15 +40,15 @@ operator.
 
 ## 3. The admin shell
 
-| Section        | What it does                                                                                                                                                                     |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboard      | Template counts by status, recent template edits, recent customer projects and catalog items needing attention.                                                                  |
-| Templates      | Filter/sort by status, series, group or featured; inspect thumbnails, usage and last editor; bulk unpublish/archive/restore; open the editor, metadata form and version history. |
-| Catalog groups | Rename and reorder storefront groups and series. Admins can hide a group or series without deleting its templates.                                                               |
-| Assets         | Register reusable photos, backgrounds, stickers, logos and fonts with a licence, attribution and public-use flag; archive/delete with usage guards.                              |
-| Projects       | Search customer projects and open one in the editor as a designer or admin. Every staff open is audited.                                                                         |
-| Users          | Admin-only. Invite staff, change roles, disable/enable accounts, reset 2FA.                                                                                                      |
-| Audit log      | Admin-only. Filter who changed what, when, entity and request id.                                                                                                                |
+| Section        | What it does                                                                                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Dashboard      | Template counts by status, recent template edits, recent customer projects and catalog items needing attention.                                                                      |
+| Templates      | Filter/sort by status, series, group or featured; inspect thumbnails, usage and last editor; bulk unpublish/archive/restore; open the editor, metadata form and version history.     |
+| Catalog groups | Rename and reorder storefront groups and series. Admins can hide a group or series without deleting its templates.                                                                   |
+| Assets         | Upload reusable photos, cover images, backgrounds, stickers, logos and fonts with a licence, attribution and public-use flag; search, filter, bulk-tag and delete with usage guards. |
+| Projects       | Search customer projects and open one in the editor as a designer or admin. Every staff open is audited.                                                                             |
+| Users          | Admin-only. Invite staff, change roles, disable/enable accounts, reset 2FA.                                                                                                          |
+| Audit log      | Admin-only. Filter who changed what, when, entity and request id.                                                                                                                    |
 
 The sidebar hides admin-only sections from designers. Designers can read the
 dashboard, draft templates, submit them for review, manage assets and help with
@@ -102,7 +102,12 @@ id. Give that request id to a developer when investigating an incident.
    slug, series, starting price and page configuration, then **Create draft and
    open editor**.
 2. Template mode starts from a blank document based on that configuration.
-   Use the normal editor tools to lay out the cover and spreads.
+   Use the normal editor tools to lay out the cover and spreads. Open **Images**
+   to upload licensed template sample photos. Select a photo slot before
+   clicking a sample to place it in that slot, or drag the sample onto a frame.
+   Library stickers, logos and backgrounds appear in the Backgrounds and
+   Stickers panels and are added as image layers. Sample files never enter
+   customer photo libraries.
 3. Mark photo and text elements as slots:
    - Open **Slot tools** in the right panel.
    - Select an element, choose **Photo slot** or **Text slot**, and give it a
@@ -135,11 +140,12 @@ id. Give that request id to a developer when investigating an incident.
     published version and history remain) or **Archive** (removed from normal
     lists; restorable later). Select several templates and use the bulk bar for
     unpublish, archive or restore.
-11. Open **Catalog details** to edit name, slug, description, cover/gallery
-    URLs, price, currency, series, catalog groups, tags, sizes, bindings, page
-    limits, translation key and licensed assets. Create a variant to duplicate
-    the template as a new draft and rewrite its title/place/accents in one
-    step.
+11. Open **Catalog details** to edit name, slug, description, price, currency,
+    series, catalog groups, tags, sizes, bindings, page limits, translation key
+    and licensed assets. Choose a cover image and gallery images from the asset
+    library, add alt text, drag gallery images into order and set the cover
+    focus point. Create a variant to duplicate the template as a new draft and
+    rewrite its title/place/accents in one step.
 
 Publishing, rollback, price changes and visibility changes require an admin and
 a recent step-up verification. If the prompt appears, enter a fresh code and
@@ -164,19 +170,87 @@ retry the action.
 admins can hide them. Hiding does not delete templates or change existing
 projects.
 
-**Assets** is the licensed library for reusable template material. Every asset
-needs a licence. Add a licence URL and attribution when they apply. Set
-**public use** only when the asset may appear in customer books; publishing
-blocks non-public or unlicensed linked assets. SVGs are sanitised before
-registration. Deleting an asset that a template still uses archives it instead
-and leaves the record. Do not register material you cannot license for customer
-books.
+### Upload files
+
+**Assets** is the licensed library for reusable template material. Drag files
+onto the library or choose **Choose files**. JPEG, PNG, WebP, HEIC and SVG are
+accepted. Photos default to a 50 MB limit and SVG to 2 MB; the operator can
+change these limits. HEIC is converted to JPEG.
+
+The upload dialog asks for a shared licence, tags, source and attribution for
+the whole batch. The name is prefilled from each filename. You can pause,
+resume, retry or cancel individual files. The dialog shows progress and any
+low-DPI or small-image warning. When processing finishes, open an asset to edit
+its metadata individually. Select several assets and use the bulk bar to apply a
+licence, tags or public-use permission.
+
+Every asset needs a licence. Add a licence URL, source and attribution when they
+apply. Set **public use** only when the asset may appear in customer books;
+publishing blocks missing, unlicensed, archived or non-public linked assets.
+Do not upload material you cannot license for customer books.
+
+### SVG files
+
+SVG is sanitised on the server before it is stored or served. Scripts, event
+handlers, `foreignObject`, external references, style blocks and unsafe CSS are
+removed. The asset detail page lists what was removed. Invalid or oversized SVG
+is rejected. Do not upload SVG that depends on external fonts, images or
+scripts; the sanitised result is what customers will see.
+
+### Find, replace and delete
+
+Use search plus the kind, tag, licence and used/unused filters. Each card shows
+**used in N templates**. Open the asset to see the templates and signed preview.
+
+**Replace** uploads a new version while keeping the asset id. The old preview
+stays available if processing fails. The new version becomes current only after
+it processes successfully, and every version remains in the audit history.
+
+Deleting an asset used by a published template is blocked. An admin can override
+the guard, which archives the asset instead of breaking published books.
+Draft-only references are cleaned before a hard delete. Archived assets cannot
+be selected in a template until restored.
+
+## 9. Move templates between environments
+
+### Export
+
+Use **Export package** on a template detail page, **Export all published** on the
+Templates page, or the CLI:
+
+```bash
+pnpm templates:export --template checkerboard-memories --out ./packages
+pnpm templates:export --published --out ./packages
+```
+
+The zip contains the template JSON, theme, referenced asset files, licence
+metadata and a manifest with format versions and SHA-256 checksums. Keep the zip
+with the release or hand it to the production operator.
+
+### Import
+
+On **Templates**, choose the package zip, select the slug-conflict policy
+(`rename`, `skip` or `fail`) and choose **Validate and preview**. Review the
+templates and assets that will be created, then choose **Import as drafts**.
+Nothing is published by import. Published templates are never overwritten
+silently. Assets with matching checksums are reused.
+
+CLI equivalent:
+
+```bash
+pnpm templates:import ./packages/checkerboard-memories.zip --dry-run
+pnpm templates:import ./packages/checkerboard-memories.zip --conflict-policy rename
+```
+
+Local builds can export only the templates they need and import them into
+production. Asset files and licences travel with the templates, so the same
+publish checks apply.
 
 **Catalog groups** and **Catalog details** changes are audited. Price, series,
 group, featured and visibility changes require an admin step-up, including when
 created from a variant.
 
-## 9. Open a customer project
+## 10. Open a customer project
 
 1. Open **Projects** and search by project title or owner email.
 2. Choose **Open project**. The editor opens with staff access and shows a
@@ -194,7 +268,7 @@ Every staff open is written to the audit log with the actor, role, owner and
 project id. Customer-facing activity omits staff emails. Do not open customer
 projects for browsing; open only when support or design work requires it.
 
-## 10. If you lose your authenticator
+## 11. If you lose your authenticator
 
 - Use one of your saved recovery codes at the verification screen. It is
   consumed immediately.
@@ -204,7 +278,7 @@ projects for browsing; open only when support or design work requires it.
   create a second admin. Follow the operator's documented database recovery
   procedure; do not add a shared admin account as a workaround.
 
-## 11. Troubleshooting
+## 12. Troubleshooting
 
 | Symptom                                              | What to check                                                                                                                        |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -216,3 +290,7 @@ projects for browsing; open only when support or design work requires it.
 | Publish says warnings need confirmation              | Open the preflight list, review each warning and check the acknowledgement before publishing again.                                  |
 | “Save a draft before publishing”                     | The draft was already published and a later save failed. Edit or save the template once, then publish.                               |
 | A customer book looks older than the template        | Existing books keep their starting version by design. Start a new project to use the latest published version.                       |
+| Upload starts then fails                             | Check the API/worker logs and MinIO. Large files need all multipart parts; paused uploads can be resumed on the same device.         |
+| “That file type isn't supported”                     | The server checks file contents, not just the extension. Re-export as JPEG, PNG, WebP, HEIC or SVG.                                  |
+| Publish says a cover or gallery alt text is missing  | Add alt text for the cover and every gallery image in **Catalog details**, then publish again.                                       |
+| An asset cannot be deleted                           | It is used by a published template. Archive it or ask an admin for the explicit override.                                            |

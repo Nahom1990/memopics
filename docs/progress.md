@@ -1818,9 +1818,10 @@ tests, build, Phase 5B e2e and performance checks) is recorded below.
   secret-authenticated route and audits the action. Version diffs, rollback and
   destructive confirmations are available.
 - Asset registry supports licensed CDN URLs, public-use/usage tracking,
-  archive/delete guards and server-side SVG sanitisation. Direct binary upload
-  is deliberately deferred to the Phase 7 renderer/media pipeline; the
-  supported path is URL registration.
+  archive/delete guards and server-side SVG sanitisation. At the 2026-12-12
+  gate, direct binary upload was deliberately deferred to the Phase 7
+  renderer/media pipeline; the 2026-12-13 asset-upload completion below
+  supersedes that decision and makes direct multipart upload the primary path.
 - Admin list pagination is tested against 500 templates under a 2 s budget.
   Screenshots at 768/1280 are under `docs/screenshots/phase-5b/`.
 
@@ -1874,13 +1875,150 @@ tests, build, Phase 5B e2e and performance checks) is recorded below.
 - Template previews store deterministic descriptors (cover/gallery/spread), not
   rendered images. The Phase 7 renderer can materialise cached WebP previews
   without changing the published-version contract.
-- Template assets are registered by licensed CDN URL (with SVG sanitisation);
-  direct binary upload is deferred to the renderer/media pipeline.
+- Template assets were originally registered by licensed CDN URL with SVG
+  sanitisation. Direct binary upload is now implemented; the remaining
+  follow-up is a public CDN signing scheme for production derivatives
+  (Phase 10) and backfilling binaries for legacy URL-only assets.
 - `scripts/template-perf.mjs` proves the deterministic 100-photo fill path. A
   full browser 20-spread fps trace remains part of the Phase 7 performance gate.
 
+### Phase 5B asset-upload completion (2026-12-13)
+
+#### Findings
+
+- The previous Phase 5B gate left direct binary upload to the Phase 7 media
+  pipeline. Owner feedback made uploads a current requirement, so 5B now owns
+  the asset binary lifecycle rather than treating URL registration as the
+  primary path.
+- Template covers, galleries, sample photos and document-embedded library
+  images need to be first-class asset records. Tracking only a CDN URL lost
+  licence, public-use, derivative and replace-version guarantees at publish
+  time.
+- Private originals plus short-lived signed derivatives are sufficient for
+  local and initial production use. A public CDN is a deployment decision, not
+  a prerequisite for the asset model.
+- Three integration defects surfaced during end-to-end verification: Next.js
+  rejected signed MinIO URLs without a remote image pattern, package export
+  collected document asset references only from drafts (published-only
+  templates dropped samples), and customer auto-fill depended on stripping
+  template sample photos from the authored document.
+
+#### Changes
+
+- Added migration `0009_asset_uploads` for upload sessions, immutable asset
+  versions, content checksums, detected MIME type, storage keys/buckets,
+  processing state, warnings, DPI, derivatives and current version. The down
+  migration restores the legacy URL fields.
+- Added a hardened shared SVG pipeline (`packages/projects`) for script/event
+  handler/`foreignObject`/external-reference/unsafe-CSS removal, plus raster
+  magic-byte detection and HEIC/HEIF conversion with `heic-convert`.
+- Added a worker template-asset pipeline: originals are validated and stored
+  privately, EXIF orientation is applied, sRGB conversion and derivatives run,
+  DPI warnings are recorded, SVG previews are generated, and version state is
+  only promoted after processing succeeds. Failed replacements keep the
+  previous ready version and preview.
+- Added presigned multipart upload init/complete/abort/replace endpoints,
+  asset CRUD/list/search/filter/usage endpoints, server-side URL import with
+  SSRF/size/type checks, staff-only authorization, rate/quota guards and audit
+  events for upload, edit, replace and delete. Customers receive 403 for
+  library reads.
+- Added `documentAssetIds`/`cleanAssetFromDocument` usage scanning across draft
+  and published documents (`templateAssetId`/`sampleAssetId`). Hard delete
+  cleans draft-only references; live published usage is blocked unless an
+  explicit override archives the asset.
+- Added cover/gallery asset fields, focus/alt validation, signed
+  cover/gallery/detail media resolution and publish preflight checks for
+  missing licences, non-public assets, missing cover alt text and empty gallery
+  alt text.
+- Added package export/import with JSON, theme, asset binaries, licence data
+  and a checksummed manifest; import validates the manifest/checksum/schema/
+  licence state, previews conflicts and creates drafts only under
+  `rename`/`skip`/`fail` policies. Export now uses the draft-or-published
+  operating version so published-only sample references are included.
+- Added `pnpm templates:export` and `pnpm templates:import` CLI commands plus
+  admin package-tools UI and the web download proxy.
+- Added the admin asset library and upload dialog: multi-file drag/drop,
+  progress, retry, cancel, pause/resume via IndexedDB, per-file and bulk
+  metadata, SVG removed-item display, filters, multi-select, replace,
+  delete/archive warnings and “used in N templates”.
+- Added template detail cover/gallery picker, drag order, required alt text,
+  cover focus/crop and asset upload; template-mode Images tray sample upload,
+  licence prompt/bulk apply and click-to-place; library sticker/logo/background
+  panels; sample photos are stripped before customer auto-fill.
+- Added Next image remote patterns for the configured storage origin and
+  enabled loopback storage URLs only outside production for local development
+  and Playwright.
+- Updated `docs/admin-guide.md`, added ADR 0029, and added Playwright coverage
+  for uploads, SVG sanitisation, filters/bulk licence, template media and
+  package round-trip.
+
+#### Results
+
+- `pnpm format:check`, `pnpm lint` and `pnpm typecheck`: pass.
+- `pnpm test`: pass. API 75 passed / 3 skipped, document 100, web 82, worker 14,
+  db 6 passed / 1 skipped, projects 30, auth 28, UI 22, config 14, layout 7,
+  pricing 15, storage 10.
+- `pnpm test:postgres`: PostgreSQL 16 migration/seed/rollback and API
+  integration pass. The new MinIO asset test covers multipart upload, worker
+  derivatives, signed access and customer denial.
+- `pnpm build`: API, worker and Next.js production builds pass.
+- `pnpm test:e2e:phase5b`: all three specs pass, including the new assets spec:
+  10 mixed JPEG/PNG/WebP/SVG drag-drop uploads, progress, SVG cleaning display,
+  unsupported-file rejection, bulk licence/tag/public-use, filters, template
+  cover/gallery with alt/focus, template sample upload and placement, publish,
+  signed storefront cover rendering at 1280/768 and export/import preview.
+  New screens are axe-clean and screenshots are under
+  `docs/screenshots/phase-5b/`.
+- `pnpm lighthouse`: all four budgets pass.
+- Migration `0009_asset_uploads` is reversible; the migration test now rolls
+  through all nine migrations.
+
+#### Known issues
+
+- Legacy URL-only assets export as manifest records without a binary file.
+  Import reports them as missing files rather than fetching the remote URL.
+  Library assets uploaded through the new flow include their originals.
+- HEIC/HEIF support depends on the installed `heic-convert`/libheif build.
+  Unsupported HEIF variants fail during processing and keep the previous
+  version, rather than being silently accepted.
+- Production derivatives still use direct short-lived signed storage URLs.
+  A public CDN signing scheme remains a Phase 10 deployment decision.
+- Large package imports are processed in one request with size/count limits;
+  there is no resumable package upload yet.
+
+#### Ambiguities requiring confirmation
+
+- “Public-template permission” is implemented as the asset-level public-use
+  flag plus licence validation at publish. There is no separate
+  public-template-only flag.
+- Bulk “shared licence” is applied at upload time and can be changed later
+  through bulk asset edits; per-asset overrides remain possible.
+- Replace keeps the asset id and current version visible until the new binary
+  has processed successfully. A failed replacement leaves the old preview and
+  version active by design.
+- Deleting an asset used only by draft templates cleans those references before
+  hard delete. Deleting an asset used by any published template is blocked
+  unless an admin explicitly archives it.
+
+#### Original Phase 5B requirements implemented differently or not fully met
+
+- Direct uploads were previously deferred to Phase 7; they are now implemented
+  in Phase 5B as the primary upload path. URL import remains an advanced
+  server-side fetch that copies into storage.
+- No public CDN is introduced. Originals remain private and derivatives use
+  short-lived signed URLs, as recorded in ADR 0029.
+- Customer mode does not expose the staff asset library as a picker. Library
+  assets are selected only while authoring a template; customers use the
+  resulting template document/theme.
+- Legacy URL-only assets do not round-trip their binaries through packages.
+  Only assets with stored originals are included as files.
+- Template sample photos are authoring aids, not customer assets. They are
+  removed from the document before customer auto-fill and are covered by a
+  document regression test.
+
 ## Changelog
 
+- **2026-12-13** — Phase 5B asset-upload completion: direct multipart uploads, private originals and signed derivatives, raster/SVG pipelines, asset library UI, template cover/gallery/sample media, package export/import CLI and UI, ADR 0029, admin guide, MinIO integration test, Playwright assets spec and the full gate. Phase 6 not started.
 - **2026-12-12** — Phase 5B complete: 5B.3–5B.7 delivered (template model/versioning, template editor, management, storefront auto-fill and designer project access), reversible migration verified, docs/screenshots updated and the full Phase 5B gate run. Phase 6 not started.
 - **2026-12-12** — Re-scoped Phase 5B into the owner's 5B.1–5B.7 sequence. 5B.1–5B.2 are complete; 5B.3–5B.7 are audited as partial and remain before Phase 6.
 - **2026-12-11** — Initial Phase 5B slice: secure staff identity and shell, immutable template versioning, template-mode editor with slots/locks/publish/rollback, licensed asset library, catalog group controls, designer project access, published storefront flip-through, deterministic project auto-fill, ADR 0023, permission matrix and Phase 5B screenshots.
