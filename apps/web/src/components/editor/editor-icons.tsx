@@ -150,6 +150,12 @@ export const CircleIcon = (props: SVGProps<SVGSVGElement>) => (
     <circle cx="12" cy="12" r="8" />
   </Icon>
 );
+export const FullPhotoIcon = (props: SVGProps<SVGSVGElement>) => (
+  <Icon {...props}>
+    <path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" />
+    <rect x="8" y="8" width="8" height="8" rx="1" />
+  </Icon>
+);
 export const QrIcon = (props: SVGProps<SVGSVGElement>) => (
   <Icon {...props}>
     <rect x="3" y="3" width="6" height="6" />

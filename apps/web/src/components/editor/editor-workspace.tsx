@@ -27,6 +27,7 @@ import {
   fetchDocument,
   fetchProject,
   problemMessage,
+  loadPrintSettings,
   saveDocument,
   type ProjectDetail,
   type SavedDocument,
@@ -188,7 +189,16 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
     refetchOnWindowFocus: false,
   });
 
+  const printSettingsQuery = useQuery({
+    queryKey: ["print-settings"],
+    queryFn: loadPrintSettings,
+    retry: 1,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+
   useEffect(() => {
+    if (printSettingsQuery.isPending) return;
     if (!projectQuery.data || documentQuery.isLoading) return;
     if (initialized.current === projectId) return;
     initialized.current = projectId;
@@ -247,11 +257,18 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
 
     baseRevisionRef.current = baseRevision;
     needsSaveRef.current = pending;
-    useEditorStore.getState().initialize(projectId, chosen);
+    useEditorStore.getState().initialize(projectId, chosen, projectQuery.data?.title ?? null);
     writeLocalSnapshot(projectId, chosen, pending);
     if (!pending) setSaveStatus("saved");
     else setSaveStatus(navigator.onLine ? "unsaved" : "offline");
-  }, [documentQuery.data, documentQuery.isLoading, projectId, projectQuery.data, setSaveStatus]);
+  }, [
+    documentQuery.data,
+    documentQuery.isLoading,
+    printSettingsQuery.isPending,
+    projectId,
+    projectQuery.data,
+    setSaveStatus,
+  ]);
 
   const flushSave = useCallback(
     async (force = false) => {
@@ -281,9 +298,20 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
         });
         baseRevisionRef.current = saved.revision;
         needsSaveRef.current = false;
-        useEditorStore.getState().markSavedDocument(saved.document);
-        writeLocalSnapshot(projectId, saved.document, false);
-        setSaveStatus("saved");
+        const current = useEditorStore.getState();
+        if (current.document === snapshot) {
+          current.markSavedDocument(saved.document);
+          writeLocalSnapshot(projectId, saved.document, false);
+          setSaveStatus("saved");
+        } else {
+          // Edits landed while the request was in flight. Keep them, record the
+          // newly saved document as the patch base, and queue the next save.
+          current.markSavedBase(saved.document);
+          needsSaveRef.current = true;
+          writeLocalSnapshot(projectId, current.document ?? saved.document, true);
+          setSaveStatus(navigator.onLine ? "unsaved" : "offline");
+          if (navigator.onLine) current.requestSave();
+        }
       } catch (cause) {
         if (cause instanceof DocumentConflictError) {
           setConflict({ remote: cause.remote, currentRevision: cause.currentRevision });

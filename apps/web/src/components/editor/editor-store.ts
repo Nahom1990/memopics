@@ -6,6 +6,7 @@ import {
   createId,
   coverGeometry,
   interiorGeometry,
+  mmToPoints,
   pagesPerSpread,
   photoElement,
   qrCodeElement,
@@ -70,6 +71,8 @@ function toPhotoAsset(photoId: string, input?: PhotoAssetInput): Asset {
 
 interface EditorStore {
   projectId: string | null;
+  /** Project/template title used by quick actions such as Spine text. */
+  title: string | null;
   document: PhotoBookDocument | null;
   history: DocumentHistory | null;
   historyItems: HistoryItem[];
@@ -93,7 +96,7 @@ interface EditorStore {
   previewLowQuality: boolean;
   adjustmentPreview: { elementIds: string[]; adjustments: Partial<PhotoAdjustments> } | null;
   cropDraft: { elementId: string; crop: Crop } | null;
-  initialize(projectId: string, document: PhotoBookDocument): void;
+  initialize(projectId: string, document: PhotoBookDocument, title?: string | null): void;
   execute(command: DocumentCommand, label?: string): boolean;
   replaceDocument(document: PhotoBookDocument, label: string): boolean;
   undo(): void;
@@ -117,6 +120,12 @@ interface EditorStore {
   addText(content?: string): void;
   addPhoto(photoId: string, asset?: PhotoAssetInput): void;
   addPhotoAt(photoId: string, xMm: number, yMm: number, asset?: PhotoAssetInput): void;
+  showFullPhoto(elementId: string): void;
+  addSpineText(content?: string): boolean;
+  setTextReadingDirection(
+    elementId: string,
+    direction: "horizontal" | "top-to-bottom" | "bottom-to-top",
+  ): void;
   placeSampleInSelectedSlot(assetId: string, asset?: PhotoAssetInput): boolean;
   addShape(shape: ShapeElement["shape"]): void;
   addSticker(assetId: string, tint?: string | null): void;
@@ -176,8 +185,9 @@ interface EditorStore {
   duplicateSpread(): void;
   removeSpread(): void;
   moveSpread(toIndex: number): void;
-  setBackground(background: Background): void;
+  setBackground(background: Background, target?: "whole" | "back" | "spine" | "front"): void;
   markSavedDocument(document: PhotoBookDocument): void;
+  markSavedBase(document: PhotoBookDocument): void;
   replaceDocumentFromServer(document: PhotoBookDocument): void;
   requestSave(): void;
   setSaveStatus(status: SaveStatus, message?: string | null): void;
@@ -205,7 +215,13 @@ function targetRects(
 ): Array<{ x: number; y: number; width: number; height: number }> {
   if (target.kind === "cover") {
     const geometry = coverGeometry(document);
-    return target.sides.map((side) => (side === "back" ? geometry.backRect : geometry.frontRect));
+    return target.sides.map((side) =>
+      side === "back"
+        ? geometry.backRect
+        : side === "spine"
+          ? geometry.spineRect
+          : geometry.frontRect,
+    );
   }
   const geometry = interiorGeometry(document);
   return target.pages
@@ -331,8 +347,51 @@ function currentSpreadId(state: Pick<EditorStore, "document" | "view">): string 
   return currentSpread(state)?.id ?? null;
 }
 
+/**
+ * Fit a photo at its natural aspect ratio inside the target page or spread.
+ * Insertions use at most 60% of each axis and never exceed the page.
+ */
+function fittedPhotoSize(
+  document: PhotoBookDocument,
+  view: EditorView,
+  asset: Asset | undefined,
+  pageMode: boolean,
+  activePage: number,
+  lastClickedPage: number | null,
+): { w: number; h: number } {
+  const aspect =
+    asset && asset.heightPx > 0 ? Math.max(0.05, asset.widthPx / asset.heightPx) : 4 / 3;
+  let maxW: number;
+  let maxH: number;
+  if (view.kind === "cover") {
+    const geometry = coverGeometry(document);
+    maxW = geometry.frontRect.width * 0.6;
+    maxH = geometry.frontRect.height * 0.6;
+  } else {
+    const spread = document.spreads[view.index];
+    const geometry = interiorGeometry(document);
+    if (!spread?.pages.some((page) => page.endPaper) && !pageMode) {
+      maxW = geometry.spreadWidthMm * 0.6;
+      maxH = geometry.spreadHeightMm * 0.6;
+    } else {
+      const requested = pageMode ? activePage : (lastClickedPage ?? 0);
+      const page =
+        geometry.pageRects[Math.max(0, Math.min(geometry.pageRects.length - 1, requested))];
+      maxW = (page?.width ?? geometry.pageWidthMm) * 0.6;
+      maxH = (page?.height ?? geometry.pageHeightMm) * 0.6;
+    }
+  }
+  if (aspect >= 1) {
+    const w = Math.min(maxW, maxH * aspect);
+    return { w, h: w / aspect };
+  }
+  const h = Math.min(maxH, maxW / aspect);
+  return { w: h * aspect, h };
+}
+
 export const useEditorStore = create<EditorStore>((set, get) => ({
   projectId: null,
+  title: null,
   document: null,
   history: null,
   historyItems: [],
@@ -357,9 +416,10 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   adjustmentPreview: null,
   cropDraft: null,
 
-  initialize(projectId, document) {
+  initialize(projectId, document, title = null) {
     set({
       projectId,
+      title,
       document,
       history: new DocumentHistory(document),
       historyItems: [],
@@ -432,6 +492,8 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     const document = history.document;
     set((state) => ({
       document,
+      cropDraft: null,
+      adjustmentPreview: null,
       historyItems: history.items(),
       selectedIds: selectionAfter(document, state.selectedIds),
       view: clampView(document, state.view),
@@ -446,6 +508,8 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     const document = history.document;
     set((state) => ({
       document,
+      cropDraft: null,
+      adjustmentPreview: null,
       historyItems: history.items(),
       selectedIds: selectionAfter(document, state.selectedIds),
       view: clampView(document, state.view),
@@ -460,6 +524,8 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     const document = history.document;
     set((state) => ({
       document,
+      cropDraft: null,
+      adjustmentPreview: null,
       historyItems: history.items(),
       selectedIds: selectionAfter(document, state.selectedIds),
       view: clampView(document, state.view),
@@ -631,11 +697,20 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     if (!state.document) return;
     const spreadId = currentSpreadId(state);
     if (!spreadId) return;
+    const photoAsset = toPhotoAsset(photoId, asset);
+    const size = fittedPhotoSize(
+      state.document,
+      state.view,
+      photoAsset,
+      state.pageMode,
+      state.activePage,
+      state.lastClickedPage,
+    );
     const geometry = insertion(
       state.document,
       state.view,
-      90,
-      90,
+      size.w,
+      size.h,
       state.pageMode,
       state.activePage,
       state.lastClickedPage,
@@ -644,13 +719,13 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       set({ notice: "End papers cannot be edited." });
       return false;
     }
-    const element = photoElement({ photoId, ...geometry, w: 90, h: 90 });
+    const element = photoElement({ photoId, ...geometry, ...size });
     if (
       state.execute({
         type: "add-element",
         spreadId,
         element,
-        asset: toPhotoAsset(photoId, asset),
+        asset: photoAsset,
       })
     ) {
       set({ selectedIds: [element.id] });
@@ -661,23 +736,78 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     if (!state.document) return;
     const spreadId = currentSpreadId(state);
     if (!spreadId) return;
+    const photoAsset = toPhotoAsset(photoId, asset);
+    const size = fittedPhotoSize(
+      state.document,
+      state.view,
+      photoAsset,
+      state.pageMode,
+      state.activePage,
+      state.lastClickedPage,
+    );
     const element = photoElement({
       photoId,
-      x: xMm - 45,
-      y: yMm - 45,
-      w: 90,
-      h: 90,
+      x: xMm - size.w / 2,
+      y: yMm - size.h / 2,
+      ...size,
     });
     if (
       state.execute({
         type: "add-element",
         spreadId,
         element,
-        asset: toPhotoAsset(photoId, asset),
+        asset: photoAsset,
       })
     ) {
       set({ selectedIds: [element.id] });
     }
+  },
+  showFullPhoto(elementId) {
+    get().execute({ type: "show-full-photo", elementId });
+  },
+  addSpineText(content) {
+    const state = get();
+    if (!state.document || state.view.kind !== "cover") return false;
+    const geometry = coverGeometry(state.document);
+    if (state.document.product.binding === "wireo" || geometry.spineRect.width <= 0) {
+      set({ notice: "This binding has no spine to print on." });
+      return false;
+    }
+    const title = (content ?? state.title ?? "Your title").trim() || "Your title";
+    const thickness = Math.max(
+      4,
+      Math.min(geometry.spineRect.width - 1, Math.max(5, geometry.spineRect.width * 0.55)),
+    );
+    const length = Math.max(24, geometry.spineRect.height - geometry.safeMm * 2 - 8);
+    const centerX = geometry.spineRect.x + geometry.spineRect.width / 2;
+    const centerY = geometry.spineRect.y + geometry.spineRect.height / 2;
+    const rotation = 90;
+    const element = textElement({
+      content: title,
+      x: centerX + thickness / 2,
+      y: centerY - length / 2,
+      w: length,
+      h: thickness,
+      rotation,
+      style: {
+        fontSizePt: Math.max(
+          8,
+          Math.min(24, mmToPoints(Math.max(4, geometry.spineRect.width * 0.4))),
+        ),
+        align: "center",
+        verticalAlign: "middle",
+        weight: 600,
+        textStyle: "title",
+      },
+    });
+    if (state.execute({ type: "add-element", spreadId: state.document.cover.id, element })) {
+      set({ selectedIds: [element.id] });
+      return true;
+    }
+    return false;
+  },
+  setTextReadingDirection(elementId, direction) {
+    get().execute({ type: "set-text-reading-direction", elementId, direction });
   },
   placeSampleInSelectedSlot(assetId, asset) {
     const state = get();
@@ -998,15 +1128,13 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       applyTarget = target;
     } else {
       const preferred =
-        target === "front" || target === "back"
+        target === "front" || target === "back" || target === "spine" || target === "whole"
           ? target
           : target === "all"
             ? "both"
             : layout.kind === "spread"
               ? "both"
-              : resolved.kind === "cover"
-                ? resolved.mode
-                : resolved.mode;
+              : resolved.mode;
       applyTarget = pageTargetForMode(targetInput, preferred);
     }
 
@@ -1048,9 +1176,26 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     }> = [];
     if (applyTarget.kind === "cover") {
       const geometry = coverGeometry(state.document);
-      for (const side of applyTarget.sides) {
-        const rect = side === "back" ? geometry.backRect : geometry.frontRect;
-        regions.push({ rect, photos: [] });
+      const rects = applyTarget.sides.map((side) =>
+        side === "back"
+          ? geometry.backRect
+          : side === "spine"
+            ? geometry.spineRect
+            : geometry.frontRect,
+      );
+      if (applyTarget.mode === "whole") {
+        const left = Math.min(...rects.map((rect) => rect.x));
+        const top = Math.min(...rects.map((rect) => rect.y));
+        const right = Math.max(...rects.map((rect) => rect.x + rect.width));
+        const bottom = Math.max(...rects.map((rect) => rect.y + rect.height));
+        regions.push({
+          rect: { x: left, y: top, width: right - left, height: bottom - top },
+          photos: [],
+        });
+      } else {
+        for (const rect of rects) {
+          if (rect.width > 0) regions.push({ rect, photos: [] });
+        }
       }
     } else {
       const geometry = interiorGeometry(state.document);
@@ -1327,11 +1472,11 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       set({ view: { kind: "interior", index: target }, activePage: 0, selectedIds: [] });
     }
   },
-  setBackground(background) {
+  setBackground(background, target = "whole") {
     const state = get();
     const spreadId = currentSpreadId(state);
     if (!spreadId) return;
-    state.execute({ type: "set-spread-background", spreadId, background });
+    state.execute({ type: "set-spread-background", spreadId, background, target });
   },
   markSavedDocument(document) {
     const state = get();
@@ -1341,6 +1486,16 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       document,
       historyItems: state.history.items(),
       saveStatus: "saved",
+      saveMessage: null,
+    });
+  },
+  markSavedBase(document) {
+    const state = get();
+    if (!state.history) return;
+    state.history.markSavedBase(document);
+    set({
+      historyItems: state.history.items(),
+      saveStatus: "unsaved",
       saveMessage: null,
     });
   },

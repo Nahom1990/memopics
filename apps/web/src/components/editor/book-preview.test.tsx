@@ -78,6 +78,37 @@ describe("book preview", () => {
     expect(screen.getByText(/Page 2 of/)).toBeInTheDocument();
   });
 
+  it("flips storefront covers front first and back last without a spine page", async () => {
+    const book = createStarterDocument({
+      projectId: "project-storefront",
+      title: "Storefront test",
+      config,
+      photos: [],
+      now: "2026-12-14T00:00:00.000Z",
+    });
+    render(
+      <ClientCopyProvider messages={messages}>
+        <BookPreview
+          document={book}
+          photos={{}}
+          title="Storefront test"
+          onClose={() => {}}
+          storefront
+        />
+      </ClientCopyProvider>,
+    );
+
+    expect(await screen.findByText(/Front cover/)).toBeInTheDocument();
+    expect(screen.queryByText(/Spine/)).not.toBeInTheDocument();
+    for (let index = 0; index <= book.spreads.length; index += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Next spread" }));
+    }
+    expect(await screen.findByRole("status", { name: "Back" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next spread" })).toBeDisabled();
+    expect(screen.getByText(/Page 6 of 6/)).toBeInTheDocument();
+    expect(screen.queryByText(/Spine/)).not.toBeInTheDocument();
+  });
+
   it("shows a loading surface instead of a blank preview", async () => {
     const book = createStarterDocument({
       projectId: "project-test",

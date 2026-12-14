@@ -5,9 +5,11 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CROP_ZOOM_MAX,
   clampCrop,
+  elementPlacement,
   frameDpi,
   frameImageGeometry,
   resetCrop,
+  spreadClipRect,
   type Crop,
   type PhotoFrameElement,
   type TextElement,
@@ -34,8 +36,15 @@ function TextInspector({ element }: { element: TextElement }) {
   const t = useCopy("editor");
   const updateText = useEditorStore((state) => state.updateText);
   const applyTextPreset = useEditorStore((state) => state.applyTextPreset);
+  const setTextReadingDirection = useEditorStore((state) => state.setTextReadingDirection);
   const editing = useEditorStore((state) => state.editingTextId === element.id);
   const style = element.style;
+  const direction =
+    Math.abs(element.rotation - 90) < 0.5
+      ? "top-to-bottom"
+      : Math.abs(element.rotation + 90) < 0.5
+        ? "bottom-to-top"
+        : "horizontal";
   const needsEthiopicFont = containsEthiopic(element.content) && !isEthiopicFont(style.fontFamily);
 
   function patchStyle(patch: Partial<TextStyle>) {
@@ -155,6 +164,34 @@ function TextInspector({ element }: { element: TextElement }) {
           </button>
         ))}
       </div>
+      <div className="space-y-1">
+        <span className="block text-[11px] font-medium text-ink-600">
+          {t("textReadingDirection")}
+        </span>
+        <div className="flex gap-1">
+          {(
+            [
+              ["horizontal", t("textDirectionHorizontal")],
+              ["top-to-bottom", t("textDirectionTopToBottom")],
+              ["bottom-to-top", t("textDirectionBottomToTop")],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={direction === value}
+              className={`flex-1 rounded-md border px-1 py-1 text-[10px] font-medium ${
+                direction === value
+                  ? "border-brand-700 bg-brand-50 text-brand-800"
+                  : "border-line text-ink-600"
+              }`}
+              onClick={() => setTextReadingDirection(element.id, value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
       <Field label={t("lineHeight")}>
         <input
           type="range"
@@ -267,11 +304,13 @@ function CropRange({
           hint ? `${Math.round(value * 100)}%. ${hint}` : `${Math.round(value * 100)}%`
         }
         aria-describedby={disabled && hintId ? hintId : undefined}
-        onPointerDown={onBegin}
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          onBegin();
+        }}
         onPointerUp={onEnd}
         onPointerCancel={onEnd}
         onKeyUp={onEnd}
-        onBlur={onEnd}
         onChange={(event) => onChange(Number(event.target.value))}
         className="h-11 w-full touch-none accent-brand-700 disabled:opacity-45"
       />
@@ -287,6 +326,7 @@ function CropRange({
 function PhotoInspector({ element }: { element: PhotoFrameElement }) {
   const t = useCopy("editor");
   const updatePhoto = useEditorStore((state) => state.updatePhoto);
+  const showFullPhoto = useEditorStore((state) => state.showFullPhoto);
   const setPanel = useEditorStore((state) => state.setPanel);
   const asset = useEditorStore((state) =>
     element.photoId ? (state.document?.assets[element.photoId] ?? null) : null,
@@ -454,6 +494,13 @@ function PhotoInspector({ element }: { element: PhotoFrameElement }) {
           {t("removePhoto")}
         </button>
       </div>
+      <button
+        type="button"
+        className="w-full rounded-md border border-brand-300 bg-brand-50 px-2 py-1.5 text-[11px] font-semibold text-brand-800 hover:bg-brand-100"
+        onClick={() => showFullPhoto(element.id)}
+      >
+        {t("showFullPhoto")}
+      </button>
     </div>
   );
 }
@@ -527,6 +574,15 @@ export function EditorInspector({ inline = false }: { inline?: boolean } = {}) {
   }, [document, selectedIds]);
 
   if (!element) return null;
+  const spread = document
+    ? ([document.cover, ...document.spreads].find((entry) =>
+        entry.elements.some((candidate) => candidate.id === element.id),
+      ) ?? null)
+    : null;
+  const placement =
+    document && spread
+      ? elementPlacement(element, spreadClipRect(document, spread, "preview"))
+      : null;
   const typeLabel =
     element.type === "photo-frame"
       ? t("photo")
@@ -587,6 +643,16 @@ export function EditorInspector({ inline = false }: { inline?: boolean } = {}) {
           </button>
         </div>
       </div>
+
+      {placement?.placement === "partly-outside" ? (
+        <p className="border-amber-300 bg-amber-50 text-amber-950 mb-2 rounded-md border px-2 py-1.5 text-[10px] font-medium">
+          {t("partlyOutsidePage", { percent: Math.round(placement.visibleFraction * 100) })}
+        </p>
+      ) : placement?.placement === "completely-outside" ? (
+        <p className="mb-2 rounded-md border border-red-300 bg-red-50 px-2 py-1.5 text-[10px] font-medium text-red-950">
+          {t("completelyOutsidePage")}
+        </p>
+      ) : null}
 
       {element.type === "text" || element.type === "shape" || element.type === "sticker" ? (
         <AccentBinding element={element} />

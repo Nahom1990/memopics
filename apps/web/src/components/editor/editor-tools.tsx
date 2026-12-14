@@ -4,6 +4,7 @@ import { useEditorStore } from "./editor-store";
 import {
   CircleIcon,
   CopyIcon,
+  FullPhotoIcon,
   LayoutIcon,
   LockIcon,
   MinusIcon,
@@ -51,12 +52,15 @@ function ToolButton({
 export function EditorTools() {
   const t = useCopy("editor");
   const document = useEditorStore((state) => state.document);
+  const view = useEditorStore((state) => state.view);
   const selectedIds = useEditorStore((state) => state.selectedIds);
   const panel = useEditorStore((state) => state.panel);
   const setPanel = useEditorStore((state) => state.setPanel);
   const addText = useEditorStore((state) => state.addText);
   const addShape = useEditorStore((state) => state.addShape);
   const addQr = useEditorStore((state) => state.addQr);
+  const addSpineText = useEditorStore((state) => state.addSpineText);
+  const showFullPhoto = useEditorStore((state) => state.showFullPhoto);
   const duplicateSelected = useEditorStore((state) => state.duplicateSelected);
   const removeSelected = useEditorStore((state) => state.removeSelected);
   const toggleLockSelected = useEditorStore((state) => state.toggleLockSelected);
@@ -72,6 +76,10 @@ export function EditorTools() {
     : [];
   const allLocked = selected.length > 0 && selected.every((element) => element.locked);
   const hasSelection = selected.length > 0;
+  const selectedPhoto = selected.find(
+    (element) => element.type === "photo-frame" && Boolean(element.photoId),
+  );
+  const canUseSpine = view.kind === "cover" && document?.product.binding !== "wireo";
 
   return (
     <div
@@ -103,6 +111,16 @@ export function EditorTools() {
       <ToolButton label={t("addLayout")} onClick={() => setPanel("layouts")}>
         <LayoutIcon className="h-4 w-4" />
       </ToolButton>
+      {canUseSpine ? (
+        <ToolButton label={t("addSpineText")} onClick={() => addSpineText()}>
+          <TextIcon className="h-4 w-4 rotate-90" />
+        </ToolButton>
+      ) : null}
+      {selectedPhoto ? (
+        <ToolButton label={t("showFullPhoto")} onClick={() => showFullPhoto(selectedPhoto.id)}>
+          <FullPhotoIcon className="h-4 w-4" />
+        </ToolButton>
+      ) : null}
       <span className="my-1 h-px bg-line" aria-hidden />
       <ToolButton label={t("addRectangle")} onClick={() => addShape("rectangle")}>
         <SquareIcon className="h-4 w-4" />

@@ -198,6 +198,22 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
     if (!document) return null;
     if (view.kind === "cover") {
       const geometry = coverGeometry(document);
+      if (pageMode) {
+        const page = geometry.pageRects[activePage];
+        if (page && page.width > 0) {
+          return {
+            viewWidthMm: page.width + geometry.bleedMm * 2,
+            viewHeightMm: page.height + geometry.bleedMm * 2,
+            viewOriginXMm: page.x - geometry.bleedMm,
+            viewOriginYMm: page.y - geometry.bleedMm,
+            pageRects: geometry.pageRects,
+            pageHeightMm: geometry.trimHeightMm,
+            bleedMm: geometry.bleedMm,
+            safeMm: geometry.safeMm,
+            pageCount: 3,
+          };
+        }
+      }
       return {
         viewWidthMm: geometry.viewWidthMm,
         viewHeightMm: geometry.viewHeightMm,
@@ -965,6 +981,12 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
               pageRects={canvasView.pageRects}
               photos={scenePhotos}
               showPageBorder
+              clipRect={{
+                x: canvasView.viewOriginXMm,
+                y: canvasView.viewOriginYMm,
+                width: canvasView.viewWidthMm,
+                height: canvasView.viewHeightMm,
+              }}
               visibleElementIds={new Set(visibleElements.map((element) => element.id))}
               chrome={{
                 dpiBadges: true,
@@ -998,6 +1020,27 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
                   cropModeId !== element.id,
               }}
             />
+            {view.kind === "cover" && canvasView.pageRects.length === 3
+              ? (
+                  [
+                    ["BACK COVER", canvasView.pageRects[0]!],
+                    ["SPINE", canvasView.pageRects[1]!],
+                    ["FRONT COVER", canvasView.pageRects[2]!],
+                  ] as const
+                ).map(([label, rect]) => (
+                  <KonvaText
+                    key={label}
+                    text={label}
+                    x={rect.x * scale + 2}
+                    y={rect.y * scale + 2}
+                    fontSize={Math.max(8, 2.6 * scale)}
+                    fontStyle="bold"
+                    letterSpacing={0.8}
+                    fill="#7a6a5d"
+                    listening={false}
+                  />
+                ))
+              : null}
             {guidesVisible
               ? guides.map((guide) => (
                   <Line

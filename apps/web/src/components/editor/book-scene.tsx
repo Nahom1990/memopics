@@ -14,12 +14,14 @@ import {
   pointsToMm,
   resolveAccent,
   resolveBackgroundColour,
+  type Background,
   type Crop,
   type DocumentElement,
   type PhotoBookDocument,
   type PhotoFrameElement,
   type PhotoAdjustments,
   type QrCodeElement,
+  type RectMm,
   type ShapeElement,
   type Spread,
   type StickerElement,
@@ -95,20 +97,29 @@ export interface SceneProps {
   overrides?: ScenePhotoOverrides;
   visibleElementIds?: Set<string> | null;
   showPageBorder?: boolean;
+  /** Outer printable clip in document millimetres. */
+  clipRect?: RectMm | null;
+}
+
+const coverZones = ["back", "spine", "front"] as const;
+
+function coverZoneBackground(spread: Spread, index: number): Background {
+  const zone = coverZones[index];
+  if (!zone) return spread.background;
+  return spread.coverBackgrounds?.[zone] ?? spread.background;
 }
 
 function PageBackground({
-  spread,
+  background,
   page,
   scale,
   document,
 }: {
-  spread: Spread;
+  background: Background;
   page: { x: number; y: number; width: number; height: number };
   scale: number;
   document: PhotoBookDocument;
 }) {
-  const background = spread.background;
   const resolved = resolveBackgroundColour(document, background);
   const baseColour =
     background.type === "color" || background.type === "pattern"
@@ -780,107 +791,161 @@ export function SpreadScene({
   overrides,
   visibleElementIds,
   showPageBorder = false,
+  clipRect = null,
 }: SceneProps) {
   const elements = visibleElementIds
     ? spread.elements.filter((element) => visibleElementIds.has(element.id))
     : spread.elements;
+  const coverWrap = spread.kind === "cover" && pageRects.length === 3;
   return (
     <>
-      {pageRects.map((page, index) => (
-        <Group key={`page-${index}-${page.x}-${page.y}`}>
-          <PageBackground spread={spread} page={page} scale={scale} document={document} />
-          {showPageBorder ? (
-            <Rect
-              x={page.x * scale}
-              y={page.y * scale}
-              width={page.width * scale}
-              height={page.height * scale}
-              name="page-border"
-              stroke="#d6c7b6"
-              strokeWidth={0.8}
-              listening={false}
-            />
-          ) : null}
-        </Group>
-      ))}
-      {elements
-        .slice()
-        .sort((left, right) => left.z - right.z)
-        .map((element) => {
-          let rendered: DocumentElement = element;
-          if (element.type === "photo-frame") {
-            rendered = {
-              ...element,
-              crop: overrides?.crop?.elementId === element.id ? overrides.crop.crop : element.crop,
-              adjustments: overrides?.adjustments?.elementIds.includes(element.id)
-                ? {
-                    ...element.adjustments,
-                    ...overrides.adjustments.adjustments,
-                  }
-                : element.adjustments,
-            };
-          } else if (element.type === "text" && overrides?.text?.elementId === element.id) {
-            const draft = overrides.text;
-            rendered = {
-              ...element,
-              x: draft.x ?? element.x,
-              y: draft.y ?? element.y,
-              w: draft.w ?? element.w,
-              h: draft.h ?? element.h,
-              rotation: draft.rotation ?? element.rotation,
-              style: {
-                ...element.style,
-                ...(draft.fontSizePt !== undefined ? { fontSizePt: draft.fontSizePt } : {}),
-              },
-            };
-          }
-          if (rendered.type === "photo-frame") {
-            return (
-              <PhotoFrameNode
-                key={rendered.id}
-                element={rendered}
+      <Group
+        name="print-clip"
+        {...(clipRect
+          ? {
+              clipX: clipRect.x * scale,
+              clipY: clipRect.y * scale,
+              clipWidth: clipRect.width * scale,
+              clipHeight: clipRect.height * scale,
+            }
+          : {})}
+      >
+        {coverWrap ? (
+          <PageBackground
+            background={spread.background}
+            page={{
+              x: pageRects[0]!.x,
+              y: pageRects[0]!.y,
+              width: pageRects[2]!.x + pageRects[2]!.width - pageRects[0]!.x,
+              height: Math.max(...pageRects.map((page) => page.height)),
+            }}
+            scale={scale}
+            document={document}
+          />
+        ) : null}
+        {pageRects.map((page, index) => (
+          <Group key={`page-${index}-${page.x}-${page.y}`}>
+            {coverWrap ? (
+              spread.coverBackgrounds?.[coverZones[index] ?? "back"] ? (
+                <PageBackground
+                  background={coverZoneBackground(spread, index)}
+                  page={page}
+                  scale={scale}
+                  document={document}
+                />
+              ) : null
+            ) : (
+              <PageBackground
+                background={coverZoneBackground(spread, index)}
+                page={page}
                 scale={scale}
-                photo={rendered.photoId ? photos.get(rendered.photoId) : undefined}
-                handlers={handlers}
-                chrome={chrome}
+                document={document}
               />
-            );
-          }
-          if (rendered.type === "text") {
-            return (
-              <TextNode
-                key={rendered.id}
-                element={rendered}
-                scale={scale}
-                color={resolveAccent(document, rendered.accentSlot, rendered.style.color)}
-                handlers={handlers}
-                chrome={chrome}
+            )}
+            {showPageBorder ? (
+              <Rect
+                x={page.x * scale}
+                y={page.y * scale}
+                width={page.width * scale}
+                height={page.height * scale}
+                name="page-border"
+                stroke="#d6c7b6"
+                strokeWidth={0.8}
+                listening={false}
               />
-            );
-          }
-          if (rendered.type === "shape") {
-            return (
-              <ShapeNode
-                key={rendered.id}
-                element={rendered}
-                scale={scale}
-                fill={resolveAccent(document, rendered.accentSlot, rendered.fill)}
-                handlers={handlers}
-              />
-            );
-          }
-          if (rendered.type === "sticker") {
-            return (
-              <StickerNode key={rendered.id} element={rendered} scale={scale} handlers={handlers} />
-            );
-          }
-          if (rendered.type === "qr-code") {
-            return (
-              <QrCodeNode key={rendered.id} element={rendered} scale={scale} handlers={handlers} />
-            );
-          }
-          return null;
-        })}
+            ) : null}
+          </Group>
+        ))}
+        {elements
+          .slice()
+          .sort((left, right) => left.z - right.z)
+          .map((element) => {
+            let rendered: DocumentElement = element;
+            if (element.type === "photo-frame") {
+              rendered = {
+                ...element,
+                crop:
+                  overrides?.crop?.elementId === element.id ? overrides.crop.crop : element.crop,
+                adjustments: overrides?.adjustments?.elementIds.includes(element.id)
+                  ? {
+                      ...element.adjustments,
+                      ...overrides.adjustments.adjustments,
+                    }
+                  : element.adjustments,
+              };
+            } else if (element.type === "text" && overrides?.text?.elementId === element.id) {
+              const draft = overrides.text;
+              rendered = {
+                ...element,
+                x: draft.x ?? element.x,
+                y: draft.y ?? element.y,
+                w: draft.w ?? element.w,
+                h: draft.h ?? element.h,
+                rotation: draft.rotation ?? element.rotation,
+                style: {
+                  ...element.style,
+                  ...(draft.fontSizePt !== undefined ? { fontSizePt: draft.fontSizePt } : {}),
+                },
+              };
+            }
+            if (rendered.type === "photo-frame") {
+              return (
+                <PhotoFrameNode
+                  key={rendered.id}
+                  element={rendered}
+                  scale={scale}
+                  photo={rendered.photoId ? photos.get(rendered.photoId) : undefined}
+                  handlers={handlers}
+                  chrome={chrome}
+                />
+              );
+            }
+            if (rendered.type === "text") {
+              return (
+                <TextNode
+                  key={rendered.id}
+                  element={rendered}
+                  scale={scale}
+                  color={resolveAccent(document, rendered.accentSlot, rendered.style.color)}
+                  handlers={handlers}
+                  chrome={chrome}
+                />
+              );
+            }
+            if (rendered.type === "shape") {
+              return (
+                <ShapeNode
+                  key={rendered.id}
+                  element={rendered}
+                  scale={scale}
+                  fill={resolveAccent(document, rendered.accentSlot, rendered.fill)}
+                  handlers={handlers}
+                />
+              );
+            }
+            if (rendered.type === "sticker") {
+              return (
+                <StickerNode
+                  key={rendered.id}
+                  element={rendered}
+                  scale={scale}
+                  handlers={handlers}
+                />
+              );
+            }
+            if (rendered.type === "qr-code") {
+              return (
+                <QrCodeNode
+                  key={rendered.id}
+                  element={rendered}
+                  scale={scale}
+                  handlers={handlers}
+                />
+              );
+            }
+            return null;
+          })}
+      </Group>
       {chrome?.gutterGuide && spread.kind === "interior" && pagesPerSpread(document) === 2
         ? (() => {
             const geometry = interiorGeometry(document);

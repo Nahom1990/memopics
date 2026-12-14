@@ -9,6 +9,7 @@ const items = [
   { href: "/admin/catalog", label: "Catalog groups", adminOnly: false },
   { href: "/admin/assets", label: "Assets", adminOnly: false },
   { href: "/admin/projects", label: "Projects", adminOnly: false },
+  { href: "/admin/settings/print", label: "Print settings", adminOnly: true },
   { href: "/admin/users", label: "Users", adminOnly: true },
   { href: "/admin/audit", label: "Audit log", adminOnly: true },
 ] as const;
@@ -21,6 +22,8 @@ const labels: Record<string, string> = {
   projects: "Projects",
   users: "Users",
   audit: "Audit log",
+  settings: "Settings",
+  print: "Print settings",
   invite: "Invitation",
 };
 

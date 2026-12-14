@@ -1,4 +1,9 @@
-import { createStarterDocument, defaultThemes, type PhotoBookDocument } from "@photobook/document";
+import {
+  createStarterDocument,
+  defaultThemes,
+  interiorGeometry,
+  type PhotoBookDocument,
+} from "@photobook/document";
 import { layouts } from "@photobook/layout";
 import type { ProductConfig } from "@photobook/projects";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -32,7 +37,7 @@ function spreadElements() {
 }
 
 beforeEach(() => {
-  useEditorStore.getState().initialize("project-test", starter());
+  useEditorStore.getState().initialize("project-test", starter(), "Editor store test");
 });
 
 describe("editor store edits", () => {
@@ -283,6 +288,25 @@ describe("editor store stage 4b actions", () => {
     expect(next.document!.revision).toBe(7);
   });
 
+  it("records a saved base without overwriting edits that landed during the save", () => {
+    const state = useEditorStore.getState();
+    state.addText("saved");
+    const snapshot = useEditorStore.getState().document!;
+    useEditorStore.getState().addText("newer");
+    const saved = { ...snapshot, revision: 4 };
+    useEditorStore.getState().markSavedBase(saved);
+    const next = useEditorStore.getState();
+    expect(next.saveStatus).toBe("unsaved");
+    expect(next.history?.isDirty).toBe(true);
+    expect(next.document!.spreads[0]!.elements).toHaveLength(
+      snapshot.spreads[0]!.elements.length + 1,
+    );
+    next.undo();
+    expect(useEditorStore.getState().document!.spreads[0]!.elements).toEqual(
+      snapshot.spreads[0]!.elements,
+    );
+  });
+
   it("replaces the document from the server and clears selection", () => {
     const state = useEditorStore.getState();
     const remote = { ...state.document!, revision: 12, updatedAt: "2026-12-04T02:00:00.000Z" };
@@ -322,5 +346,67 @@ describe("photo assets", () => {
     state.addText("Nope");
     expect(useEditorStore.getState().document!.spreads[0]!.elements).toHaveLength(before);
     expect(useEditorStore.getState().notice).toContain("End papers");
+  });
+});
+
+describe("Round 4 editor store", () => {
+  it("inserts a landscape photo at its aspect ratio, capped at 60% and centred", () => {
+    const document = useEditorStore.getState().document!;
+    const geometry = interiorGeometry(document);
+    const index = document.spreads.findIndex(
+      (spread) => !spread.pages.some((page) => page.endPaper),
+    );
+    useEditorStore.getState().setView({ kind: "interior", index });
+    const before = document.spreads[index]!.elements.length;
+    useEditorStore.getState().addPhoto("photo-0", { widthPx: 3000, heightPx: 2000 });
+    const state = useEditorStore.getState();
+    const frame = state.document!.spreads[index]!.elements.find(
+      (entry) => entry.id === state.selectedIds[0],
+    )!;
+    expect(state.document!.spreads[index]!.elements).toHaveLength(before + 1);
+    expect(frame.type).toBe("photo-frame");
+    expect(frame.w / frame.h).toBeCloseTo(1.5, 2);
+    expect(frame.w).toBeLessThanOrEqual(geometry.spreadWidthMm * 0.6 + 0.001);
+    expect(frame.h).toBeLessThanOrEqual(geometry.spreadHeightMm * 0.6 + 0.001);
+    expect(frame.x + frame.w / 2).toBeCloseTo(geometry.spreadWidthMm / 2, 0);
+    expect(frame.y + frame.h / 2).toBeCloseTo(geometry.spreadHeightMm / 2, 0);
+    state.undo();
+    expect(useEditorStore.getState().document!.spreads[index]!.elements).toHaveLength(before);
+  });
+
+  it("inserts a portrait photo at the drop point without a square crop", () => {
+    useEditorStore.getState().addPhotoAt("photo-1", 60, 70, {
+      widthPx: 1600,
+      heightPx: 2400,
+    });
+    const state = useEditorStore.getState();
+    const frame = spreadElements().find((entry) => entry.id === state.selectedIds[0])!;
+    expect(frame.w / frame.h).toBeCloseTo(2 / 3, 2);
+    expect(frame.x + frame.w / 2).toBeCloseTo(60);
+    expect(frame.y + frame.h / 2).toBeCloseTo(70);
+    expect(state.historyItems.at(-1)?.label).toBe("Add element");
+  });
+
+  it("adds spine text from the project title and supports zone backgrounds", () => {
+    const state = useEditorStore.getState();
+    state.setView({ kind: "cover" });
+    state.addSpineText();
+    const next = useEditorStore.getState();
+    const text = next.document!.cover.elements.find((entry) => entry.id === next.selectedIds[0])!;
+    expect(text.type).toBe("text");
+    if (text.type === "text") expect(text.content).toBe("Editor store test");
+    expect(text.rotation).toBe(90);
+    expect(next.historyItems.at(-1)?.label).toBe("Add element");
+
+    next.setBackground({ type: "color", color: "#123456", opacity: 1 }, "front");
+    const zoned = useEditorStore.getState().document!.cover;
+    expect(zoned.coverBackgrounds?.front).toEqual({
+      type: "color",
+      color: "#123456",
+      opacity: 1,
+    });
+    expect(zoned.coverBackgrounds?.target).toBe("front");
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().document!.cover.coverBackgrounds?.front).toBeUndefined();
   });
 });

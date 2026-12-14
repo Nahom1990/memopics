@@ -68,6 +68,7 @@ export function SpreadView({
   photoUrl,
   showGutter,
   closedCoverOnly,
+  coverOnly,
   className,
   style,
   quality = "full",
@@ -77,36 +78,38 @@ export function SpreadView({
   photoUrl: (id: string) => string | null;
   showGutter: boolean;
   closedCoverOnly?: boolean;
+  coverOnly?: "front" | "back" | undefined;
   className?: string;
   style?: React.CSSProperties;
   quality?: "full" | "low";
 }) {
   const baseFrame = useMemo(() => frameFor(document, spread), [document, spread]);
+  const selectedCoverSide = coverOnly ?? (closedCoverOnly ? "front" : null);
   const frame = useMemo(() => {
-    if (!closedCoverOnly) return baseFrame;
-    const front = baseFrame.pageRects[2];
-    if (!front) return baseFrame;
+    if (!selectedCoverSide) return baseFrame;
+    const page = baseFrame.pageRects[selectedCoverSide === "back" ? 0 : 2];
+    if (!page) return baseFrame;
     return {
       ...baseFrame,
-      originXMm: front.x,
-      widthMm: front.width,
-      heightMm: front.height,
+      originXMm: page.x,
+      widthMm: page.width,
+      heightMm: page.height,
       spineXMm: null,
     };
-  }, [baseFrame, closedCoverOnly]);
+  }, [baseFrame, selectedCoverSide]);
   const visibleElementIds = useMemo(() => {
-    if (!closedCoverOnly) return null;
-    const front = baseFrame.pageRects[2];
-    if (!front) return null;
+    if (!selectedCoverSide) return null;
+    const page = baseFrame.pageRects[selectedCoverSide === "back" ? 0 : 2];
+    if (!page) return null;
     return new Set(
       spread.elements
         .filter((element) => {
           const center = element.x + element.w / 2;
-          return center >= front.x && center <= front.x + front.width;
+          return center >= page.x && center <= page.x + page.width;
         })
         .map((element) => element.id),
     );
-  }, [baseFrame.pageRects, closedCoverOnly, spread.elements]);
+  }, [baseFrame.pageRects, selectedCoverSide, spread.elements]);
   const photos = useMemo(() => {
     const ids = new Set<string>();
     for (const element of spread.elements) {
@@ -136,6 +139,15 @@ export function SpreadView({
   }, []);
 
   const scale = size.width > 0 ? size.width / frame.widthMm : 0;
+  const clipRect = useMemo(
+    () => ({
+      x: frame.originXMm,
+      y: frame.originYMm,
+      width: frame.widthMm,
+      height: frame.heightMm,
+    }),
+    [frame.heightMm, frame.originXMm, frame.originYMm, frame.widthMm],
+  );
   const boxes = useMemo(
     () =>
       scale > 0
@@ -168,6 +180,7 @@ export function SpreadView({
                 pageRects={baseFrame.pageRects}
                 photos={photos}
                 visibleElementIds={visibleElementIds}
+                clipRect={clipRect}
                 chrome={{
                   dpiBadges: false,
                   cropModeId: null,
@@ -196,6 +209,7 @@ export function FitSpread({
   photoUrl,
   showGutter,
   closedCoverOnly,
+  coverOnly,
   label,
   quality = "full",
 }: {
@@ -204,6 +218,7 @@ export function FitSpread({
   photoUrl: (id: string) => string | null;
   showGutter: boolean;
   closedCoverOnly?: boolean;
+  coverOnly?: "front" | "back" | undefined;
   label: string;
   quality?: "full" | "low";
 }) {
@@ -241,6 +256,7 @@ export function FitSpread({
           photoUrl={photoUrl}
           showGutter={showGutter}
           closedCoverOnly={closedCoverOnly ?? false}
+          coverOnly={coverOnly}
           quality={quality}
           style={{ width: size.width, height: size.height }}
         />
@@ -305,6 +321,13 @@ export interface BookPreviewProps {
   actions?: ReactNode;
   startClosed?: boolean;
   footer?: ReactNode;
+  /** Storefront flip-through: front cover, interiors, back cover; no spine page. */
+  storefront?: boolean;
+}
+
+interface PreviewEntry {
+  spread: Spread;
+  coverOnly?: "front" | "back" | undefined;
 }
 
 export function BookPreview({
@@ -315,6 +338,7 @@ export function BookPreview({
   actions,
   startClosed = false,
   footer,
+  storefront = false,
 }: BookPreviewProps) {
   const t = useCopy("editor");
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -326,8 +350,18 @@ export function BookPreview({
   const [mounted, setMounted] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const entries = useMemo(() => [document.cover, ...document.spreads], [document]);
-  const current = entries[index] ?? document.cover;
+  const entries = useMemo<PreviewEntry[]>(
+    () =>
+      storefront
+        ? [
+            { spread: document.cover, coverOnly: "front" },
+            ...document.spreads.map((spread) => ({ spread })),
+            { spread: document.cover, coverOnly: "back" },
+          ]
+        : [{ spread: document.cover }, ...document.spreads.map((spread) => ({ spread }))],
+    [document, storefront],
+  );
+  const current = entries[index] ?? entries[0]!;
   const layflat = document.product.binding === "layflat";
   const photoUrl = useCallback((id: string) => photos[id] ?? null, [photos]);
 
@@ -378,7 +412,11 @@ export function BookPreview({
   }, [closed, entries.length, go, index, onClose]);
 
   const label =
-    current.kind === "cover" ? t("previewFrontCover") : t("previewSpread", { number: index });
+    current.coverOnly === "back"
+      ? t("backCover")
+      : current.coverOnly === "front" || current.spread.kind === "cover"
+        ? t("previewFrontCover")
+        : t("previewSpread", { number: index });
 
   if (!mounted) return null;
 
@@ -475,9 +513,10 @@ export function BookPreview({
               <div className="h-full w-full">
                 <FitSpread
                   document={document}
-                  spread={current}
+                  spread={current.spread}
                   photoUrl={photoUrl}
-                  showGutter={!layflat && current.kind === "interior"}
+                  showGutter={!layflat && current.spread.kind === "interior"}
+                  coverOnly={current.coverOnly}
                   label={label}
                 />
               </div>

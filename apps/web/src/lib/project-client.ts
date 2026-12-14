@@ -1,5 +1,12 @@
 import { migrateDocument, type DocumentPatch, type PhotoBookDocument } from "@photobook/document";
-import type { BindingKey, CoverKey, ProductConfig, SizeKey } from "@photobook/projects";
+import {
+  applyPrintSettings,
+  type BindingKey,
+  type CoverKey,
+  type ProductConfig,
+  type PrintSettings,
+  type SizeKey,
+} from "@photobook/projects";
 
 import { publicEnv } from "@/env.public";
 
@@ -420,6 +427,13 @@ export interface PreflightResult {
     blockers: string[];
     warnings: string[];
   };
+}
+
+/** Loads persisted admin print settings and applies them to shared rules. */
+export async function loadPrintSettings(): Promise<PrintSettings> {
+  const response = await fetch("/api/print-settings", { cache: "no-store" });
+  if (!response.ok) throw new Error("Could not load print settings.");
+  return applyPrintSettings(await response.json());
 }
 
 /** Runs the same pure pre-flight engine the server exposes. */

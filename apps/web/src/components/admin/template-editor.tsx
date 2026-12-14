@@ -29,6 +29,10 @@ import {
   StickersPanel,
   TemplatesPanel,
 } from "@/components/editor/editor-panels";
+import {
+  EditorHistoryControls,
+  useHistoryShortcuts,
+} from "@/components/editor/editor-history-controls";
 import { EditorTools } from "@/components/editor/editor-tools";
 import {
   ImagesIcon,
@@ -193,6 +197,7 @@ export function TemplateEditor({
   const [slotOpen, setSlotOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
+  useHistoryShortcuts();
   const [layoutsOpen, setLayoutsOpen] = useState(false);
   const [savedLayouts, setSavedLayouts] = useState<
     Array<{ name: string; elements: DocumentElement[] }>
@@ -229,7 +234,7 @@ export function TemplateEditor({
     const initial = initialDocument(template);
     if (!initial) return;
     initialized.current = true;
-    useEditorStore.getState().initialize(template.id, initial);
+    useEditorStore.getState().initialize(template.id, initial, template.name);
     useEditorStore.getState().setPanel("layouts");
     // The store is initialized once; this flips the local readiness gate.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -250,11 +255,20 @@ export function TemplateEditor({
       if (!state.document || saving.current) return;
       if (!force && state.saveStatus !== "unsaved") return;
       saving.current = true;
+      const snapshot = state.document;
       setSaveStatus("saving");
       try {
-        const saved = await saveAdminTemplateDraft(template.id, state.document);
-        useEditorStore.getState().markSavedDocument(saved.document);
-        setSaveStatus("saved");
+        const saved = await saveAdminTemplateDraft(template.id, snapshot);
+        const current = useEditorStore.getState();
+        if (current.document === snapshot) {
+          current.markSavedDocument(saved.document);
+          setSaveStatus("saved");
+        } else {
+          // Preserve edits made during the request and save them against the
+          // version that just completed.
+          current.markSavedBase(saved.document);
+          setSaveStatus("unsaved");
+        }
         setMessage(`Draft v${saved.version} saved`);
         setVersions((current) =>
           current.some((entry) => entry.id === saved.id)
@@ -446,6 +460,7 @@ export function TemplateEditor({
             {currentPublished?.version ?? "—"} · {role}
           </p>
         </div>
+        <EditorHistoryControls />
         <span
           role="status"
           aria-live="polite"

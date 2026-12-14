@@ -72,6 +72,8 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
   const setView = useEditorStore((state) => state.setView);
   const setPageMode = useEditorStore((state) => state.setPageMode);
   const setActivePage = useEditorStore((state) => state.setActivePage);
+  const pageMode = useEditorStore((state) => state.pageMode);
+  const activePage = useEditorStore((state) => state.activePage);
   const jumpToHistory = useEditorStore((state) => state.jumpToHistory);
   const undo = useEditorStore((state) => state.undo);
   const redo = useEditorStore((state) => state.redo);
@@ -160,6 +162,12 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
     setActivePage(0);
     if (target.kind === "cover") setView({ kind: "cover" });
     else setView({ kind: "interior", index: index - 1 });
+  }
+
+  function showCoverZone(index: number) {
+    setView({ kind: "cover" });
+    setPageMode(true);
+    setActivePage(index);
   }
 
   return (
@@ -283,6 +291,36 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
         className="shrink-0 border-t border-line bg-surface-raised"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
+        {view.kind === "cover" ? (
+          <div
+            className="flex gap-1 border-b border-line px-2 py-1.5"
+            role="tablist"
+            aria-label={t("pageStripCover")}
+          >
+            {(
+              [
+                [0, t("backCover")],
+                ...(document.product.binding === "wireo" ? [] : [[1, t("spineLabel")] as const]),
+                [2, t("frontCover")],
+              ] as const
+            ).map(([index, label]) => (
+              <button
+                key={label}
+                type="button"
+                role="tab"
+                aria-selected={pageMode && activePage === index}
+                onClick={() => showCoverZone(index)}
+                className={`min-h-10 flex-1 rounded-md border px-2 text-[11px] font-semibold ${
+                  pageMode && activePage === index
+                    ? "border-brand-700 bg-brand-50 text-brand-900"
+                    : "border-line bg-surface-raised text-ink-600"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="flex gap-1.5 overflow-x-auto px-2 py-1.5">
           <div className="flex gap-1.5" role="tablist" aria-label={t("spreads")}>
             {entries.map((spread, index) => {

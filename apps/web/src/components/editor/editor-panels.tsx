@@ -1,7 +1,12 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { accentContrastGuidance, defaultThemes, pagesPerSpread } from "@photobook/document";
+import {
+  accentContrastGuidance,
+  defaultThemes,
+  pagesPerSpread,
+  type Background,
+} from "@photobook/document";
 import {
   backgroundPatterns,
   layoutPhotoCounts,
@@ -714,7 +719,7 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
     // Mirror the cover target into the cover-layout filter.
     if (view.kind === "cover") {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setTarget(coverMode === "both" ? "all" : coverMode);
+      setTarget(coverMode === "back" || coverMode === "front" ? coverMode : "all");
     }
   }, [coverMode, view.kind]);
 
@@ -808,16 +813,19 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
             {t("applyingTo", { target: applyTarget?.label ?? t("leftPage") })}
           </p>
           <div
-            className="mt-1.5 grid grid-cols-3 gap-1 rounded-md bg-surface-muted p-1"
+            className={`mt-1.5 grid gap-1 rounded-md bg-surface-muted p-1 ${
+              view.kind === "cover" ? "grid-cols-2" : "grid-cols-3"
+            }`}
             role="group"
             aria-label={t("layoutTarget")}
           >
             {view.kind === "cover" ? (
               (
                 [
-                  ["back", t("backCover")],
                   ["front", t("frontCover")],
-                  ["both", t("bothCovers")],
+                  ["back", t("backCover")],
+                  ...(wireo ? [] : [["spine", t("spineLabel")] as const]),
+                  ["whole", t("wholeWrapLabel")],
                 ] as const
               ).map(([value, label]) => (
                 <button
@@ -969,7 +977,21 @@ export function BackgroundsPanel({ libraryAssets = [] }: { libraryAssets?: Templ
         : state.document.spreads[state.view.index]
       : null,
   );
+  const [target, setTarget] = useState<"whole" | "back" | "spine" | "front">("whole");
   const [favourites, setFavourites] = useState<string[]>(() => readStoredList(FAVOURITES_KEY));
+  const wireo = document?.product.binding === "wireo";
+  const zoneBackground =
+    view.kind === "cover" && target !== "whole"
+      ? (spread?.coverBackgrounds?.[target] ?? spread?.background)
+      : spread?.background;
+  const applyBackground = (next: Background) => setBackground(next, target);
+
+  useEffect(() => {
+    if (view.kind !== "cover") return;
+    const stored = spread?.coverBackgrounds?.target;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (stored) setTarget(wireo && stored === "spine" ? "whole" : stored);
+  }, [spread?.coverBackgrounds?.target, view.kind, wireo]);
 
   const colours = useMemo(
     () => [
@@ -986,7 +1008,7 @@ export function BackgroundsPanel({ libraryAssets = [] }: { libraryAssets?: Templ
     ],
     [document?.theme.accentColors],
   );
-  const background = spread?.background;
+  const background = zoneBackground;
   const activeColor =
     background?.type === "color" || background?.type === "pattern" ? background.color : "#fffaf4";
   const activeOpacity =
@@ -1007,9 +1029,9 @@ export function BackgroundsPanel({ libraryAssets = [] }: { libraryAssets?: Templ
 
   function updateColour(color: string) {
     if (background?.type === "pattern") {
-      setBackground({ ...background, color });
+      applyBackground({ ...background, color });
     } else {
-      setBackground({ type: "color", color, opacity: activeOpacity });
+      applyBackground({ type: "color", color, opacity: activeOpacity });
     }
   }
 
@@ -1021,6 +1043,48 @@ export function BackgroundsPanel({ libraryAssets = [] }: { libraryAssets?: Templ
         meta={view.kind === "cover" ? t("cover") : t("spread")}
       />
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+        {view.kind === "cover" ? (
+          <section className="rounded-lg border border-line bg-surface-muted/60 p-2">
+            <p className="text-[11px] font-semibold text-ink-800" aria-live="polite">
+              {t("backgroundApplyingTo", {
+                target:
+                  target === "whole"
+                    ? t("wholeWrapLabel")
+                    : target === "spine"
+                      ? t("spineLabel")
+                      : target === "back"
+                        ? t("backCover")
+                        : t("frontCover"),
+              })}
+            </p>
+            <div
+              className="mt-1.5 grid grid-cols-2 gap-1 rounded-md bg-surface-muted p-1"
+              role="group"
+              aria-label={t("backgroundTarget")}
+            >
+              {(
+                [
+                  ["whole", t("wholeWrapLabel")],
+                  ["back", t("backCover")],
+                  ...(wireo ? [] : [["spine", t("spineLabel")] as const]),
+                  ["front", t("frontCover")],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={target === value}
+                  className={`rounded px-2 py-1.5 text-[11px] font-semibold ${
+                    target === value ? "bg-surface-raised text-ink-950 shadow-soft" : "text-ink-600"
+                  }`}
+                  onClick={() => setTarget(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
         <section>
           <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
             {t("colours")}
@@ -1084,7 +1148,7 @@ export function BackgroundsPanel({ libraryAssets = [] }: { libraryAssets?: Templ
                 }
                 onClick={() => {
                   if (background?.type === "color" || background?.type === "pattern") {
-                    setBackground({ ...background, accentSlot: null });
+                    applyBackground({ ...background, accentSlot: null });
                   }
                 }}
                 className="rounded-full border border-line px-2 py-0.5 text-[10px] font-medium text-ink-600"
@@ -1101,9 +1165,9 @@ export function BackgroundsPanel({ libraryAssets = [] }: { libraryAssets?: Templ
                   }
                   onClick={() => {
                     if (background?.type === "pattern") {
-                      setBackground({ ...background, accentSlot: index });
+                      applyBackground({ ...background, accentSlot: index });
                     } else {
-                      setBackground({
+                      applyBackground({
                         type: "color",
                         color: activeColor,
                         opacity: activeOpacity,
@@ -1138,7 +1202,7 @@ export function BackgroundsPanel({ libraryAssets = [] }: { libraryAssets?: Templ
                     : "border-line"
                 }`}
                 onClick={() =>
-                  setBackground({
+                  applyBackground({
                     type: "pattern",
                     patternId: pattern.id,
                     color: activeColor,
@@ -1220,8 +1284,8 @@ export function BackgroundsPanel({ libraryAssets = [] }: { libraryAssets?: Templ
               value={activeOpacity}
               onChange={(event) => {
                 const opacity = Number(event.target.value);
-                if (background?.type === "pattern") setBackground({ ...background, opacity });
-                else setBackground({ type: "color", color: activeColor, opacity });
+                if (background?.type === "pattern") applyBackground({ ...background, opacity });
+                else applyBackground({ type: "color", color: activeColor, opacity });
               }}
               className="w-24 accent-brand-700"
             />
@@ -1236,7 +1300,7 @@ export function BackgroundsPanel({ libraryAssets = [] }: { libraryAssets?: Templ
                 step={0.1}
                 value={activeScale}
                 onChange={(event) =>
-                  setBackground({ ...background, scale: Number(event.target.value) })
+                  applyBackground({ ...background, scale: Number(event.target.value) })
                 }
                 className="w-24 accent-brand-700"
               />
@@ -1245,7 +1309,7 @@ export function BackgroundsPanel({ libraryAssets = [] }: { libraryAssets?: Templ
           <button
             type="button"
             className="text-[11px] font-medium text-brand-700 underline-offset-2 hover:underline"
-            onClick={() => setBackground({ type: "none" })}
+            onClick={() => applyBackground({ type: "none" })}
           >
             {t("noBackground")}
           </button>

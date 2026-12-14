@@ -57,6 +57,7 @@ export function PublishedTemplatePreview({
           photos={{}}
           title={`${name} · published v${version}`}
           onClose={() => setOpen(false)}
+          storefront
         />
       ) : null}
     </>
