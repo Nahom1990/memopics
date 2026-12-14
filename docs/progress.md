@@ -2016,8 +2016,321 @@ tests, build, Phase 5B e2e and performance checks) is recorded below.
   removed from the document before customer auto-fill and are covered by a
   document regression test.
 
+## Round 4 fixes (2026-12-14)
+
+Owner review found three admin/editor problems on `phase-5b/admin-templates`.
+This section records reproduction, root causes and the cover/spine audit before
+the fixes. Phase 6 has not started and this branch is not merged.
+
+### Reproduction
+
+- Reproduced through the real editor UI with photographs uploaded through the
+  normal upload flow: landscape, portrait, square and an Amharic-captioned
+  photo. Template mode used a real draft template opened from the admin editor.
+  The fixed app passes the full production build (`pnpm build`).
+- Item 1: in customer mode, make an edit and then switch to Template editor.
+  Template actions apply, but no undo/redo controls appear and `Ctrl/Cmd+Z`,
+  `Ctrl/Cmd+Shift+Z` and `Ctrl+Y` do nothing. The same actions are visible in
+  the History dialog only after returning to customer mode. Inline text editing
+  must not be treated as a document undo (it stays a browser text undo).
+- Item 2a: add a landscape and a portrait photo from the Images tray. Both are
+  inserted as fixed 90 × 90 mm squares. The portrait is centre-cropped in a
+  square frame and neither insertion accounts for the page/spread size. Replace
+  a frame's photo and the frame keeps its crop/fill as intended. There is no
+  one-step way to show the full photo in the current frame.
+- Item 2b: move a frame partly across the left or right spread edge. The editor
+  shows content outside the printable area and preview/overview either show it
+  or rely on CSS overflow rather than the print clip. A fully off-page element
+  cannot reliably be selected or reached from the layer list, and pre-flight has
+  only trim/safe-area text rules.
+- Item 3: the cover canvas renders back, spine and front in one wrap but has no
+  zone labels and no spine editing surface. The Layouts panel only offers
+  front/back, the Backgrounds panel applies one spread background, and text can
+  only be rotated with the generic transformer, not with a spine reading
+  direction. Phone mode shows the whole wrap scaled down instead of three
+  reachable zones. Published template versions and existing covers already have
+  a computed spine field, but no per-binding constant and no explicit zone
+  structure.
+
+### Root cause: undo/redo in both editors
+
+- Customer and template modes share `useEditorStore`, `DocumentHistory` and
+  `applyCommand`. There is no second document pipeline.
+- Customer mode attaches a window `keydown` listener in `EditorWorkspace` and
+  renders undo/redo/history in `EditorTopBar`. Template mode renders its own
+  header/shell but does not import either control or the keyboard handler. The
+  commands therefore exist and are recorded; only the template-mode entry
+  points are missing.
+- Template-specific actions call `useEditorStore.getState().execute(...)`
+  directly. They are undoable because `execute` funnels every call through
+  `DocumentHistory`; `commandLabels` supplies readable labels. This was not
+  obvious from the template UI because the controls were absent.
+- Autosave uses `markSavedDocument`, which adopts the server document without
+  replacing history. View/page switching lives outside history. A reload
+  intentionally starts a new history, as in customer mode.
+- Existing tests covered command history and customer editor shortcuts, but no
+  template-editor test asserted controls or shortcuts. That is why this passed
+  Phase 5B: the template shell was tested for dialogs and publishing, not for
+  the shared history contract.
+
+### Root cause: manual photo sizing and clipping
+
+- `addPhoto` and `addPhotoAt` construct `photoElement` with literal
+  `w: 90, h: 90`. They ignore asset pixel dimensions and page geometry. The
+  fixed square was a placeholder from the first canvas slice and was never
+  updated when real uploads arrived.
+- Dropping into an existing frame uses `update-photo`, preserving the frame's
+  crop/fill. That is intentional and must remain. The defect is only insertion
+  and the missing “show full photo” recovery action.
+- `SpreadScene` draws elements unclipped. Preview has a DOM `overflow-hidden`
+  wrapper, but its Konva stage is not given a document-level print rectangle, so
+  the renderer contract and the editor do not share one clipping rule. The
+  editor also draws guides outside any clip, which is correct, but element
+  content has no explicit clip at the outer bleed edge.
+- Interior clipping is one spread rectangle including bleed in the editor and
+  trim in preview. The fold is an internal boundary and must not clip. The cover
+  clips only at the outer wrap edge (including bleed), not at the spine/fold.
+- Pre-flight had no element-placement rule and no visible-area calculation. DPI
+  is correctly measured from the whole frame, so the fix must add a visible
+  portion note rather than changing DPI.
+
+### Cover and spine audit
+
+- `CoverGeometry` already exposes `backRect`, `spineRect`, `frontRect` and three
+  page rects. `coverGuides` already supplies fold, safe and bleed lines.
+  `coverWrapMm` / `coverWrapFits` are the single wrap calculation and are used
+  by commands, pre-flight and the index.
+- `cover.spineWidthMm` exists and is synced by page-count commands. It is
+  currently derived from paper thickness only. There is no per-binding
+  configured spine constant and wire-o can still receive a spine zone. The
+  implementation keeps the calculation in `coverWrapMm` and adds validated
+  constants, with wire-o resolving to no spine.
+- `CoverTarget` in `@photobook/layout` only knows `front` and `back`; the cover
+  layout library has no spine layouts. The editor target resolver treats the
+  spine as the front target. That explains why spine layout/background targeting
+  was absent even though the geometry existed.
+- Cover backgrounds are one `spread.background`. There is no per-zone
+  background storage or command, so “whole wrap / back / spine / front” cannot
+  be represented or undone.
+- Text already stores an arbitrary rotation. There is no spine-specific quick
+  action or reading-direction control. A generic rotate does not preserve the
+  box centre, and no helper sizes a text box to the spine width.
+- Template covers already have fixed spine page geometry and `{title}` field
+  resolution for text slots, but no spine-targeted layout slot concept or
+  explicit spine lock/decorations. Published versions are immutable and migrate
+  on read; the new cover fields need a schema migration/fixture so old covers
+  gain the spine structure without moving front/back content.
+- Preview, overview and share use the shared cover wrap frame, so they already
+  show back + spine + front. Storefront published preview starts on the whole
+  wrap, which needs a front-first/back-last storefront presentation. Phone mode
+  shows one scaled wrap and needs reachable zone tabs.
+
+### Why earlier tests missed these
+
+- The Phase 5B editor tests exercised dialogs, uploads, publishing and customer
+  auto-fill. They did not mount the template editor as an editing surface with
+  keyboard shortcuts.
+- Photo insertion tests asserted that a frame was added, not its aspect ratio
+  or fit within the page.
+- Clipping relied on the preview DOM wrapper and had no geometry test or
+  renderer contract test for the outer printable edge.
+- Cover tests asserted the computed spine width and pre-flight warning, but not
+  constants per binding, zone targeting, rotated spine text, per-zone
+  backgrounds, phone zones or storefront ordering.
+
+### Fix plan and deviations
+
+- Reuse the existing history, command and patch system. Add template-mode
+  controls/shortcuts rather than a second undo stack.
+- Insert photos with their natural aspect ratio, fit to about 60% of the target
+  page/spread, centre them, and never exceed the page. Add one undoable
+  “Show full photo” command that clears crop and restores the aspect ratio.
+- Add one shared clipping geometry helper used by the editor, preview, overview
+  and renderer contract. Clip only at the outer printable edge; keep selection
+  overlays interactive and add off-page indicators/selectability.
+- Keep spine width in `coverWrapMm` with validated defaults (10 mm for
+  hardcover/perfect-bound/lay-flat, no spine for wire-o), expose constants in
+  admin print settings, and document them for Phase 7.
+- Add cover zone backgrounds and layout targets as commands, add spine text and
+  reading direction, add zone labels/guides, migrate old covers on read, and
+  extend preview/share/storefront/phone surfaces plus tests.
+- Screenshots and the full quality gate are recorded at the end of this section.
+  No Phase 6 work, no interior/spread redesign and no merge are included.
+
+### What changed
+
+#### Item 1 — shared undo/redo and history in both editors
+
+- Added `apps/web/src/components/editor/editor-history-controls.tsx`, a shared
+  control set with Undo/Redo buttons, readable labels, the History dialog and
+  `useHistoryShortcuts` for `Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z` and `Ctrl+Y`.
+- Mounted the shared controls and shortcut hook in the template editor shell
+  (`editor-template-workspace.tsx`) and kept the existing customer-mode
+  controls/handler. Both modes dispatch to the same `useEditorStore` history
+  backed by `DocumentHistory`, patches and `applyCommand`.
+- Shortcuts ignore inputs, textareas, selects, contenteditable elements and
+  open dialogs, so inline text editing keeps browser-native undo. History
+  entries remain readable via `commandLabels`, jumpable from the dialog, and
+  survive autosave and view/page switches; reload starts a fresh history.
+- Template commands (`set-template-slot`, `set-customer-editable`,
+  `set-spread-template`, `place-slot-sample` and the rest) already went through
+  the same history and now have UI controls in template mode.
+- A completed autosave can no longer overwrite edits that landed while the
+  request was in flight: `DocumentHistory.markSavedBase` records the saved
+  revision as the new patch base while keeping newer local history, then the
+  editor queues the next save. Crop ranges also capture the pointer and only
+  end their own drag, so moving from zoom to pan no longer splits one drag into
+  several undo entries.
+- **Earlier tests missed it because** customer tests covered the shortcut
+  handler and template tests covered publish/dialog flows, but no test mounted
+  template mode as an editing surface with keyboard/controls. Save tests used
+  quiescent documents, so they never overlapped an autosave with undo, and no
+  test started a pan drag while the zoom range still had focus.
+- **Evidence:** template Playwright flow adds shapes, uses Undo/Redo buttons,
+  shortcuts and History dialog, then undoes back to the clean template.
+  `commands-roundtrip.test.ts` executes every `DocumentCommand` (including all
+  template commands), validating the document after each, undoing to the exact
+  prior document and redoing to the exact next document. Customer Round 4 test
+  performs 30 mixed actions (rectangles, ellipses, lines, backgrounds) and 30
+  `Ctrl+Z` presses, then compares the normalized document to the initial one.
+
+#### Item 2a — photo sizing and “Show full photo”
+
+- `editor-store.ts` now sizes new photos from the uploaded asset's natural
+  pixel aspect ratio, fits the longer side inside 60% of the target page (or
+  spread when not page-targeted), centres the frame on the page/drop point and
+  keeps its footprint inside the target page. Portrait drops are covered by
+  unit and Playwright tests. Dropping onto an existing frame still uses
+  `update-photo` and keeps its fill/crop.
+- Added the undoable `show-full-photo` command plus toolbar and photo-inspector
+  “Show full photo” actions. It restores the natural aspect ratio around the
+  frame centre, keeps the largest side, and clears crop/zoom/pan while leaving
+  adjustments intact.
+- **Earlier tests missed it because** insertion tests checked only that a frame
+  existed; they never asserted aspect ratio, bounds or centre.
+- **Evidence:** unit tests cover landscape, portrait, rotated photo
+  round-trip and undo/redo; Playwright uploads real landscape/portrait/square
+  files through the UI, checks the inserted frame geometry, applies rotation,
+  runs “Show full photo”, checks undo/redo and History labels, and reloads to
+  verify history resets.
+
+#### Item 2b — clipping, off-page elements and pre-flight
+
+- Added `packages/document/src/clipping.ts` with rotated bounding boxes, rect
+  intersection, `spreadClipRect`, `elementPlacement` and
+  `photoVisibleFraction`. `SpreadScene` now clips backgrounds/elements to the
+  supplied clip rectangle while guides, the transformer and selection overlays
+  stay interactive. Editor uses the outer bleed edge; preview uses trim;
+  overview and share use the same scene helper. Interior fold and cover spine
+  are never clip boundaries; cover clips only at the outer wrap edge.
+- Off-page elements remain clickable/selectable through the canvas handles and
+  pre-flight “Show me” jump. The inspector reports “Partly outside the page —
+  N% will print.” info and “Completely outside the page and will not print.”
+  warning. Pre-flight adds `element-partly-outside-page` (info) and
+  `element-completely-outside-page` (warning) with `Show me`, and notes the
+  visible percentage for DPI when more than half the photo is clipped, while
+  preserving whole-frame DPI.
+- Geometry is shared by editor, preview, overview, pre-flight and the Phase 7
+  renderer contract, including 0.5-pixel/rounding edge cases in unit tests.
+- **Earlier tests missed it because** preview relied on a DOM `overflow-hidden`
+  wrapper, there was no document-level clip rectangle assertion and pre-flight
+  only checked text safe areas.
+- **Evidence:** `round4.test.ts` covers partly/completely placement, half-visible
+  fractions, folded/spine-crossing elements, cover trim clip and pre-flight
+  rules. Playwright moves a UI-uploaded photo partly and then completely past
+  the page edge, asserts the inspector messages, opens Pre-flight, verifies both
+  issues and uses “Show me” to jump back to the off-canvas element after both
+  states. Screenshot: `docs/screenshots/round-4/clipping-preflight-1280.png`.
+
+#### Item 3 — editable cover spine and wrap
+
+- `ProductRules.bindings[].spineWidthMm` is the single configured constant:
+  hardcover, perfect-bound/lay-flat default to 10 mm; Wire-O is forced to
+  0 mm and has no spine UI. `coverWrapMm` consumes it and remains the one
+  geometry calculation, so page-count-based width can replace constants later.
+  Admin **Print settings** (`/admin/settings/print`) edits and persists the
+  widths and minimum spine-text width to `siteSettings` (`print` key), reads
+  through `/api/print-settings`, and the API/app pre-flight/template creation
+  and new editor starters apply the resolved settings. Existing documents keep
+  their stored geometry when constants change; admin copy states this.
+- Document schema v3 adds `cover.coverBackgrounds` (`target` =
+  `whole|back|spine|front`, stored per-zone backgrounds) and a spine page on
+  old two-page covers via a v2→v3 migration. The migration inserts the spine
+  page, shifts front-cover elements by the spine-width delta and preserves the
+  back/interior appearance and whole background. Published template versions
+  migrate on read only.
+- `set-spread-background` accepts the cover zone target (`whole` clears zone
+  overrides); `set-text-reading-direction` supports horizontal/top-to-bottom/
+  bottom-to-top while preserving the rotated visual centre; `addSpineText`
+  creates undoable rotated spine text prefilled from the project title and
+  sized to spine width/height.
+- Cover canvas now shows `BACK COVER | SPINE | FRONT COVER` labels with the
+  existing fold/safe/bleed and turn-in/hinge guides. Cover Layouts targets are
+  Front, Back, Spine (hidden for Wire-O) and Whole wrap with applied-target
+  feedback; Backgrounds supports Whole cover/Back/Spine/Front targets.
+  Elements cross spine boundaries without clipping; only outer wrap edges clip.
+- Pre-flight adds a configurable minimum spine-text width warning (default
+  6 mm) and the template cover includes a rotated `Spine title` slot with
+  `{{title}}` auto-fill. Cover wrap pre-flight consumes the new constant.
+- Preview and overview/share render the full cover wrap; storefront published
+  flip-through starts on the front cover, ends on the back cover and has no
+  spine page. Phone cover shows Back/Spine/Front tabs that focus each zone.
+- Documented in `docs/phase-7-renderer-contract.md` (cover zones, constants,
+  background rules, spine text, clipping and template migration) and
+  `docs/admin-guide.md` (print settings and spine constants).
+- **Earlier tests missed it because** existing tests checked only computed
+  spine width and a pre-flight warning, never bindings/wire-o, zone commands,
+  migrations, reading direction, phone/storefront presentation or template
+  spine slots.
+- **Evidence:** unit tests cover binding constants, runtime print settings,
+  wire-o zero spine, background zones, reading-direction centre preservation,
+  rotated spine text placement/trim checks, minimum-width warning, schema
+  migration and template spine slot; Playwright covers labels, spine text,
+  zone background, preview, phone tabs, axe, print-settings page and template
+  spine slot auto-fill. `book-preview.test.tsx` covers storefront front-first/
+  back-last ordering with no spine page. Existing template flow exercises
+  publish/storefront/preview end to end.
+
+### Screenshots
+
+- Before (captured from pre-fix commit `2e47c98` with a photo uploaded through
+  the UI): `docs/screenshots/round-4/before/cover-1280.png`,
+  `before/cover-768.png`, `before/cover-phone-390.png`.
+- After: `docs/screenshots/round-4/after/cover-1280.png`,
+  `after/cover-768.png`, `after/cover-phone-390.png`,
+  `after/cover-preview-1280.png`.
+- Editor/history and clipping evidence: `docs/screenshots/round-4/editor-1280.png`,
+  `editor-768.png`, `clipping-preflight-1280.png`.
+
+### Verification and deviations
+
+- Gate results on 2026-12-15:
+  - `pnpm format`, `pnpm lint` and `pnpm typecheck` pass across all 14 packages.
+  - `pnpm test`: 111 document tests, 87 web tests and 75 API tests pass (3
+    Postgres integration tests skipped without
+    `RUN_POSTGRES_INTEGRATION=true`); worker/UI/layout/projects suites also
+    pass.
+  - Phase 5 Playwright: 32/32 pass, including every editor mode and the added
+    Round 4 flows. Performance stayed at 50.9 fps for the 40-photo spread and
+    21.8 → 21.7 MB (26.5 MB peak) over 10 minutes for the 60-page document.
+  - Phase 5B Playwright: 3/3 pass (admin shell, assets/package round-trip and
+    template authoring/publish incl. history and print settings).
+  - `pnpm build` succeeds for all packages and the Next production build lists
+    `/admin/settings/print` and `/api/print-settings`; `pnpm api:check` reports
+    no OpenAPI/client drift.
+- Deviations / limits kept explicit:
+  - Admin print settings are applied to the shared runtime rules at API boot,
+    per pre-flight request, template creation and new editor starters. Already
+    saved documents and existing published versions keep their stored cover
+    geometry; only newly created/migrated covers use changed constants.
+  - Wire-O resolves to zero spine width in settings, runtime rules and UI.
+  - Item 3 is cover-only; interior pages/spreads and storefront interior
+    ordering were not redesigned. Phase 6 has not started, this branch has not
+    been merged, and nothing was pushed.
+
 ## Changelog
 
+- **2026-12-15** — Round 4 fixes: shared undo/redo/history controls and shortcuts in customer and template editors, autosave-race and crop-drag grouping fixes, natural-aspect photo insertion and “Show full photo”, shared outer-edge clipping with off-page pre-flight guidance, editable cover spine/wrap zones, spine text and templates, admin print settings, schema v3 migration, renderer/admin docs and Round 4 unit/Playwright/screenshot evidence. Phase 6 not started and branch not merged.
 - **2026-12-13** — Template editor fixes: dialogs no longer open behind the full-screen editor, the publish acknowledgement is shown above the collapsible preflight notes, disabled slot tools explain their selection requirements, an in-editor **Tool help** dialog documents every control, and E2E coverage now exercises Save draft, Theme settings, Saved layouts, Test photos, Preflight, Versions and Publish.
 - **2026-12-13** — Phase 5B asset-upload completion: direct multipart uploads, private originals and signed derivatives, raster/SVG pipelines, asset library UI, template cover/gallery/sample media, package export/import CLI and UI, ADR 0029, admin guide, MinIO integration test, Playwright assets spec and the full gate. Phase 6 not started.
 - **2026-12-12** — Phase 5B complete: 5B.3–5B.7 delivered (template model/versioning, template editor, management, storefront auto-fill and designer project access), reversible migration verified, docs/screenshots updated and the full Phase 5B gate run. Phase 6 not started.

@@ -95,3 +95,48 @@ editor's Konva layout. Do not apply a second wrapping algorithm.
 - Exporters must never read Konva node `scaleX`/`scaleY`; the Document rectangle
   and font size are authoritative. The editor resets node scale to 1 after every
   transform.
+
+## Cover wrap, spine zones and clipping (Phase 5B Round 4)
+
+- A cover is one `Spread` with `kind: "cover"` and three page records in order
+  `back`, `spine`, `front`. `cover.spineWidthMm` is documentation only; the
+  authoritative width is `coverWrapMm({ size, binding, pageCount }).spineMm`.
+  Binding constants live in `ProductRules.bindings[].spineWidthMm`: 10 mm for
+  hardcover, perfect-bound and lay-flat, and 0 mm for Wire-O. The same function
+  computes the wrap and is used by documents, pre-flight and renderers.
+- `cover.coverBackgrounds` stores an optional `target` plus optional `back`,
+  `spine` and `front` backgrounds. `target: "whole"` is the shared wrap
+  background in `cover.background`; a zone value overlays that zone. Renderers
+  paint whole, then back, spine and front, then cover elements.
+- Elements are owned by the cover spread and may cross the spine/fold. The
+  spine is an internal boundary and must never clip. Only the outer wrap edge
+  clips.
+- Text has an arbitrary `rotation`. Reading direction is represented by
+  `rotation: 90` (top-to-bottom) or `-90` (bottom-to-top), with `x/y/w/h`
+  adjusted so the rotated box centre is preserved. Renderers must not
+  re-orient text to fit the spine.
+- Clipping rectangles are produced by `spreadClipRect(document, spread, mode)`.
+  `"print"` includes the outer bleed/turn-in; `"preview"` uses trim. Interior
+  spreads clip at the spread rectangle (the fold is internal); covers clip at
+  the back-left to front-right trim/wrap outer edge.
+- `elementPlacement(element, clip)` returns the rotated bounding box, visible
+  rectangle, visible fraction and `inside | partly-outside |
+completely-outside`. Pre-flight reports partly outside as info and completely
+  outside as a warning. Fully off-page elements remain selectable through
+  pre-flight “Show me” and the selection inspector.
+- DPI remains calculated from the whole frame. When less than half of a photo is
+  visible, pre-flight adds the visible percentage to the DPI message rather than
+  reducing the computed DPI.
+- Storefront flip-through presents the front cover first, interior spreads, and
+  the back cover last; it does not create a synthetic spine page. The editor,
+  preview, overview and share view render the full back-spine-front wrap.
+
+## Template migration
+
+- Document schema version 3 adds `cover.coverBackgrounds` and the configured
+  spine constant. Migrating a v2 cover inserts a spine page when it has only
+  back/front pages, shifts front-cover elements by the spine-width delta, adds
+  `{ target: "whole" }`, and leaves back-cover and interior coordinates and
+  appearance unchanged.
+- Published template versions are immutable and are migrated on read. Saves
+  never rewrite an old published payload.

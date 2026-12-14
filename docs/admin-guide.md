@@ -298,3 +298,13 @@ projects for browsing; open only when support or design work requires it.
 | “That file type isn't supported”                     | The server checks file contents, not just the extension. Re-export as JPEG, PNG, WebP, HEIC or SVG.                                  |
 | Publish says a cover or gallery alt text is missing  | Add alt text for the cover and every gallery image in **Catalog details**, then publish again.                                       |
 | An asset cannot be deleted                           | It is used by a published template. Archive it or ask an admin for the explicit override.                                            |
+
+### Cover spine constants
+
+Cover spines use one configured width per binding in
+`ProductRules.bindings[].spineWidthMm` (defaults: hardcover, perfect-bound and
+lay-flat 10 mm; Wire-O has no spine). The editor, cover wrap calculation and
+pre-flight read this value through `coverWrapMm`; the Phase 7 renderer contract
+uses the same function. Print settings must be changed together with the product
+rules so existing template versions migrate on read rather than being edited in
+place. The minimum spine-text width used by pre-flight defaults to 6 mm.
