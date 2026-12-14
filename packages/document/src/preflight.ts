@@ -1,10 +1,12 @@
 import { coverGeometry, interiorGeometry, type CanvasGeometry, type RectMm } from "./units";
+import { elementPlacement, rotatedElementBox, spreadClipRect } from "./clipping";
 import { faceCropStatus, frameDpi, frameImageGeometry } from "./crop";
 import { isPhotoFrame, type DocumentElement, type PhotoBookDocument, type Spread } from "./types";
 import {
   coverWrapFits,
   coverWrapMm,
   defaultProductRules,
+  minimumSpineTextWidthMm,
   validateProductConfig,
   type ProductRules,
 } from "@photobook/projects";
@@ -80,8 +82,9 @@ function inside(rect: RectMm, container: RectMm, epsilon = 0.01): boolean {
   );
 }
 
-function elementRect(element: DocumentElement): RectMm {
-  return { x: element.x, y: element.y, width: element.w, height: element.h };
+function visualCenter(element: DocumentElement): { x: number; y: number } {
+  const box = rotatedElementBox(element);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
 function pageRectForElement(
@@ -89,8 +92,9 @@ function pageRectForElement(
   element: DocumentElement,
   pageCount: number,
 ): { pageIndex: number; rect: RectMm } | null {
-  const centerX = element.x + element.w / 2;
-  const centerY = element.y + element.h / 2;
+  const center = visualCenter(element);
+  const centerX = center.x;
+  const centerY = center.y;
   if (geometry.kind === "cover") {
     const index = geometry.pageRects.findIndex(
       (rect) =>
@@ -204,7 +208,11 @@ export function preflight(
   rules: ProductRules = defaultProductRules,
   optionsInput: Partial<PreflightOptions> = {},
 ): PreflightIssue[] {
-  const options = { ...defaultPreflightOptions, ...optionsInput };
+  const options = {
+    ...defaultPreflightOptions,
+    minSpineTextWidthMm: minimumSpineTextWidthMm(rules),
+    ...optionsInput,
+  };
   const issues: PreflightIssue[] = [];
   const pageCount = document.spreads.reduce((sum, spread) => sum + spread.pages.length, 0);
 
@@ -266,6 +274,7 @@ export function preflight(
     const geometry = spread.kind === "cover" ? coverGeometryValue : interiorGeometryValue;
     const spreadPageCountForGeometry =
       geometry.kind === "cover" ? 3 : Math.max(1, geometry.pageRects.length);
+    const printClip = spreadClipRect(document, spread, "preview");
 
     // Empty pages (interior only; the cover has its own rules below).
     if (spread.kind === "interior") {
@@ -277,13 +286,12 @@ export function preflight(
           ];
         if (!rect) return;
         const occupied = spread.elements.some((element) => {
-          const centerX = element.x + element.w / 2;
-          const centerY = element.y + element.h / 2;
+          const center = visualCenter(element);
           return (
-            centerX >= rect.x &&
-            centerX <= rect.x + rect.width &&
-            centerY >= rect.y &&
-            centerY <= rect.y + rect.height
+            center.x >= rect.x &&
+            center.x <= rect.x + rect.width &&
+            center.y >= rect.y &&
+            center.y <= rect.y + rect.height
           );
         });
         if (!occupied) {
@@ -310,7 +318,38 @@ export function preflight(
       const pageIndex = location?.pageIndex;
       const pageRect = location?.rect;
       const path = `${spread.id}.elements.${element.id}`;
-      const elementBox = elementRect(element);
+      const elementBox = rotatedElementBox(element);
+      const placement = elementPlacement(element, printClip);
+
+      if (placement.placement === "completely-outside") {
+        push(issues, {
+          code: "element-completely-outside-page",
+          severity: "warning",
+          message: "An element is completely outside the printable page and will not print.",
+          remedy: "Move it back onto the page or delete it.",
+          path,
+          spreadId: spread.id,
+          pageIndex,
+          elementId: element.id,
+          fixable: true,
+          meta: { visibleFraction: 0 },
+        });
+      } else if (placement.placement === "partly-outside") {
+        push(issues, {
+          code: "element-partly-outside-page",
+          severity: "info",
+          message: `Part of an element sits outside the printable page; ${Math.round(
+            placement.visibleFraction * 100,
+          )}% will print.`,
+          remedy: "Move it inside the page or accept the intentional bleed.",
+          path,
+          spreadId: spread.id,
+          pageIndex,
+          elementId: element.id,
+          fixable: true,
+          meta: { visibleFraction: placement.visibleFraction },
+        });
+      }
 
       if (isPhotoFrame(element)) {
         if (!element.photoId) {
@@ -350,11 +389,15 @@ export function preflight(
               good: rules.dpi.good,
               caution: rules.dpi.caution,
             });
+            const visibleNote =
+              placement.visibleFraction < 0.5
+                ? ` Only ${Math.round(placement.visibleFraction * 100)}% of the photo is visible; DPI uses the whole frame.`
+                : "";
             if (dpi.status === "low") {
               push(issues, {
                 code: "low-dpi",
                 severity: "warning",
-                message: `A photo prints at about ${dpi.dpi} DPI, below the ${rules.dpi.caution} DPI caution threshold.`,
+                message: `A photo prints at about ${dpi.dpi} DPI, below the ${rules.dpi.caution} DPI caution threshold.${visibleNote}`,
                 remedy: "Make the frame larger, zoom out, or use a higher-resolution photo.",
                 path,
                 spreadId: spread.id,
@@ -368,7 +411,7 @@ export function preflight(
               push(issues, {
                 code: "caution-dpi",
                 severity: "info",
-                message: `A photo prints at about ${dpi.dpi} DPI. It will look acceptable but not crisp.`,
+                message: `A photo prints at about ${dpi.dpi} DPI. It will look acceptable but not crisp.${visibleNote}`,
                 remedy: "Enlarge the frame or use a higher-resolution original if you have one.",
                 path,
                 spreadId: spread.id,
@@ -528,14 +571,12 @@ export function preflight(
 
   const cover = document.cover;
   const frontRect = coverGeometryValue.frontRect;
-  const frontTitle = cover.elements.some(
-    (element) =>
-      textHasContent(element) &&
-      element.type === "text" &&
-      element.style.textStyle === "title" &&
-      element.x + element.w / 2 >= frontRect.x &&
-      element.x + element.w / 2 <= frontRect.x + frontRect.width,
-  );
+  const frontTitle = cover.elements.some((element) => {
+    if (!textHasContent(element) || element.type !== "text") return false;
+    if (element.style.textStyle !== "title") return false;
+    const center = visualCenter(element);
+    return center.x >= frontRect.x && center.x <= frontRect.x + frontRect.width;
+  });
   if (options.requireCoverTitle && !frontTitle) {
     push(issues, {
       code: "missing-cover-title",
@@ -550,20 +591,20 @@ export function preflight(
   }
 
   const spineWidth = coverGeometryValue.spineRect.width;
-  const spineTexts = cover.elements.filter(
-    (element) =>
-      element.type === "text" &&
-      textHasContent(element) &&
-      element.x + element.w / 2 >= coverGeometryValue.spineRect.x &&
-      element.x + element.w / 2 <=
-        coverGeometryValue.spineRect.x + coverGeometryValue.spineRect.width,
-  );
+  const spineTexts = cover.elements.filter((element) => {
+    if (element.type !== "text" || !textHasContent(element)) return false;
+    const center = visualCenter(element);
+    return (
+      center.x >= coverGeometryValue.spineRect.x &&
+      center.x <= coverGeometryValue.spineRect.x + coverGeometryValue.spineRect.width
+    );
+  });
   if (spineTexts.length > 0 && spineWidth < options.minSpineTextWidthMm) {
     push(issues, {
       code: "spine-text-too-narrow",
       severity: "critical",
       message: `Spine text needs at least ${options.minSpineTextWidthMm} mm of spine; this spine is ${spineWidth.toFixed(1)} mm.`,
-      remedy: "Remove the spine text or add pages to widen the spine.",
+      remedy: "Remove the spine text or choose a wider spine setting for this binding.",
       path: "cover.spine.text",
       spreadId: cover.id,
       pageIndex: 1,

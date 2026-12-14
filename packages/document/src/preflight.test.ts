@@ -264,7 +264,11 @@ describe("preflight rules", () => {
         content: "Spine",
       }),
     );
-    expect(codes(document)).toContain("spine-text-too-narrow");
+    expect(
+      preflight(document, defaultProductRules, { minSpineTextWidthMm: 12 }).map(
+        (issue) => issue.code,
+      ),
+    ).toContain("spine-text-too-narrow");
   });
 
   it("flags page counts that break the binding rules", () => {

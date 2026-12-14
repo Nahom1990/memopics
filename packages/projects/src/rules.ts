@@ -27,6 +27,13 @@ export interface BindingRule {
   pageStep: number;
   allowedSizes: SizeKey[];
   pageModel: "spreads" | "pairs" | "single";
+  /**
+   * Configured cover spine width in millimetres. Wire-O has no spine. This is
+   * the single source used by cover geometry, documents and pre-flight; a
+   * future page-count formula can replace the constant without changing the
+   * document contract.
+   */
+  spineWidthMm: number;
 }
 
 export interface CoverRule {
@@ -132,6 +139,7 @@ export const defaultProductRules: ProductRules = {
       pageStep: 2,
       allowedSizes: ["20x20", "8x10", "a5", "a4"],
       pageModel: "spreads",
+      spineWidthMm: 10,
     },
     {
       key: "hardcover",
@@ -142,6 +150,7 @@ export const defaultProductRules: ProductRules = {
       pageStep: 2,
       allowedSizes: ["20x20", "8x10", "a5", "a4"],
       pageModel: "pairs",
+      spineWidthMm: 10,
     },
     {
       key: "wireo",
@@ -152,6 +161,7 @@ export const defaultProductRules: ProductRules = {
       pageStep: 1,
       allowedSizes: ["20x20", "8x10", "a5"],
       pageModel: "single",
+      spineWidthMm: 0,
     },
   ],
   covers: [
@@ -216,13 +226,72 @@ export function getSize(key: SizeKey, rules: ProductRules = defaultProductRules)
   return size;
 }
 
+let configuredSpineWidths: Partial<Record<BindingKey, number>> = {};
+let configuredMinSpineTextWidthMm: number | null = null;
+
+/**
+ * Applies runtime print settings (for example from the admin print settings
+ * page). Only the shared default rules pick up these overrides; callers that
+ * pass bespoke rules keep full control. Wire-O is always forced to 0 mm.
+ */
+export function configurePrintSettings(
+  input: {
+    bindings?: Partial<Record<BindingKey, number>> | undefined;
+    minSpineTextWidthMm?: number | undefined;
+  } | null,
+): void {
+  if (!input) {
+    configuredSpineWidths = {};
+    configuredMinSpineTextWidthMm = null;
+    return;
+  }
+  const next: Partial<Record<BindingKey, number>> = {};
+  for (const key of bindingKeys) {
+    const value = input.bindings?.[key];
+    if (key === "wireo") next.wireo = 0;
+    else if (typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100) {
+      next[key] = value;
+    }
+  }
+  configuredSpineWidths = next;
+  configuredMinSpineTextWidthMm =
+    typeof input.minSpineTextWidthMm === "number" &&
+    Number.isFinite(input.minSpineTextWidthMm) &&
+    input.minSpineTextWidthMm >= 0 &&
+    input.minSpineTextWidthMm <= 100
+      ? input.minSpineTextWidthMm
+      : null;
+}
+
+/** Current runtime overrides, primarily for tests and diagnostics. */
+export function configuredPrintSettings(): {
+  bindings: Partial<Record<BindingKey, number>>;
+  minSpineTextWidthMm: number | null;
+} {
+  return {
+    bindings: { ...configuredSpineWidths },
+    minSpineTextWidthMm: configuredMinSpineTextWidthMm,
+  };
+}
+
+export function minimumSpineTextWidthMm(rules: ProductRules = defaultProductRules): number {
+  if (rules === defaultProductRules && configuredMinSpineTextWidthMm !== null) {
+    return configuredMinSpineTextWidthMm;
+  }
+  return 6;
+}
+
 export function getBinding(
   key: BindingKey,
   rules: ProductRules = defaultProductRules,
 ): BindingRule {
   const binding = rules.bindings.find((entry) => entry.key === key);
   if (!binding) throw new Error(`Unknown binding: ${key}`);
-  return binding;
+  if (key === "wireo") {
+    return binding.spineWidthMm === 0 ? binding : { ...binding, spineWidthMm: 0 };
+  }
+  const override = rules === defaultProductRules ? configuredSpineWidths[key] : undefined;
+  return override === undefined ? binding : { ...binding, spineWidthMm: override };
 }
 
 export function getCover(key: CoverKey, rules: ProductRules = defaultProductRules): CoverRule {
@@ -236,8 +305,7 @@ export function coverWrapMm(
   rules: ProductRules = defaultProductRules,
 ): { widthMm: number; heightMm: number; spineMm: number } {
   const size = getSize(config.size, rules);
-  const spineMm =
-    config.binding === "layflat" ? 0 : config.pageCount * rules.printer.paperThicknessMmPerPage;
+  const spineMm = getBinding(config.binding, rules).spineWidthMm;
   const widthMm =
     size.trimWidthMm * 2 + spineMm + size.bleedMm * 2 + rules.printer.coverTurnInMm * 2;
   const heightMm = size.trimHeightMm + size.bleedMm * 2 + rules.printer.coverTurnInMm * 2;

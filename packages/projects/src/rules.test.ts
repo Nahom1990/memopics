@@ -65,6 +65,15 @@ describe("product rules", () => {
     expect(odd.some((issue) => issue.code === "page_step")).toBe(true);
   });
 
+  it("uses one configured spine width per binding and removes the wire-o spine", () => {
+    expect(coverWrapMm({ size: "a5", binding: "hardcover", pageCount: 24 }).spineMm).toBe(10);
+    expect(coverWrapMm({ size: "a5", binding: "layflat", pageCount: 80 }).spineMm).toBe(10);
+    expect(coverWrapMm({ size: "a5", binding: "wireo", pageCount: 80 }).spineMm).toBe(0);
+    expect(
+      defaultProductRules.bindings.find((binding) => binding.key === "wireo")?.spineWidthMm,
+    ).toBe(0);
+  });
+
   it("validates the cover wrap against the configurable printer sheet", () => {
     const config = { size: "a4" as const, binding: "hardcover" as const, pageCount: 24 };
     const wrap = coverWrapMm(config);
@@ -83,5 +92,28 @@ describe("product rules", () => {
 
   it("rejects malformed configs at the schema boundary", () => {
     expect(productConfigSchema.safeParse({ size: "a3", binding: "layflat" }).success).toBe(false);
+  });
+});
+
+describe("runtime print settings", () => {
+  it("applies configured spine widths and restores defaults", async () => {
+    const { applyPrintSettings, resetPrintSettings } = await import("./print-settings");
+    try {
+      expect(
+        applyPrintSettings({
+          bindings: { hardcover: 14, layflat: 12, wireo: 9 },
+          minSpineTextWidthMm: 8,
+        }),
+      ).toEqual({
+        bindings: { hardcover: 14, layflat: 12, wireo: 0 },
+        minSpineTextWidthMm: 8,
+      });
+      expect(coverWrapMm({ size: "a5", binding: "hardcover", pageCount: 24 }).spineMm).toBe(14);
+      expect(coverWrapMm({ size: "a5", binding: "layflat", pageCount: 80 }).spineMm).toBe(12);
+      expect(coverWrapMm({ size: "a5", binding: "wireo", pageCount: 80 }).spineMm).toBe(0);
+    } finally {
+      resetPrintSettings();
+    }
+    expect(coverWrapMm({ size: "a5", binding: "hardcover", pageCount: 24 }).spineMm).toBe(10);
   });
 });

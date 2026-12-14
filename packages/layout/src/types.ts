@@ -1,6 +1,6 @@
 export type LayoutKind = "one-page" | "spread" | "cover";
 export type LayoutOrientation = "portrait" | "landscape" | "square" | "mixed" | "any";
-export type CoverTarget = "front" | "back";
+export type CoverTarget = "front" | "back" | "spine" | "whole";
 
 export interface LayoutFrame {
   x: number;

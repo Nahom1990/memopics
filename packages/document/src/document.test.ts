@@ -74,7 +74,7 @@ describe("document creation", () => {
   it("computes cover geometry and spine from the binding rules", () => {
     const document = starter();
     expect(pagesPerSpread(document)).toBe(2);
-    expect(document.cover.spineWidthMm).toBeCloseTo(24 * 0.06);
+    expect(document.cover.spineWidthMm).toBeCloseTo(10);
     expect(document.cover.pages).toHaveLength(3);
     expect(document.cover.elements.some((entry) => entry.type === "text")).toBe(true);
   });
@@ -331,10 +331,11 @@ describe("validation", () => {
 describe("migrations and schema", () => {
   it("migrates a v0 fixture into the current schema", () => {
     const migrated = migrateDocument(documentV0Fixture);
-    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.schemaVersion).toBe(3);
     expect(migrated.theme.id).toBe("minimal");
     expect(migrated.assets["photo-one"]).toBeDefined();
-    expect(migrated.cover.spineWidthMm).toBeCloseTo(0.24);
+    expect(migrated.cover.spineWidthMm).toBeCloseTo(10);
+    expect(migrated.cover.coverBackgrounds?.target).toBe("whole");
     expect(documentSchema.safeParse(migrated).success).toBe(true);
   });
 
@@ -361,7 +362,7 @@ describe("element factories", () => {
 });
 
 describe("stage 4b document features", () => {
-  it("applies whole-book themes and keeps the computed spine in sync with page count", () => {
+  it("applies whole-book themes and keeps the configured spine in sync", () => {
     const document = starter();
     const beforeSpine = document.cover.spineWidthMm;
     const withSpread = applyCommand(document, {
@@ -373,7 +374,7 @@ describe("stage 4b document features", () => {
       },
     }).document;
     expect(withSpread.product.pageCount).toBe((document.product.pageCount ?? 0) + 2);
-    expect(withSpread.cover.spineWidthMm).toBeGreaterThan(beforeSpine ?? 0);
+    expect(withSpread.cover.spineWidthMm).toBe(beforeSpine);
 
     const theme = defaultThemes[1]!;
     const themed = applyCommand(withSpread, { type: "apply-theme", theme }).document;

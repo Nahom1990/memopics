@@ -4,6 +4,7 @@ import { defaultProductRules } from "@photobook/projects";
 
 export * from "./types";
 export * from "./units";
+export * from "./clipping";
 export * from "./commands";
 export * from "./history";
 export * from "./validation";

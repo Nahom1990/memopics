@@ -119,7 +119,70 @@ const migrationOneToTwo: Migration = {
   },
 };
 
-export const DOCUMENT_MIGRATIONS: Migration[] = [migrationZeroToOne, migrationOneToTwo];
+const migrationTwoToThree: Migration = {
+  from: 2,
+  to: 3,
+  migrate(input) {
+    const next = structuredClone(input);
+    next.schemaVersion = 3;
+    const cover = asRecord(next.cover, "cover");
+    const product = asRecord(next.product, "product");
+    const size =
+      product.size === "8x10" || product.size === "a5" || product.size === "a4"
+        ? product.size
+        : "20x20";
+    const binding =
+      product.binding === "hardcover" || product.binding === "wireo" ? product.binding : "layflat";
+    const wrap = coverWrapMm({
+      size,
+      binding,
+      pageCount: Number(product.pageCount ?? 0),
+    });
+    const bleedMm = Number(product.bleedMm ?? 3);
+    const trimWidthMm = Number(product.trimWidthMm ?? 200);
+    const oldSpineMm = Number(cover.spineWidthMm ?? 0);
+    const oldFrontX = 8 + bleedMm + trimWidthMm + oldSpineMm;
+    const delta = wrap.spineMm - oldSpineMm;
+
+    const pages = Array.isArray(cover.pages)
+      ? cover.pages.map((page) => asRecord(page, "cover page"))
+      : [];
+    if (binding !== "wireo" && pages.length === 2) {
+      const used = new Set(pages.map((page) => String(page.id)));
+      let id = "cover-spine";
+      let suffix = 1;
+      while (used.has(id)) id = `cover-spine-${suffix++}`;
+      pages.splice(1, 0, {
+        id,
+        label: "Spine",
+        endPaper: false,
+        locked: false,
+      });
+    }
+    cover.pages = pages;
+    cover.spineWidthMm = wrap.spineMm;
+    if (cover.coverBackgrounds === undefined) {
+      cover.coverBackgrounds = { target: "whole" };
+    }
+
+    if (delta !== 0 && Array.isArray(cover.elements)) {
+      for (const entry of cover.elements) {
+        const element = asRecord(entry, "cover element");
+        const x = Number(element.x ?? 0);
+        const w = Number(element.w ?? 0);
+        if (x + w / 2 >= oldFrontX - 0.001) element.x = x + delta;
+      }
+    }
+    next.cover = cover;
+    return next;
+  },
+};
+
+export const DOCUMENT_MIGRATIONS: Migration[] = [
+  migrationZeroToOne,
+  migrationOneToTwo,
+  migrationTwoToThree,
+];
 
 const versionProbe = z.object({ schemaVersion: z.number().int().min(0) }).passthrough();
 

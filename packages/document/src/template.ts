@@ -205,6 +205,7 @@ export function createTemplateDocument(input: CreateTemplateDocumentInput): Phot
 
   const geometry = coverGeometry(draft);
   const front = geometry.frontRect;
+  const spine = geometry.spineRect;
   const inset = geometry.safeMm + 8;
   draft.cover.elements.push(
     photoElement({
@@ -265,6 +266,39 @@ export function createTemplateDocument(input: CreateTemplateDocumentInput): Phot
       templateTextSlot: { prompt: "Year", maxChars: 20, field: "date", autoFit: false },
     }),
   );
+
+  if (spine.width > 0) {
+    const thickness = Math.max(4, Math.min(spine.width - 1, spine.width * 0.55));
+    const length = Math.max(24, spine.height - geometry.safeMm * 2 - 8);
+    draft.cover.elements.push(
+      textElement({
+        content: "{{title}}",
+        x: spine.x + spine.width / 2 + thickness / 2,
+        y: spine.y + spine.height / 2 - length / 2,
+        w: length,
+        h: thickness,
+        z: 3,
+        rotation: 90,
+        style: {
+          fontFamily: theme.fontPairing.display,
+          fontSizePt: Math.max(8, Math.min(24, thickness * 1.6)),
+          weight: 600,
+          color: "#fffaf4",
+          align: "center",
+          verticalAlign: "middle",
+          textStyle: "title",
+        },
+        templateSlot: "text",
+        templateSlotLabel: "Spine title",
+        templateTextSlot: {
+          prompt: "Book title for the spine",
+          maxChars: 80,
+          field: "title",
+          autoFit: true,
+        },
+      }),
+    );
+  }
 
   return documentSchema.parse(draft);
 }

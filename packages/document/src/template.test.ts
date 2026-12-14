@@ -33,6 +33,16 @@ describe("template documents", () => {
     expect(
       elements.some((element) => element.type === "text" && element.content === "{{title}}"),
     ).toBe(true);
+    expect(
+      document.cover.elements.some(
+        (element) =>
+          element.type === "text" &&
+          element.templateTextSlot?.field === "title" &&
+          element.templateSlotLabel === "Spine title" &&
+          element.rotation !== 0,
+      ),
+    ).toBe(true);
+    expect(document.cover.coverBackgrounds).toBeUndefined();
     expect(documentSchema.parse(document)).toEqual(document);
   });
 

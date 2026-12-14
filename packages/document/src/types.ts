@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const CURRENT_DOCUMENT_VERSION = 2;
+export const CURRENT_DOCUMENT_VERSION = 3;
 
 export const hexColorSchema = z
   .string()
@@ -176,6 +176,15 @@ export const backgroundSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("none") }),
 ]);
 
+export const coverBackgroundTargetSchema = z.enum(["whole", "back", "spine", "front"]);
+export const coverBackgroundZonesSchema = z.object({
+  /** Last target chosen in the editor; the per-zone values are authoritative. */
+  target: coverBackgroundTargetSchema.default("whole"),
+  back: backgroundSchema.optional(),
+  spine: backgroundSchema.optional(),
+  front: backgroundSchema.optional(),
+});
+
 export const pageSchema = z.object({
   id: z.string().min(1).max(120),
   label: z.string().max(80).optional(),
@@ -188,6 +197,8 @@ export const spreadSchema = z.object({
   kind: z.enum(["interior", "cover"]).default("interior"),
   pages: z.array(pageSchema).min(1).max(3),
   background: backgroundSchema.default({ type: "color", color: "#fffaf4", opacity: 1 }),
+  /** Cover only: optional backgrounds for the back, spine and front zones. */
+  coverBackgrounds: coverBackgroundZonesSchema.optional(),
   elements: z.array(documentElementSchema).default([]),
   locked: z.boolean().default(false),
   spineWidthMm: z.number().min(0).max(100).optional(),
@@ -321,6 +332,8 @@ export type StickerElement = z.infer<typeof stickerElementSchema>;
 export type QrCodeElement = z.infer<typeof qrCodeElementSchema>;
 export type DocumentElement = z.infer<typeof documentElementSchema>;
 export type Background = z.infer<typeof backgroundSchema>;
+export type CoverBackgroundTarget = z.infer<typeof coverBackgroundTargetSchema>;
+export type CoverBackgroundZones = z.infer<typeof coverBackgroundZonesSchema>;
 export type Page = z.infer<typeof pageSchema>;
 export type Spread = z.infer<typeof spreadSchema>;
 export type Product = z.infer<typeof productSchema>;

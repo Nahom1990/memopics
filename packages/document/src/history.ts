@@ -251,6 +251,12 @@ export class DocumentHistory {
     this.lastSavedAt = at;
   }
 
+  /** Mark a completed save as the new base without replacing newer local edits. */
+  markSavedBase(document: PhotoBookDocument, at = new Date().toISOString()): void {
+    this.lastSaved = document;
+    this.lastSavedAt = at;
+  }
+
   autosavePatches(): Patch[] {
     if (!this.isDirty) return [];
     const [, patches] = produceWithPatches(this.lastSaved, (draft) => {

@@ -10,6 +10,7 @@ import {
 import { coverWrapMm, getBinding } from "@photobook/projects";
 
 import { clampAdjustments } from "./adjustments";
+import { rotatedElementBox } from "./clipping";
 import { clampCrop } from "./crop";
 import { normaliseDocument } from "./normalise";
 import type {
@@ -57,6 +58,12 @@ export type DocumentCommand =
     }
   | { type: "rotate-element"; elementId: string; rotation: number }
   | {
+      type: "set-text-reading-direction";
+      elementId: string;
+      direction: "horizontal" | "top-to-bottom" | "bottom-to-top";
+    }
+  | { type: "show-full-photo"; elementId: string }
+  | {
       type: "set-elements-rect";
       elements: Array<{
         elementId: string;
@@ -98,7 +105,13 @@ export type DocumentCommand =
       newIds: Record<string, string>;
       offsetMm?: number;
     }
-  | { type: "set-spread-background"; spreadId: string; background: Background }
+  | {
+      type: "set-spread-background";
+      spreadId: string;
+      background: Background;
+      /** Cover only. “whole” writes the shared wrap background. */
+      target?: "whole" | "back" | "spine" | "front";
+    }
   | { type: "set-spread-locked"; spreadId: string; locked: boolean }
   | { type: "add-spread"; spread: Spread; afterSpreadId?: string }
   | {
@@ -366,6 +379,57 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       element.rotation = cleanNumber(command.rotation);
       return;
     }
+    case "set-text-reading-direction": {
+      const { element } = findElement(document, command.elementId);
+      if (element.type !== "text") throw new CommandError("That element is not text.");
+      if (element.locked) throw new CommandError("This element is locked.");
+      const rotation =
+        command.direction === "top-to-bottom"
+          ? 90
+          : command.direction === "bottom-to-top"
+            ? -90
+            : 0;
+      // Rotation happens around the top-left corner. Recompute the position so
+      // changing reading direction keeps the text box's centre fixed.
+      const currentBox = rotatedElementBox(element);
+      const centerX = currentBox.x + currentBox.width / 2;
+      const centerY = currentBox.y + currentBox.height / 2;
+      const radians = (rotation * Math.PI) / 180;
+      element.x = centerX - (element.w * Math.cos(radians) - element.h * Math.sin(radians)) / 2;
+      element.y = centerY - (element.w * Math.sin(radians) + element.h * Math.cos(radians)) / 2;
+      element.rotation = rotation;
+      return;
+    }
+    case "show-full-photo": {
+      const { element } = findElement(document, command.elementId);
+      if (element.type !== "photo-frame") throw new CommandError("That element is not a photo.");
+      if (element.locked) throw new CommandError("This element is locked.");
+      const asset = element.photoId ? document.assets[element.photoId] : undefined;
+      const aspect =
+        asset && asset.heightPx > 0 ? Math.max(0.05, asset.widthPx / asset.heightPx) : 4 / 3;
+      const largest = Math.max(element.w, element.h);
+      const width = aspect >= 1 ? largest : largest * aspect;
+      const height = aspect >= 1 ? largest / aspect : largest;
+      const centerX = element.x + element.w / 2;
+      const centerY = element.y + element.h / 2;
+      element.x = centerX - width / 2;
+      element.y = centerY - height / 2;
+      element.w = width;
+      element.h = height;
+      element.crop = {
+        x: 0,
+        y: 0,
+        w: 1,
+        h: 1,
+        zoom: 1,
+        panX: 0.5,
+        panY: 0.5,
+        straighten: 0,
+        flipX: false,
+        flipY: false,
+      };
+      return;
+    }
     case "set-elements-rect": {
       for (const entry of command.elements) {
         const { element } = findElement(document, entry.elementId);
@@ -516,7 +580,24 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
     }
     case "set-spread-background": {
       const { spread } = findSpread(document, command.spreadId);
-      spread.background = structuredClone(command.background);
+      const target = command.target ?? "whole";
+      if (spread.kind !== "cover" || target === "whole") {
+        spread.background = structuredClone(command.background);
+        if (spread.kind === "cover") {
+          spread.coverBackgrounds = { target: "whole" };
+        }
+        return;
+      }
+      const zones = {
+        ...(spread.coverBackgrounds ?? { target }),
+        target,
+      };
+      if (command.background.type === "none") {
+        delete zones[target];
+      } else {
+        zones[target] = structuredClone(command.background);
+      }
+      spread.coverBackgrounds = zones;
       return;
     }
     case "set-spread-locked": {
@@ -857,6 +938,8 @@ export const commandLabels: Record<DocumentCommand["type"], string> = {
   "move-elements": "Move",
   "set-element-rect": "Transform",
   "rotate-element": "Rotate",
+  "set-text-reading-direction": "Text direction",
+  "show-full-photo": "Show full photo",
   "set-elements-rect": "Transform",
   "set-element-locked": "Lock",
   "set-template-slot": "Template slot",
