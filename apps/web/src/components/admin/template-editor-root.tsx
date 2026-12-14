@@ -9,7 +9,7 @@ const TemplateEditor = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-surface-warm">
+      <div className="fixed inset-0 z-40 flex items-center justify-center bg-surface-warm">
         <p role="status" className="text-sm text-ink-700">
           Loading template editor…
         </p>

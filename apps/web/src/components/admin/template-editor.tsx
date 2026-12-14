@@ -191,6 +191,7 @@ export function TemplateEditor({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [slotOpen, setSlotOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [layoutsOpen, setLayoutsOpen] = useState(false);
   const [savedLayouts, setSavedLayouts] = useState<
@@ -380,7 +381,7 @@ export function TemplateEditor({
 
   if (!ready || !document) {
     return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-surface-warm px-5">
+      <div className="fixed inset-0 z-40 flex items-center justify-center bg-surface-warm px-5">
         <div className="max-w-md rounded-xl border border-line bg-surface-raised p-6 text-center">
           <h1 className="font-serif text-2xl font-semibold text-ink-950">
             This template has no editable draft
@@ -403,7 +404,7 @@ export function TemplateEditor({
 
   if (isPhone) {
     return (
-      <div className="fixed inset-0 z-[100] overflow-y-auto bg-surface-warm px-5 py-10">
+      <div className="fixed inset-0 z-40 overflow-y-auto bg-surface-warm px-5 py-10">
         <div className="mx-auto max-w-md rounded-xl border border-line bg-surface-raised p-6">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
             Template mode
@@ -427,7 +428,7 @@ export function TemplateEditor({
   return (
     <div
       data-editor
-      className="fixed inset-0 z-[100] grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] bg-surface-warm text-ink-950"
+      className="fixed inset-0 z-40 grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] bg-surface-warm text-ink-950"
     >
       <header className="relative z-20 flex min-w-0 flex-wrap items-center gap-2 border-b border-line bg-surface-raised/95 px-3 py-2 shadow-soft backdrop-blur">
         <Link
@@ -458,23 +459,50 @@ export function TemplateEditor({
                 ? "Save failed"
                 : "Saved"}
         </span>
-        <Button type="button" variant="secondary" size="sm" onClick={() => void saveNow(true)}>
-          Save draft
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={saveStatus === "saving"}
+          title="Save the current draft now. Normal edits also autosave after a short pause."
+          onClick={() => void saveNow(true)}
+        >
+          {saveStatus === "saving" ? "Saving…" : "Save draft"}
         </Button>
-        <Button type="button" variant="secondary" size="sm" onClick={() => setPreflightOpen(true)}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          title="Review template findings before publishing."
+          onClick={() => setPreflightOpen(true)}
+        >
           Preflight
         </Button>
-        <Button type="button" size="sm" onClick={() => setPublishOpen(true)}>
+        <Button
+          type="button"
+          size="sm"
+          title="Create an immutable published version after reviewing warnings."
+          onClick={() => setPublishOpen(true)}
+        >
           {role === "admin" ? "Publish" : "Submit for review"}
         </Button>
-        <Button type="button" variant="secondary" size="sm" onClick={() => setVersionsOpen(true)}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          title="View draft and published versions, or roll back as an admin."
+          onClick={() => setVersionsOpen(true)}
+        >
           Versions
         </Button>
       </header>
 
       <div className="flex min-h-0 min-w-0 flex-col">
         <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-raised px-3 py-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
+          <span
+            className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500"
+            title="Select a photo frame or text element on the canvas first. Slot tools mark elements customers can fill, clear or lock them, and edit slot or spread options."
+          >
             Slot tools
           </span>
           <Button
@@ -482,6 +510,11 @@ export function TemplateEditor({
             size="sm"
             variant={selected?.templateSlot === "photo" ? "primary" : "secondary"}
             disabled={selected?.type !== "photo-frame"}
+            title={
+              selected?.type === "photo-frame"
+                ? "Turn the selected photo frame into a customer photo slot."
+                : "Select a photo frame on the canvas first."
+            }
             onClick={() => setSlot("photo")}
           >
             Mark photo slot
@@ -491,6 +524,11 @@ export function TemplateEditor({
             size="sm"
             variant={selected?.templateSlot === "text" ? "primary" : "secondary"}
             disabled={selected?.type !== "text"}
+            title={
+              selected?.type === "text"
+                ? "Turn the selected text element into a customer text slot."
+                : "Select a text element on the canvas first."
+            }
             onClick={() => setSlot("text")}
           >
             Mark text slot
@@ -500,6 +538,7 @@ export function TemplateEditor({
             size="sm"
             variant="secondary"
             disabled={!selected?.templateSlot}
+            title="Remove the customer slot behaviour from the selected element."
             onClick={() => setSlot(null)}
           >
             Clear slot
@@ -509,6 +548,11 @@ export function TemplateEditor({
             size="sm"
             variant="secondary"
             disabled={!selected}
+            title={
+              selected
+                ? "Prevent accidental moves or edits to the selected element."
+                : "Select an element on the canvas first."
+            }
             onClick={() => useEditorStore.getState().toggleLockSelected()}
           >
             {selected?.locked ? "Unlock" : "Lock"}
@@ -518,20 +562,34 @@ export function TemplateEditor({
             size="sm"
             variant="secondary"
             disabled={!selected && !spread}
+            title="Set slot labels, required/optional state, crop behaviour and page or spread layout options."
             onClick={() => setSlotOpen(true)}
           >
             Slot & spread settings
           </Button>
-          <Button type="button" size="sm" variant="secondary" onClick={() => setThemeOpen(true)}>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            title="Edit the template palette, fonts, background and default photo look."
+            onClick={() => setThemeOpen(true)}
+          >
             Theme settings
           </Button>
-          <Button type="button" size="sm" variant="secondary" onClick={() => setLayoutsOpen(true)}>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            title="Save the current spread as a reusable layout for this browser, or apply a saved layout."
+            onClick={() => setLayoutsOpen(true)}
+          >
             Saved layouts
           </Button>
           <Button
             type="button"
             size="sm"
             variant="secondary"
+            title="Preview this template with test photos at different counts and orientations."
             onClick={() => {
               setPreviewTest(null);
               setPreviewTestOpen(true);
@@ -539,14 +597,27 @@ export function TemplateEditor({
           >
             Test photos
           </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            title="Explain what each template editor tool does."
+            onClick={() => setHelpOpen(true)}
+          >
+            Tool help
+          </Button>
           {selected?.templateSlot ? (
             <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-800">
               {selected.templateSlotLabel ?? selected.templateSlot}
             </span>
           ) : null}
           <span className="ml-auto text-[11px] text-ink-600" role="status" aria-live="polite">
-            {selectedIds.length === 1 ? "1 element selected" : `${selectedIds.length} selected`} ·{" "}
-            {issues.length} preflight note{issues.length === 1 ? "" : "s"}
+            {selectedIds.length === 0
+              ? "Select a frame or text to use slot tools"
+              : selectedIds.length === 1
+                ? "1 element selected"
+                : `${selectedIds.length} elements selected`}{" "}
+            · {issues.length} preflight note{issues.length === 1 ? "" : "s"}
           </span>
         </div>
 
@@ -647,6 +718,102 @@ export function TemplateEditor({
       </div>
 
       <EditorBottomBar project={project} />
+
+      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+        <DialogContent className="max-h-[86vh] w-[min(94vw,680px)] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Template editor tools</DialogTitle>
+            <DialogDescription>
+              Select an element on the canvas first when a tool needs a target. Autosave runs after
+              edits; Save draft forces an immediate save.
+            </DialogDescription>
+          </DialogHeader>
+          <dl className="space-y-3 text-sm">
+            <div>
+              <dt className="font-semibold text-ink-950">Mark photo slot</dt>
+              <dd className="text-ink-700">
+                Turns the selected photo frame into an area customers fill with their own photos.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-ink-950">Mark text slot</dt>
+              <dd className="text-ink-700">
+                Turns the selected text element into customer-editable copy.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-ink-950">Clear slot</dt>
+              <dd className="text-ink-700">
+                Removes the customer slot behaviour from the selected element.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-ink-950">Lock / Unlock</dt>
+              <dd className="text-ink-700">
+                Prevents accidental moves or edits. Decorative elements should normally stay locked.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-ink-950">Slot &amp; spread settings</dt>
+              <dd className="text-ink-700">
+                Sets slot labels, required or optional state, crop behaviour and page or spread
+                layout options.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-ink-950">Theme settings</dt>
+              <dd className="text-ink-700">
+                Edits the palette, Latin and Amharic fonts, background and default photo look.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-ink-950">Saved layouts</dt>
+              <dd className="text-ink-700">
+                Saves the current spread as a reusable layout in this browser and applies saved
+                layouts to other spreads.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-ink-950">Test photos</dt>
+              <dd className="text-ink-700">
+                Previews the template with test photos at different counts and orientations.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-ink-950">Save draft</dt>
+              <dd className="text-ink-700">
+                Saves immediately. Normal edits also autosave after a short pause.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-ink-950">Preflight</dt>
+              <dd className="text-ink-700">
+                Lists findings before publishing. Critical findings block publishing; warnings must
+                be acknowledged.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-ink-950">Versions</dt>
+              <dd className="text-ink-700">
+                Shows draft and published versions and lets admins roll back by publishing a copy of
+                an earlier version.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-ink-950">Publish</dt>
+              <dd className="text-ink-700">
+                Creates an immutable published version. Existing customer books keep the version
+                they started from.
+              </dd>
+            </div>
+          </dl>
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={() => setHelpOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={themeOpen} onOpenChange={setThemeOpen}>
         <DialogContent className="max-h-[86vh] w-[min(94vw,620px)] overflow-y-auto">
@@ -1304,23 +1471,45 @@ export function TemplateEditor({
               No template issues found.
             </p>
           ) : (
-            <ul className="space-y-2">
-              {issues.map((issue) => (
-                <li
-                  key={`${issue.code}-${issue.elementId ?? issue.spreadId ?? "global"}`}
-                  className="rounded-lg border border-line bg-surface-raised p-3 text-sm"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <SeverityBadge severity={issue.severity} />
-                    <code className="text-[11px] text-ink-500">{issue.code}</code>
-                  </div>
-                  <p className="mt-1 font-medium text-ink-950">{issue.message}</p>
-                  <p className="mt-1 text-xs text-ink-600">{issue.remedy}</p>
-                </li>
-              ))}
-            </ul>
+            <>
+              <p
+                className={
+                  critical.length > 0
+                    ? "rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900"
+                    : warnings.length > 0
+                      ? "border-amber-200 bg-amber-50 text-amber-950 rounded-lg border p-3 text-sm"
+                      : "rounded-lg border border-brand-200 bg-brand-50 p-3 text-sm text-brand-900"
+                }
+              >
+                {critical.length > 0
+                  ? `${critical.length} critical finding${critical.length === 1 ? "" : "s"} must be fixed before publishing.`
+                  : warnings.length > 0
+                    ? `${warnings.length} warning${warnings.length === 1 ? "" : "s"} can be acknowledged in the publish step.`
+                    : `${issues.length} informational note${issues.length === 1 ? "" : "s"}; nothing blocks publishing.`}
+              </p>
+              <ul className="max-h-[46vh] space-y-2 overflow-y-auto pr-1">
+                {issues.map((issue) => (
+                  <li
+                    key={`${issue.code}-${issue.elementId ?? issue.spreadId ?? "global"}`}
+                    className="rounded-lg border border-line bg-surface-raised p-3 text-sm"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SeverityBadge severity={issue.severity} />
+                      <code className="text-[11px] text-ink-500">{issue.code}</code>
+                    </div>
+                    <p className="mt-1 font-medium text-ink-950">{issue.message}</p>
+                    <p className="mt-1 text-xs text-ink-600">{issue.remedy}</p>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
-          <DialogFooter>
+          <DialogFooter className="sm:items-center">
+            {critical.length > 0 ? (
+              <p className="text-xs font-medium text-red-800 sm:mr-auto">
+                Continue is disabled until critical findings are fixed.
+              </p>
+            ) : null}
             <Button type="button" variant="secondary" onClick={() => setPreflightOpen(false)}>
               Close
             </Button>
@@ -1354,26 +1543,16 @@ export function TemplateEditor({
             <div className="rounded-lg border border-line bg-surface-muted p-3 text-sm">
               <p>
                 <strong>{critical.length}</strong> critical · <strong>{warnings.length}</strong>{" "}
-                warning{issues.length === 1 ? "" : "s"}
+                warning{warnings.length === 1 ? "" : "s"}
               </p>
-              <ul className="mt-2 space-y-1 text-xs text-ink-700">
-                {issues.map((issue) => (
-                  <li key={`${issue.code}-${issue.elementId ?? issue.spreadId ?? "global"}`}>
-                    [{issue.severity}] {issue.message}
-                  </li>
-                ))}
-              </ul>
+              <p className="mt-1 text-xs text-ink-700">
+                {critical.length > 0
+                  ? "Resolve the critical findings before publishing. Warnings do not block publishing, but they need to be acknowledged."
+                  : warnings.length > 0
+                    ? "Warnings do not block publishing. Acknowledge them below to enable the publish button."
+                    : "No blocking findings. You can publish this draft."}
+              </p>
             </div>
-            <label className="block text-sm font-medium text-ink-800">
-              Change summary
-              <textarea
-                value={changeSummary}
-                onChange={(event) => setChangeSummary(event.target.value)}
-                rows={3}
-                maxLength={500}
-                className="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm"
-              />
-            </label>
             {warnings.length > 0 ? (
               <label className="border-amber-200 bg-amber-50 text-amber-950 flex items-start gap-2 rounded-lg border p-3 text-sm">
                 <input
@@ -1385,6 +1564,30 @@ export function TemplateEditor({
                 I have reviewed the warnings and want to publish anyway.
               </label>
             ) : null}
+            <label className="block text-sm font-medium text-ink-800">
+              Change summary
+              <textarea
+                value={changeSummary}
+                onChange={(event) => setChangeSummary(event.target.value)}
+                rows={3}
+                maxLength={500}
+                className="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm"
+              />
+            </label>
+            {issues.length > 0 ? (
+              <details className="rounded-lg border border-line bg-surface-raised p-3 text-sm">
+                <summary className="cursor-pointer font-medium text-ink-900">
+                  Review {issues.length} preflight note{issues.length === 1 ? "" : "s"}
+                </summary>
+                <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto text-xs text-ink-700">
+                  {issues.map((issue) => (
+                    <li key={`${issue.code}-${issue.elementId ?? issue.spreadId ?? "global"}`}>
+                      [{issue.severity}] {issue.message}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
             {publishError ? (
               <p
                 role="alert"
@@ -1394,7 +1597,14 @@ export function TemplateEditor({
               </p>
             ) : null}
           </div>
-          <DialogFooter>
+          <DialogFooter className="sm:items-center">
+            {critical.length > 0 || (warnings.length > 0 && !acknowledge) ? (
+              <p className="text-xs font-medium text-ink-600 sm:mr-auto">
+                {critical.length > 0
+                  ? `Fix ${critical.length} critical finding${critical.length === 1 ? "" : "s"} to enable publishing.`
+                  : "Acknowledge the warnings above to enable publishing."}
+              </p>
+            ) : null}
             <Button type="button" variant="secondary" onClick={() => setPublishOpen(false)}>
               Cancel
             </Button>
