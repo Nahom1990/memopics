@@ -109,7 +109,10 @@ id. Give that request id to a developer when investigating an incident.
    Stickers panels and are added as image layers. Sample files never enter
    customer photo libraries.
 3. Mark photo and text elements as slots:
-   - Open **Slot tools** in the right panel.
+   - Use the **Slot tools** toolbar above the canvas. Choose **Tool help** for a
+     short explanation of every control. Mark, clear and lock actions need a
+     selected canvas element; Theme settings, Saved layouts and Test photos do
+     not.
    - Select an element, choose **Photo slot** or **Text slot**, and give it a
      customer-facing label such as “Lead photo” or “Dedication”.
    - Open **Slot & spread settings** to set photo orientation, role, priority,
@@ -127,8 +130,9 @@ id. Give that request id to a developer when investigating an incident.
    for review**; an admin reviews the draft in the same editor.
 7. Choose **Publish**. The publish dialog runs preflight:
    - **Critical** issues block publishing.
-   - **Warnings** ask for confirmation. Review the list, then publish again with
-     the warning acknowledgement checked.
+   - **Warnings** ask for confirmation. Tick the acknowledgement above the
+     collapsible preflight list; the publish button stays disabled until it is
+     checked. Review the list, then publish.
    - **Info** notes never block.
 8. Publishing creates an immutable version. The storefront preview and any new
    customer books use that version. Existing customer books keep the version

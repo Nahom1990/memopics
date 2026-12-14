@@ -2018,6 +2018,7 @@ tests, build, Phase 5B e2e and performance checks) is recorded below.
 
 ## Changelog
 
+- **2026-12-13** — Template editor fixes: dialogs no longer open behind the full-screen editor, the publish acknowledgement is shown above the collapsible preflight notes, disabled slot tools explain their selection requirements, an in-editor **Tool help** dialog documents every control, and E2E coverage now exercises Save draft, Theme settings, Saved layouts, Test photos, Preflight, Versions and Publish.
 - **2026-12-13** — Phase 5B asset-upload completion: direct multipart uploads, private originals and signed derivatives, raster/SVG pipelines, asset library UI, template cover/gallery/sample media, package export/import CLI and UI, ADR 0029, admin guide, MinIO integration test, Playwright assets spec and the full gate. Phase 6 not started.
 - **2026-12-12** — Phase 5B complete: 5B.3–5B.7 delivered (template model/versioning, template editor, management, storefront auto-fill and designer project access), reversible migration verified, docs/screenshots updated and the full Phase 5B gate run. Phase 6 not started.
 - **2026-12-12** — Re-scoped Phase 5B into the owner's 5B.1–5B.7 sequence. 5B.1–5B.2 are complete; 5B.3–5B.7 are audited as partial and remain before Phase 6.
