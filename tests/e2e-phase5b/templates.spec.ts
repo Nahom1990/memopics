@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { Client } from "pg";
 
 import { generateTotpCode } from "../../packages/auth/src/two-factor";
@@ -14,6 +14,18 @@ const name = `Phase 5B template ${stamp}`;
 const sessionToken = randomBytes(32).toString("base64url");
 let client: Client;
 let userId: string;
+
+async function expectDialogAboveEditor(dialog: Locator) {
+  await expect(dialog).toBeVisible();
+  const layers = await dialog.evaluate((element) => {
+    const editor = globalThis.document.querySelector("[data-editor]");
+    return {
+      dialog: Number(globalThis.getComputedStyle(element).zIndex),
+      editor: editor ? Number(globalThis.getComputedStyle(editor).zIndex) : 0,
+    };
+  });
+  expect(layers.dialog).toBeGreaterThan(layers.editor);
+}
 
 async function expectNoSeriousAxe(page: Page) {
   let lastError: unknown;
@@ -98,7 +110,7 @@ test("authors, publishes and previews a template end to end", async ({ context, 
 
   await expect(page).toHaveURL(new RegExp(`/admin/templates/[^/]+/editor$`));
   const templateId = new URL(page.url()).pathname.split("/")[3]!;
-  await expect(page.getByText("Slot tools")).toBeVisible();
+  await expect(page.getByText("Slot tools", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Publish" })).toBeVisible();
   await page.screenshot({ path: "docs/screenshots/phase-5b/template-editor-1280.png" });
 
@@ -112,11 +124,40 @@ test("authors, publishes and previews a template end to end", async ({ context, 
   });
 
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByRole("button", { name: "Publish" }).click();
-  await expect(page.getByRole("dialog", { name: "Publish this template" })).toBeVisible();
-  const acknowledge = page.getByLabel(/I have reviewed the warnings/);
-  if (await acknowledge.isVisible().catch(() => false)) await acknowledge.check();
-  await page.getByRole("button", { name: "Publish immutable version" }).click();
+
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: /Draft v\d+ saved/ })).toBeVisible();
+
+  const toolDialogs: Array<[string, string]> = [
+    ["Tool help", "Template editor tools"],
+    ["Theme settings", "Theme settings"],
+    ["Saved layouts", "Saved spread layouts"],
+    ["Test photos", "Preview with test photos"],
+    ["Preflight", "Template preflight"],
+    ["Versions", "Versions"],
+  ];
+  for (const [button, dialogName] of toolDialogs) {
+    await page.getByRole("button", { name: button, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: dialogName });
+    await expectDialogAboveEditor(dialog);
+    await dialog
+      .getByRole("button", { name: /^(Close|Cancel)$/ })
+      .first()
+      .click();
+    await expect(dialog).toBeHidden();
+  }
+
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  const publishDialog = page.getByRole("dialog", { name: "Publish this template" });
+  await expectDialogAboveEditor(publishDialog);
+  const publishButton = publishDialog.getByRole("button", { name: "Publish immutable version" });
+  const acknowledge = publishDialog.getByLabel(/I have reviewed the warnings/);
+  if (await acknowledge.isVisible().catch(() => false)) {
+    await expect(publishButton).toBeDisabled();
+    await acknowledge.check();
+  }
+  await expect(publishButton).toBeEnabled();
+  await publishButton.click();
   await expect(page.getByRole("status").filter({ hasText: "Published v1" }).last()).toBeVisible({
     timeout: 30_000,
   });
