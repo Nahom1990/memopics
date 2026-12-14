@@ -33,6 +33,7 @@ import {
   writeAudit,
 } from "../lib/admin-security";
 import { HttpError, requireDatabase } from "../lib/http";
+import { syncPrintSettings } from "../lib/print-settings";
 import { revalidateStorefront, templateRevalidationPaths } from "../lib/revalidate";
 import { problemResponses, productConfigSchema } from "../schemas";
 
@@ -653,6 +654,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           pageCount: 24,
         } as const);
 
+      await syncPrintSettings(db);
       const created = await db.transaction(async (tx) => {
         const [existing] = await tx
           .select({ id: templates.id })
@@ -1797,6 +1799,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
         .from(templateGroups)
         .where(eq(templateGroups.templateId, source.template.id));
 
+      await syncPrintSettings(db);
       const created = await db.transaction(async (tx) => {
         const [template] = await tx
           .insert(templates)

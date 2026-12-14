@@ -32,6 +32,7 @@ import { shareRoutes } from "./routes/share";
 import { twoFactorRoutes } from "./routes/two-factor";
 import { uploadRoutes } from "./routes/uploads";
 import { closeQueues } from "./lib/queue";
+import { syncPrintSettings } from "./lib/print-settings";
 
 export interface BuildAppOptions {
   logger?: FastifyServerOptions["logger"];
@@ -69,6 +70,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   const database = resolveDatabase(options.db);
   app.decorate("db", database.db);
+  await syncPrintSettings(database.db);
   app.addHook("onClose", async () => {
     await closeQueues();
     await database.close();
