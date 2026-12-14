@@ -108,6 +108,15 @@ export default defineConfig({
       },
     },
     {
+      name: "round4",
+      testMatch: /editor-round4\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: "chrome",
+        viewport: { width: 1280, height: 900 },
+      },
+    },
+    {
       name: "phone",
       testMatch: /editor-phone\.spec\.ts/,
       use: { ...devices["Pixel 7"], channel: "chrome" },

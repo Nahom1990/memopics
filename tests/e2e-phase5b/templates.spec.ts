@@ -94,6 +94,15 @@ test("authors, publishes and previews a template end to end", async ({ context, 
   await page.getByRole("link", { name: "Continue to admin" }).click();
   await expect(page).toHaveURL(/\/admin$/);
 
+  // Round 4: the spine constants live in admin print settings.
+  await page.goto("/admin/settings/print");
+  await expect(page.getByRole("heading", { name: "Cover spine constants" })).toBeVisible();
+  await page.getByLabel("Hardcover spine width (mm)").fill("10");
+  await page.getByLabel("Perfect-bound / lay-flat spine width (mm)").fill("10");
+  await page.getByLabel("Minimum spine-text width (mm)").fill("6");
+  await page.getByRole("button", { name: "Save print settings" }).click();
+  await expect(page.getByText("Print settings saved.")).toBeVisible();
+
   await page.goto("/admin/templates");
   await expect(page.getByRole("heading", { name: "Templates", level: 1 })).toBeVisible();
   await expectNoSeriousAxe(page);
@@ -112,6 +121,30 @@ test("authors, publishes and previews a template end to end", async ({ context, 
   const templateId = new URL(page.url()).pathname.split("/")[3]!;
   await expect(page.getByText("Slot tools", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Publish" })).toBeVisible();
+
+  // Round 4: template mode uses the shared document history. Add a shape,
+  // undo it with the button and keyboard, redo it, then open History.
+  const undo = page.getByRole("button", { name: /^Undo/ });
+  const redo = page.getByRole("button", { name: /^Redo/ });
+  await expect(undo).toBeDisabled();
+  await page.getByRole("button", { name: "Add rectangle", exact: true }).click();
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await expect(redo).toBeEnabled();
+  await page.keyboard.press("Control+Shift+z");
+  await expect(redo).toBeDisabled();
+  await undo.click();
+  await expect(undo).toBeDisabled();
+  await page.keyboard.press("Control+y");
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  const history = page.getByRole("dialog", { name: "Version history" });
+  await expect(history).toBeVisible();
+  await expect(history.getByRole("button", { name: /Add element/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Leave the template clean for pre-flight.
+  await undo.click();
+  await expect(undo).toBeDisabled();
+
   await page.screenshot({ path: "docs/screenshots/phase-5b/template-editor-1280.png" });
 
   await page.setViewportSize({ width: 768, height: 1024 });

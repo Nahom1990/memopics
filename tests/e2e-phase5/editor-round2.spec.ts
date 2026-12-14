@@ -35,6 +35,9 @@ test("photo position sliders move, persist and undo as one drag", async ({ page 
   const panX = page.getByLabel("Pan across");
   const zoom = page.getByRole("slider", { name: "Zoom", exact: true });
   await expect(panX).toBeVisible();
+  await expect(panX).toBeDisabled();
+  await zoom.focus();
+  for (let step = 0; step < 10; step += 1) await page.keyboard.press("ArrowRight");
   await expect(panX).not.toBeDisabled();
 
   const canvas = page.locator('[role="application"] canvas').first();
@@ -86,6 +89,11 @@ test("photo position sliders move, persist and undo as one drag", async ({ page 
   await page.getByRole("tab", { name: "Images" }).click();
   await page.locator("#editor-panel-images li > button").first().click();
   await expect(panX).toBeVisible();
+  await expect(panX).toBeDisabled();
+  await zoom.focus();
+  for (let step = 0; step < 10; step += 1) await page.keyboard.press("ArrowRight");
+  await expect(panX).not.toBeDisabled();
+  await waitForSaved(page, projectId);
   const sliderBox = await panX.boundingBox();
   if (!sliderBox) throw new Error("No slider box");
   const startX = sliderBox.x + sliderBox.width * 0.8;
@@ -463,7 +471,13 @@ test("phone editor exposes 44px crop controls without scrolling the page", async
     .click();
   const panX = page.getByLabel("Pan across");
   const panY = page.getByLabel("Pan down");
+  const zoom = page.getByRole("slider", { name: "Zoom", exact: true });
   await expect(panX).toBeVisible();
+  await expect(panX).toBeDisabled();
+  await zoom.focus();
+  for (let step = 0; step < 10; step += 1) await page.keyboard.press("ArrowRight");
+  await expect(panX).not.toBeDisabled();
+  await waitForSaved(page, projectId);
   const box = await panX.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   expect((await panY.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);

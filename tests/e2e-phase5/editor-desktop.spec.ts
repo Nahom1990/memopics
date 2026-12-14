@@ -52,16 +52,24 @@ test.describe("Phase 5 desktop editor", () => {
     frames = await allPhotoFrames(snapshot);
     expect(frames.some((frame) => frame.crop.flipX)).toBe(true);
 
-    await page.getByRole("button", { name: "1:1", exact: true }).click();
+    await page.getByRole("button", { name: "Show full photo", exact: true }).first().click();
     snapshot = await saveAndSnapshot(page, projectId, snapshot.revision);
     frames = await allPhotoFrames(snapshot);
     expect(
       frames.some((frame) => {
         const asset = snapshot.document.assets[frame.photoId];
         if (!asset) return false;
-        const visualRatio =
-          (frame.crop.w * asset.widthPx) / Math.max(1, frame.crop.h * asset.heightPx);
-        return Math.abs(visualRatio - 1) < 0.03;
+        const frameAspect = frame.w / Math.max(0.01, frame.h);
+        const assetAspect = asset.widthPx / Math.max(1, asset.heightPx);
+        return (
+          frame.crop.w === 1 &&
+          frame.crop.h === 1 &&
+          frame.crop.zoom === 1 &&
+          frame.crop.straighten === 0 &&
+          !frame.crop.flipX &&
+          !frame.crop.flipY &&
+          Math.abs(frameAspect - assetAspect) < 0.03
+        );
       }),
     ).toBe(true);
 

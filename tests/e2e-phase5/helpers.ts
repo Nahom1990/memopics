@@ -50,6 +50,7 @@ export async function createProjectWithPhotos(
   options: {
     dismissTour?: boolean;
     size?: { width: number; height: number };
+    sizes?: Array<{ width: number; height: number }>;
     pageCount?: number;
     binding?: "layflat" | "hardcover" | "wireo";
   } = {},
@@ -88,7 +89,7 @@ export async function createProjectWithPhotos(
     files.push({
       name: `phase5-${index}.jpg`,
       mimeType: "image/jpeg",
-      buffer: await gradientPhoto(index, options.size),
+      buffer: await gradientPhoto(index, options.sizes?.[index] ?? options.size),
     });
   }
   await page.locator('input[type="file"][multiple]').setInputFiles(files);
