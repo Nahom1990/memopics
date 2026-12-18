@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { applyCommand } from "./commands";
-import { createTemplateDocument, fillTemplateDocument, validateTemplateDocument } from "./template";
+import {
+  createTemplateDocument,
+  fillTemplateDocument,
+  prepareTemplatePreviewDocument,
+  validateTemplateDocument,
+} from "./template";
 import { documentSchema } from "./types";
 
 const config = {
@@ -80,6 +85,66 @@ describe("template documents", () => {
     expect(texts).toContain("Lalibela weekend");
     expect(texts).toContain("2026");
     expect(texts.some((text) => text.includes("{{title}}"))).toBe(false);
+  });
+
+  it("keeps authored spreads and sample photos in the published preview", () => {
+    const template = templateDocument();
+    const frame = template.cover.elements.find(
+      (element) => element.type === "photo-frame" && element.templateSlot === "photo",
+    );
+    if (!frame || frame.type !== "photo-frame") throw new Error("Missing photo slot");
+    frame.photoId = null;
+    frame.templatePhotoSlot = {
+      ...(frame.templatePhotoSlot ?? {
+        orientation: "any",
+        role: "standard",
+        priority: 0,
+        mayBeEmpty: true,
+        samplePhotoId: null,
+        sampleAssetId: null,
+      }),
+      sampleAssetId: "sample-asset",
+      samplePhotoId: "sample-asset",
+    };
+    template.assets["sample-asset"] = {
+      photoId: "sample-asset",
+      originalKey: "",
+      editKey: "",
+      widthPx: 2000,
+      heightPx: 1500,
+      templateAssetId: "sample-asset",
+    };
+    const spreadCount = template.spreads.length;
+
+    const preview = prepareTemplatePreviewDocument(template, {
+      title: "Weekend stories",
+      templateVersion: 4,
+      now: "2026-12-11T10:00:00.000Z",
+    });
+
+    expect(preview.spreads).toHaveLength(spreadCount);
+    expect(preview.template).toEqual({
+      id: "018f0000-0000-7000-8000-000000000001",
+      name: "Weekend stories",
+      version: 4,
+    });
+    expect(preview.assets["sample-asset"]).toMatchObject({ templateAssetId: "sample-asset" });
+    const previewFrame = preview.cover.elements.find((element) => element.id === frame.id);
+    expect(previewFrame).toMatchObject({
+      type: "photo-frame",
+      photoId: "sample-asset",
+      templatePhotoSlot: { sampleAssetId: "sample-asset", samplePhotoId: "sample-asset" },
+    });
+    const texts = [preview.cover, ...preview.spreads]
+      .flatMap((spread) => spread.elements)
+      .filter((element) => element.type === "text")
+      .map((element) => element.content);
+    expect(texts).toContain("Weekend stories");
+    expect(texts).toContain("2026");
+    expect(texts.some((text) => text.includes("{{title}}"))).toBe(false);
+    expect(template.cover.elements.find((element) => element.id === frame.id)).toMatchObject({
+      photoId: null,
+    });
   });
 
   it("marks and clears slots with an undoable command", () => {

@@ -47,6 +47,7 @@ export interface TemplateDetail extends TemplateSummary {
     version: number;
     publishedAt: string | null;
     document: Record<string, unknown>;
+    photos: Record<string, string>;
   } | null;
 }
 

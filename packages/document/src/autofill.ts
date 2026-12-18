@@ -241,14 +241,41 @@ function photoDateRange(photos: AutofillPhoto[]): string | null {
   return `${formatDate(first.toISOString())} – ${formatDate(last.toISOString())}`;
 }
 
-function fillText(
+export interface TemplateTextValues {
+  title: string;
+  year: string;
+  date: string;
+  dateRange: string;
+  place: string;
+}
+
+export function templateTextValues(input: {
+  title: string;
+  now?: string | undefined;
+  place?: string | null | undefined;
+  dateRange?: string | null | undefined;
+}): TemplateTextValues {
+  const now = input.now ?? new Date().toISOString();
+  const date = new Date(now);
+  const title = input.title.trim().slice(0, 120) || "My photo book";
+  const formattedDate = formatDate(now);
+  return {
+    title,
+    year: String(date.getUTCFullYear()),
+    date: formattedDate,
+    dateRange: input.dateRange ?? formattedDate,
+    place: input.place?.trim() || title,
+  };
+}
+
+export function applyTemplateText(
   element: {
     type: string;
     content?: string;
     style?: { autoFit: boolean };
     templateTextSlot?: TemplateTextSlot | null;
   },
-  values: { title: string; year: string; date: string; dateRange: string; place: string },
+  values: TemplateTextValues,
 ): void {
   if (element.type !== "text" || element.content === undefined) return;
   const replace = (content: string) => {
@@ -400,19 +427,14 @@ export function autofillDocument(
   }
 
   const now = options.now ?? new Date().toISOString();
-  const date = new Date(now);
-  const title = options.title.trim().slice(0, 120) || "My photo book";
-  const dateRange = options.dateRange ?? photoDateRange(chronological) ?? formatDate(now);
-  const place = options.place?.trim() || title;
-  const values = {
-    title,
-    year: String(date.getUTCFullYear()),
-    date: formatDate(now),
-    dateRange,
-    place,
-  };
+  const values = templateTextValues({
+    title: options.title,
+    now,
+    place: options.place,
+    dateRange: options.dateRange ?? photoDateRange(chronological),
+  });
   for (const spread of [document.cover, ...document.spreads]) {
-    for (const element of spread.elements) fillText(element, values);
+    for (const element of spread.elements) applyTemplateText(element, values);
   }
 
   document.assets = assets;

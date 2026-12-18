@@ -1,3 +1,5 @@
+import type { PhotoBookDocument } from "@photobook/document";
+
 export type EditorFontCategory =
   "Serif" | "Sans" | "Display" | "Handwriting" | "Monospace" | "Ethiopic";
 
@@ -256,6 +258,12 @@ export function canvasFontFamily(name: string, fallbackFamily?: string | null): 
   ].join(", ");
 }
 
+export function canvasPrimaryFontFamily(name: string): string {
+  const font = fontById(name);
+  if (font) return canvasFamily(font.cssFamily, font.label);
+  return quoted(name);
+}
+
 export function canvasFontStyle(input: { italic: boolean; weight: number }): string {
   const parts: string[] = [];
   if (input.italic) parts.push("italic");
@@ -273,14 +281,64 @@ export function isEthiopicFont(id: string | null | undefined): boolean {
 
 export const recommendedEthiopicFont = "Noto Sans Ethiopic";
 
-export function editorFontFaceCss(): string {
-  return editorFonts
+export function documentFontFamilies(document: PhotoBookDocument): string[] {
+  const families = new Set<string>();
+  const add = (name: string | null | undefined) => {
+    const trimmed = name?.trim();
+    if (trimmed) families.add(trimmed);
+  };
+  add(document.theme.fontPairing.display);
+  add(document.theme.fontPairing.body);
+  add(document.theme.fontPairing.ethiopic);
+  for (const style of Object.values(document.theme.textStyles ?? {})) {
+    add(style?.fontFamily);
+    add(style?.fontFallbackFamily);
+  }
+  for (const spread of [document.cover, ...document.spreads]) {
+    for (const element of spread.elements) {
+      if (element.type !== "text") continue;
+      add(element.style.fontFamily);
+      add(element.style.fontFallbackFamily);
+    }
+  }
+  return [...families];
+}
+
+export function editorFontFaceCss(fonts: readonly EditorFont[] = editorFonts): string {
+  return fonts
     .filter((font): font is EditorFont & { file: string } => Boolean(font.file))
     .map(
       (font) =>
         `@font-face{font-family:${quoted(font.cssFamily)};src:url("${font.file}") format("woff2");font-style:normal;font-weight:400;font-display:swap;}`,
     )
     .join("\n");
+}
+
+export function documentFontFaceCss(document: PhotoBookDocument): string {
+  const fonts = new Map<string, EditorFont>();
+  for (const family of documentFontFamilies(document)) {
+    const font = fontById(family);
+    if (font?.file) fonts.set(font.id, font);
+  }
+  return editorFontFaceCss([...fonts.values()]);
+}
+
+/** Resolves the primary font faces used by a document before canvas painting. */
+export async function loadDocumentFonts(document: PhotoBookDocument): Promise<void> {
+  if (typeof globalThis.document === "undefined" || !globalThis.document.fonts) return;
+  const faces = globalThis.document.fonts;
+  await Promise.all(
+    documentFontFamilies(document).map(async (family) => {
+      const font = fontById(family);
+      if (!font) return;
+      try {
+        await faces.load(`16px ${canvasPrimaryFontFamily(font.id)}`, "BESbswy ሰላም ዓለም");
+      } catch {
+        // Keep the document's CSS fallback stack if a preview font cannot load.
+      }
+    }),
+  );
+  await faces.ready;
 }
 
 export const editorFontPreviewText = "The quick brown fox · 123";

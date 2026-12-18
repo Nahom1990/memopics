@@ -777,6 +777,10 @@ export interface paths {
                 document: {
                   [key: string]: unknown;
                 };
+                /** @default {} */
+                photos: {
+                  [key: string]: string;
+                };
               } | null;
             };
           };

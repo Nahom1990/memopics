@@ -174,6 +174,7 @@ export default async function TemplatePage({ params }: TemplatePageProps) {
               {template.preview ? (
                 <PublishedTemplatePreview
                   document={template.preview.document}
+                  photos={template.preview.photos}
                   version={template.preview.version}
                   publishedAt={template.preview.publishedAt}
                   name={template.name}

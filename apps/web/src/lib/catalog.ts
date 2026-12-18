@@ -61,6 +61,7 @@ export const templateDetailSchema = templateSummarySchema.extend({
       version: z.number().int(),
       publishedAt: z.string().nullable(),
       document: z.record(z.string(), z.unknown()),
+      photos: z.record(z.string(), z.string()).default({}),
     })
     .nullable()
     .default(null),

@@ -1,5 +1,7 @@
+import { series, templateAssets, templates, templateVersions } from "@photobook/db/schema";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { templatePreviewPhotoRefs } from "./lib/template-preview";
 import { createTestApp, type TestApp } from "./test-helpers";
 
 const apps: TestApp[] = [];
@@ -126,6 +128,94 @@ describe("catalog API", () => {
     });
     expect(missing.statusCode).toBe(404);
     expect(missing.headers["content-type"]).toContain("application/problem+json");
+  });
+
+  it("resolves preview photos only for assets placed in the published version", async () => {
+    const { app, database } = await testApp();
+    const [parent] = await database.db.select().from(series).limit(1);
+    if (!parent) throw new Error("Missing series fixture.");
+    const [sample] = await database.db
+      .insert(templateAssets)
+      .values({
+        name: "Preview sample",
+        kind: "sample_photo",
+        url: "https://cdn.luma.test/sample.jpg",
+        mimeType: "image/jpeg",
+        sizeBytes: 2048,
+        licence: "Studio-owned",
+      })
+      .returning();
+    const [detached] = await database.db
+      .insert(templateAssets)
+      .values({
+        name: "Detached sample",
+        kind: "sample_photo",
+        url: "https://cdn.luma.test/detached.jpg",
+        mimeType: "image/jpeg",
+        sizeBytes: 1024,
+        licence: "Studio-owned",
+      })
+      .returning();
+    if (!sample || !detached) throw new Error("Could not create asset fixtures.");
+    const [template] = await database.db
+      .insert(templates)
+      .values({
+        key: "preview-photos",
+        slug: "preview-photos",
+        seriesId: parent.id,
+        name: "Preview photos",
+        coverImageUrl: "/templates/custom-blank-classic.webp",
+        priceFromMinor: 149900,
+        status: "published",
+      })
+      .returning();
+    if (!template) throw new Error("Could not create template fixture.");
+
+    const document = {
+      assets: {
+        "placed-photo": { photoId: "placed-photo", templateAssetId: sample.id },
+        "legacy-photo": { photoId: "legacy-photo", templateAssetId: sample.id },
+        "detached-photo": { photoId: "detached-photo", templateAssetId: detached.id },
+      },
+      cover: {
+        elements: [
+          {
+            id: "photo-1",
+            type: "photo-frame",
+            photoId: "placed-photo",
+            templatePhotoSlot: { sampleAssetId: sample.id, samplePhotoId: null },
+          },
+          {
+            id: "photo-2",
+            type: "photo-frame",
+            photoId: null,
+            templatePhotoSlot: { sampleAssetId: sample.id, samplePhotoId: "legacy-photo" },
+          },
+        ],
+      },
+      spreads: [],
+    };
+    await database.db.insert(templateVersions).values({
+      templateId: template.id,
+      version: 1,
+      status: "published",
+      document,
+      publishedAt: new Date("2026-12-11T10:00:00.000Z"),
+    });
+
+    expect(templatePreviewPhotoRefs(document)).toEqual([
+      { photoId: "placed-photo", assetId: sample.id },
+      { photoId: "legacy-photo", assetId: sample.id },
+    ]);
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/catalog/templates/preview-photos",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().preview.photos).toEqual({
+      "placed-photo": "https://cdn.luma.test/sample.jpg",
+      "legacy-photo": "https://cdn.luma.test/sample.jpg",
+    });
   });
 
   it("rejects malformed cursors and limits", async () => {

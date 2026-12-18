@@ -279,6 +279,11 @@ test("uploads assets, authors template media, publishes and round-trips a packag
   await expect(sampleButton).toBeVisible();
   await sampleButton.click();
   await expect(page.getByText("1 element selected")).toBeVisible();
+  await page.getByRole("button", { name: "Theme settings", exact: true }).click();
+  const themeDialog = page.getByRole("dialog", { name: "Theme settings" });
+  await themeDialog.getByLabel("Display font").fill("Playfair Display");
+  await themeDialog.getByRole("button", { name: "Apply theme" }).click();
+  await expect(themeDialog).toBeHidden();
   await expectNoSeriousAxe(page, "#template-panel-images");
   await page.screenshot({
     path: "docs/screenshots/phase-5b/template-samples-1280.png",
@@ -344,6 +349,83 @@ test("uploads assets, authors template media, publishes and round-trips a packag
     path: "docs/screenshots/phase-5b/template-storefront-cover-1280.png",
     fullPage: true,
   });
+
+  const apiURL = process.env.PLAYWRIGHT_API_URL ?? "http://localhost:4000";
+  const catalogResponse = await fetch(`${apiURL}/v1/catalog/templates/${templateSlug}`);
+  expect(catalogResponse.ok).toBe(true);
+  const catalog = (await catalogResponse.json()) as {
+    preview: {
+      document: {
+        cover: { elements?: Array<{ type?: string; photoId?: string | null }> };
+        spreads: Array<{ elements?: Array<{ type?: string; photoId?: string | null }> }>;
+      };
+      photos: Record<string, string>;
+    };
+  };
+  const samplePhotoIds = new Set(Object.keys(catalog.preview.photos));
+  const sampleUrls = Object.values(catalog.preview.photos);
+  const samplePaths = sampleUrls.map((url) => new URL(url, apiURL).pathname);
+  expect(samplePaths.length).toBeGreaterThan(0);
+  const hasSample = (spread: { elements?: Array<{ type?: string; photoId?: string | null }> }) =>
+    (spread.elements ?? []).some(
+      (element) =>
+        element.type === "photo-frame" &&
+        typeof element.photoId === "string" &&
+        samplePhotoIds.has(element.photoId),
+    );
+  const interiorEntry = catalog.preview.document.spreads.findIndex(hasSample);
+  const sampleEntry = hasSample(catalog.preview.document.cover)
+    ? 0
+    : interiorEntry >= 0
+      ? interiorEntry + 1
+      : -1;
+  expect(sampleEntry).toBeGreaterThanOrEqual(0);
+
+  const requestedUrls = new Set<string>();
+  page.on("request", (request) => requestedUrls.add(request.url()));
+  await page.getByRole("button", { name: /Flip through published v/ }).click();
+  const previewDialog = page.getByRole("dialog", { name: /Preview of/ });
+  await expect(previewDialog).toBeVisible({ timeout: 30_000 });
+  const totalEntries = catalog.preview.document.spreads.length + 2;
+  await expect(previewDialog).toContainText(`Page 1 of ${totalEntries}`);
+  const previewFontCss = await page.locator("[data-template-preview-fonts]").textContent();
+  expect(previewFontCss).toContain("Playfair Display");
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        await document.fonts.ready;
+        return [...document.fonts].some(
+          (face) =>
+            face.family.replaceAll('"', "").replaceAll("'", "") === "Playfair Display" &&
+            face.status === "loaded",
+        );
+      }),
+    )
+    .toBe(true);
+  for (let entry = 0; entry < sampleEntry; entry += 1) {
+    await previewDialog.getByRole("button", { name: "Next spread" }).click();
+  }
+  await expect
+    .poll(
+      () =>
+        samplePaths.some((path) =>
+          [...requestedUrls].some((requestedUrl) => {
+            try {
+              return new URL(requestedUrl).pathname === path;
+            } catch {
+              return false;
+            }
+          }),
+        ),
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  await page.screenshot({
+    path: "docs/screenshots/phase-5b/template-published-preview-1280.png",
+  });
+  await page.keyboard.press("End");
+  await expect(previewDialog).toContainText(`Back · Page ${totalEntries} of ${totalEntries}`);
+  await previewDialog.getByRole("button", { name: "Close preview" }).click();
 
   await page.goto(`/admin/templates/${templateId}`);
   const downloadPromise = page.waitForEvent("download");

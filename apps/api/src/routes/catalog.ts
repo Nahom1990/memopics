@@ -12,6 +12,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 
 import { env } from "../env";
 import { loadAssetsByIds, signAssetVariant } from "../lib/admin-assets";
+import { resolveTemplatePreviewPhotos } from "../lib/template-preview";
 import { decodeCursor, encodeCursor, HttpError, requireDatabase } from "../lib/http";
 import {
   catalogGroupsResponseSchema,
@@ -402,6 +403,7 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
               version: publishedVersion.version,
               publishedAt: publishedVersion.publishedAt?.toISOString() ?? null,
               document: publishedVersion.document,
+              photos: await resolveTemplatePreviewPhotos(db, publishedVersion.document),
             }
           : null,
       };

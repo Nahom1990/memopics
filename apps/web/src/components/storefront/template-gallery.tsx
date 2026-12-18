@@ -8,6 +8,7 @@ import { BLUR_DATA_URL } from "@/lib/catalog-types";
 
 type PreviewProps = {
   document: Record<string, unknown>;
+  photos: Record<string, string>;
   version: number;
   publishedAt: string | null;
   name: string;

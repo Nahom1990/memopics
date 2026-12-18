@@ -1,7 +1,13 @@
 import { coverWrapMm, getBinding, type ProductConfig } from "@photobook/projects";
 import { preflight } from "./preflight";
 
-import { autofillDocument, type AutofillResult, type AutofillPhoto } from "./autofill";
+import {
+  applyTemplateText,
+  autofillDocument,
+  templateTextValues,
+  type AutofillPhoto,
+  type AutofillResult,
+} from "./autofill";
 import { createId, photoElement, textElement } from "./commands";
 import { defaultThemes } from "./create";
 import {
@@ -35,6 +41,14 @@ export interface FillTemplateDocumentInput {
   place?: string | null;
   dateRange?: string | null;
   minPages?: number;
+}
+
+export interface TemplatePreviewDocumentInput {
+  title: string;
+  templateVersion?: number | undefined;
+  now?: string | undefined;
+  place?: string | null | undefined;
+  dateRange?: string | null | undefined;
 }
 
 export interface TemplateValidationIssue {
@@ -367,6 +381,43 @@ export function fillTemplateDocument(
   input: FillTemplateDocumentInput,
 ): PhotoBookDocument {
   return fillTemplateDocumentResult(template, input).document;
+}
+
+/**
+ * Prepares a published template for the read-only storefront preview.
+ * Unlike customer project creation this keeps the authored spreads, optional
+ * pages and template sample photo references intact; it only resolves display
+ * text placeholders for the preview.
+ */
+export function prepareTemplatePreviewDocument(
+  template: PhotoBookDocument,
+  input: TemplatePreviewDocumentInput,
+): PhotoBookDocument {
+  const now = input.now ?? new Date().toISOString();
+  const next = structuredClone(template) as PhotoBookDocument;
+  const values = templateTextValues({
+    title: input.title,
+    now,
+    place: input.place,
+    dateRange: input.dateRange,
+  });
+  for (const spread of [next.cover, ...next.spreads]) {
+    for (const element of spread.elements) {
+      if (element.type === "photo-frame" && !element.photoId) {
+        const sampleId =
+          element.templatePhotoSlot?.samplePhotoId ?? element.templatePhotoSlot?.sampleAssetId;
+        if (sampleId) element.photoId = sampleId;
+      }
+      applyTemplateText(element, values);
+    }
+  }
+  const info: TemplateDocumentInfo = {
+    id: template.template?.id ?? "template",
+    name: template.template?.name ?? input.title,
+    ...(input.templateVersion ? { version: input.templateVersion } : {}),
+  };
+  next.template = info;
+  return documentSchema.parse(next);
 }
 
 const ETHIOPIC_FONTS = ["Noto Sans Ethiopic", "Noto Serif Ethiopic", "Abyssinica SIL"];

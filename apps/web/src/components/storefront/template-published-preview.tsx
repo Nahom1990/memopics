@@ -1,23 +1,49 @@
 "use client";
 
-import { fillTemplateDocument, migrateDocument } from "@photobook/document";
+import {
+  migrateDocument,
+  prepareTemplatePreviewDocument,
+  type PhotoBookDocument,
+} from "@photobook/document";
 import { Button } from "@photobook/ui";
 import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+
+import { documentFontFaceCss, loadDocumentFonts } from "@/components/editor/editor-fonts";
 
 const BookPreview = dynamic(
   () => import("@/components/editor/book-preview").then((module) => module.BookPreview),
   { ssr: false },
 );
 
+function usePreviewFonts(document: PhotoBookDocument | null) {
+  const css = useMemo(() => (document ? documentFontFaceCss(document) : ""), [document]);
+  const [readyFor, setReadyFor] = useState<PhotoBookDocument | null>(null);
+
+  useEffect(() => {
+    if (!document) return;
+    let cancelled = false;
+    void loadDocumentFonts(document).then(() => {
+      if (!cancelled) setReadyFor(document);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [document]);
+
+  return { css, ready: Boolean(document) && readyFor === document };
+}
+
 export function PublishedTemplatePreview({
   document,
+  photos = {},
   version,
   publishedAt,
   name,
   initialOpen = false,
 }: {
   document: Record<string, unknown>;
+  photos?: Record<string, string>;
   version: number;
   publishedAt: string | null;
   name: string;
@@ -27,16 +53,8 @@ export function PublishedTemplatePreview({
   const parsed = useMemo(() => {
     try {
       const base = migrateDocument(document);
-      return fillTemplateDocument(base, {
-        projectId: `template-preview:${base.template?.id ?? "template"}`,
+      return prepareTemplatePreviewDocument(base, {
         title: name,
-        config: {
-          size: base.product.size,
-          binding: base.product.binding,
-          cover: base.product.coverType,
-          pageCount: base.product.pageCount,
-        },
-        photos: [],
         templateVersion: version,
         now: publishedAt ?? "1970-01-01T00:00:00.000Z",
       });
@@ -44,17 +62,25 @@ export function PublishedTemplatePreview({
       return null;
     }
   }, [document, name, publishedAt, version]);
+  const { css, ready } = usePreviewFonts(parsed);
   if (!parsed) return null;
 
   return (
     <>
-      <Button type="button" variant="secondary" size="lg" onClick={() => setOpen(true)}>
-        Flip through published v{version}
+      <style data-template-preview-fonts>{css}</style>
+      <Button
+        type="button"
+        variant="secondary"
+        size="lg"
+        disabled={open && !ready}
+        onClick={() => setOpen(true)}
+      >
+        {open && !ready ? "Loading preview…" : `Flip through published v${version}`}
       </Button>
-      {open ? (
+      {open && ready ? (
         <BookPreview
           document={parsed}
-          photos={{}}
+          photos={photos}
           title={`${name} · published v${version}`}
           onClose={() => setOpen(false)}
           storefront

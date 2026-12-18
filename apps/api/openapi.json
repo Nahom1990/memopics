@@ -1699,9 +1699,19 @@
                                 "type": "string"
                               },
                               "additionalProperties": {}
+                            },
+                            "photos": {
+                              "default": {},
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              }
                             }
                           },
-                          "required": ["version", "publishedAt", "document"],
+                          "required": ["version", "publishedAt", "document", "photos"],
                           "additionalProperties": false
                         },
                         {
