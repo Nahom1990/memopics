@@ -3,6 +3,7 @@ import layoutJson from "./layouts.json";
 import type { CoverTarget, LayoutDefinition, LayoutKind, LayoutOrientation } from "./types";
 
 export * from "./types";
+export * from "./adapt";
 export * from "./patterns";
 export * from "./stickers";
 

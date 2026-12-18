@@ -178,10 +178,49 @@ const migrationTwoToThree: Migration = {
   },
 };
 
+const migrationThreeToFour: Migration = {
+  from: 3,
+  to: 4,
+  migrate(input) {
+    const next = structuredClone(input);
+    next.schemaVersion = 4;
+    const spreads = [
+      asRecord(next.cover, "cover"),
+      ...(Array.isArray(next.spreads) ? next.spreads : []).map((spread) =>
+        asRecord(spread, "spread"),
+      ),
+    ];
+    for (const spread of spreads) {
+      const elements = Array.isArray(spread.elements) ? spread.elements : [];
+      for (const entry of elements) {
+        const element = asRecord(entry, "element");
+        const existing =
+          element.resizeConstraints &&
+          typeof element.resizeConstraints === "object" &&
+          !Array.isArray(element.resizeConstraints)
+            ? asRecord(element.resizeConstraints, "resizeConstraints")
+            : {};
+        element.resizeConstraints = {
+          preserveAspectRatio: element.type !== "photo-frame",
+          allowScale: true,
+          allowRelayout: true,
+          anchor: "center",
+          ...existing,
+        };
+      }
+      spread.elements = elements;
+    }
+    next.cover = spreads[0]!;
+    next.spreads = spreads.slice(1);
+    return next;
+  },
+};
+
 export const DOCUMENT_MIGRATIONS: Migration[] = [
   migrationZeroToOne,
   migrationOneToTwo,
   migrationTwoToThree,
+  migrationThreeToFour,
 ];
 
 const versionProbe = z.object({ schemaVersion: z.number().int().min(0) }).passthrough();

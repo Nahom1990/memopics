@@ -683,6 +683,9 @@ importers:
 
   packages/document:
     dependencies:
+      '@photobook/layout':
+        specifier: workspace:*
+        version: link:../layout
       '@photobook/projects':
         specifier: workspace:*
         version: link:../projects

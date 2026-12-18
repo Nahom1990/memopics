@@ -40,10 +40,10 @@ function starter(): PhotoBookDocument {
 
 describe("Phase 5 document schema", () => {
   it("migrates v0 and v1 fixtures to version 3 with Phase 5 defaults", () => {
-    expect(CURRENT_DOCUMENT_VERSION).toBe(3);
+    expect(CURRENT_DOCUMENT_VERSION).toBe(4);
     for (const fixture of [documentV0Fixture, documentV1Fixture]) {
       const migrated = migrateDocument(fixture);
-      expect(migrated.schemaVersion).toBe(3);
+      expect(migrated.schemaVersion).toBe(CURRENT_DOCUMENT_VERSION);
       expect(migrated.milestones).toEqual([]);
       expect(migrated.cover.coverBackgrounds?.target).toBe("whole");
       const frame = [migrated.cover, ...migrated.spreads]

@@ -4,7 +4,7 @@
   "properties": {
     "schemaVersion": {
       "type": "number",
-      "const": 1
+      "const": 4
     },
     "id": {
       "type": "string",
@@ -25,12 +25,8 @@
       "properties": {
         "size": {
           "type": "string",
-          "enum": [
-            "20x20",
-            "8x10",
-            "a5",
-            "a4"
-          ]
+          "minLength": 1,
+          "maxLength": 64
         },
         "binding": {
           "type": "string",
@@ -81,6 +77,63 @@
           "type": "number",
           "minimum": 0,
           "maximum": 40
+        },
+        "sizeLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "coverTurnInMm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "boardOverhangMm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "spineWidthMm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "priceFactor": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "bindingLimits": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "minPages": {
+                "type": "integer",
+                "minimum": 4,
+                "maximum": 400
+              },
+              "maxPages": {
+                "type": "integer",
+                "minimum": 4,
+                "maximum": 400
+              },
+              "pageStep": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20
+              }
+            },
+            "required": [
+              "minPages",
+              "maxPages",
+              "pageStep"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
@@ -126,6 +179,18 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 120
+            },
+            "ethiopic": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -133,12 +198,647 @@
             "body"
           ],
           "additionalProperties": false
+        },
+        "background": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "color"
+                },
+                "color": {
+                  "default": "#fffaf4",
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "opacity": {
+                  "default": 1,
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "accentSlot": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "color",
+                "opacity"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "pattern"
+                },
+                "patternId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "color": {
+                  "default": "#e7d8c9",
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "opacity": {
+                  "default": 0.45,
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "scale": {
+                  "default": 1,
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 10
+                },
+                "accentSlot": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "patternId",
+                "color",
+                "opacity",
+                "scale"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "none"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "textStyles": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "object",
+              "properties": {
+                "fontFamily": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "fontFallbackFamily": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fontSizePt": {
+                  "type": "number",
+                  "minimum": 4,
+                  "maximum": 240
+                },
+                "weight": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 900
+                },
+                "italic": {
+                  "type": "boolean"
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "align": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "center",
+                    "right",
+                    "justify"
+                  ]
+                },
+                "lineHeight": {
+                  "type": "number",
+                  "minimum": 0.6,
+                  "maximum": 3
+                },
+                "letterSpacingPt": {
+                  "type": "number",
+                  "minimum": -10,
+                  "maximum": 40
+                },
+                "verticalAlign": {
+                  "type": "string",
+                  "enum": [
+                    "top",
+                    "middle",
+                    "bottom"
+                  ]
+                },
+                "shadow": {
+                  "type": "boolean"
+                },
+                "autoFit": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "subtitle": {
+              "type": "object",
+              "properties": {
+                "fontFamily": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "fontFallbackFamily": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fontSizePt": {
+                  "type": "number",
+                  "minimum": 4,
+                  "maximum": 240
+                },
+                "weight": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 900
+                },
+                "italic": {
+                  "type": "boolean"
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "align": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "center",
+                    "right",
+                    "justify"
+                  ]
+                },
+                "lineHeight": {
+                  "type": "number",
+                  "minimum": 0.6,
+                  "maximum": 3
+                },
+                "letterSpacingPt": {
+                  "type": "number",
+                  "minimum": -10,
+                  "maximum": 40
+                },
+                "verticalAlign": {
+                  "type": "string",
+                  "enum": [
+                    "top",
+                    "middle",
+                    "bottom"
+                  ]
+                },
+                "shadow": {
+                  "type": "boolean"
+                },
+                "autoFit": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "body": {
+              "type": "object",
+              "properties": {
+                "fontFamily": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "fontFallbackFamily": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fontSizePt": {
+                  "type": "number",
+                  "minimum": 4,
+                  "maximum": 240
+                },
+                "weight": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 900
+                },
+                "italic": {
+                  "type": "boolean"
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "align": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "center",
+                    "right",
+                    "justify"
+                  ]
+                },
+                "lineHeight": {
+                  "type": "number",
+                  "minimum": 0.6,
+                  "maximum": 3
+                },
+                "letterSpacingPt": {
+                  "type": "number",
+                  "minimum": -10,
+                  "maximum": 40
+                },
+                "verticalAlign": {
+                  "type": "string",
+                  "enum": [
+                    "top",
+                    "middle",
+                    "bottom"
+                  ]
+                },
+                "shadow": {
+                  "type": "boolean"
+                },
+                "autoFit": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "caption": {
+              "type": "object",
+              "properties": {
+                "fontFamily": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "fontFallbackFamily": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fontSizePt": {
+                  "type": "number",
+                  "minimum": 4,
+                  "maximum": 240
+                },
+                "weight": {
+                  "type": "integer",
+                  "minimum": 100,
+                  "maximum": 900
+                },
+                "italic": {
+                  "type": "boolean"
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "align": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "center",
+                    "right",
+                    "justify"
+                  ]
+                },
+                "lineHeight": {
+                  "type": "number",
+                  "minimum": 0.6,
+                  "maximum": 3
+                },
+                "letterSpacingPt": {
+                  "type": "number",
+                  "minimum": -10,
+                  "maximum": 40
+                },
+                "verticalAlign": {
+                  "type": "string",
+                  "enum": [
+                    "top",
+                    "middle",
+                    "bottom"
+                  ]
+                },
+                "shadow": {
+                  "type": "boolean"
+                },
+                "autoFit": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "stickerIds": {
+          "maxItems": 40,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "backgroundSet": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "color"
+                  },
+                  "color": {
+                    "default": "#fffaf4",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "opacity": {
+                    "default": 1,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "accentSlot": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "color",
+                  "opacity"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "pattern"
+                  },
+                  "patternId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "color": {
+                    "default": "#e7d8c9",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "opacity": {
+                    "default": 0.45,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "scale": {
+                    "default": 1,
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 10
+                  },
+                  "accentSlot": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "patternId",
+                  "color",
+                  "opacity",
+                  "scale"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "none"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "defaultLook": {
+          "type": "object",
+          "properties": {
+            "brightness": {
+              "default": 0,
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "contrast": {
+              "default": 0,
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "saturation": {
+              "default": 0,
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "warmth": {
+              "default": 0,
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "tint": {
+              "default": 0,
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "highlights": {
+              "default": 0,
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "shadows": {
+              "default": 0,
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "sharpness": {
+              "default": 0,
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "vignette": {
+              "default": 0,
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "blackAndWhite": {
+              "default": false,
+              "type": "boolean"
+            },
+            "presetId": {
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [
         "id",
         "accentColors",
         "fontPairing"
+      ],
+      "additionalProperties": false
+    },
+    "template": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "version": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "minPages": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 400
+        },
+        "maxPages": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 400
+        }
+      },
+      "required": [
+        "id",
+        "name"
       ],
       "additionalProperties": false
     },
@@ -194,7 +894,8 @@
         "background": {
           "default": {
             "type": "color",
-            "color": "#fffaf4"
+            "color": "#fffaf4",
+            "opacity": 1
           },
           "oneOf": [
             {
@@ -208,11 +909,30 @@
                   "default": "#fffaf4",
                   "type": "string",
                   "pattern": "^#[0-9a-f]{6}$"
+                },
+                "opacity": {
+                  "default": 1,
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "accentSlot": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
                 "type",
-                "color"
+                "color",
+                "opacity"
               ],
               "additionalProperties": false
             },
@@ -244,6 +964,18 @@
                   "type": "number",
                   "exclusiveMinimum": 0,
                   "maximum": 10
+                },
+                "accentSlot": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -269,6 +1001,343 @@
               "additionalProperties": false
             }
           ]
+        },
+        "coverBackgrounds": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "default": "whole",
+              "type": "string",
+              "enum": [
+                "whole",
+                "back",
+                "spine",
+                "front"
+              ]
+            },
+            "back": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "color"
+                    },
+                    "color": {
+                      "default": "#fffaf4",
+                      "type": "string",
+                      "pattern": "^#[0-9a-f]{6}$"
+                    },
+                    "opacity": {
+                      "default": 1,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "accentSlot": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "color",
+                    "opacity"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "pattern"
+                    },
+                    "patternId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "color": {
+                      "default": "#e7d8c9",
+                      "type": "string",
+                      "pattern": "^#[0-9a-f]{6}$"
+                    },
+                    "opacity": {
+                      "default": 0.45,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "scale": {
+                      "default": 1,
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 10
+                    },
+                    "accentSlot": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "patternId",
+                    "color",
+                    "opacity",
+                    "scale"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "none"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "spine": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "color"
+                    },
+                    "color": {
+                      "default": "#fffaf4",
+                      "type": "string",
+                      "pattern": "^#[0-9a-f]{6}$"
+                    },
+                    "opacity": {
+                      "default": 1,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "accentSlot": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "color",
+                    "opacity"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "pattern"
+                    },
+                    "patternId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "color": {
+                      "default": "#e7d8c9",
+                      "type": "string",
+                      "pattern": "^#[0-9a-f]{6}$"
+                    },
+                    "opacity": {
+                      "default": 0.45,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "scale": {
+                      "default": 1,
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 10
+                    },
+                    "accentSlot": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "patternId",
+                    "color",
+                    "opacity",
+                    "scale"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "none"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "front": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "color"
+                    },
+                    "color": {
+                      "default": "#fffaf4",
+                      "type": "string",
+                      "pattern": "^#[0-9a-f]{6}$"
+                    },
+                    "opacity": {
+                      "default": 1,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "accentSlot": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "color",
+                    "opacity"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "pattern"
+                    },
+                    "patternId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    "color": {
+                      "default": "#e7d8c9",
+                      "type": "string",
+                      "pattern": "^#[0-9a-f]{6}$"
+                    },
+                    "opacity": {
+                      "default": 0.45,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "scale": {
+                      "default": 1,
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 10
+                    },
+                    "accentSlot": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "patternId",
+                    "color",
+                    "opacity",
+                    "scale"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "none"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false
         },
         "elements": {
           "default": [],
@@ -317,6 +1386,229 @@
                     "minimum": 0,
                     "maximum": 1
                   },
+                  "accentSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "photo",
+                          "text"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateSlotLabel": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "customerEditable": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "templatePhotoSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "orientation": {
+                            "default": "any",
+                            "type": "string",
+                            "enum": [
+                              "any",
+                              "portrait",
+                              "landscape",
+                              "square"
+                            ]
+                          },
+                          "role": {
+                            "default": "standard",
+                            "type": "string",
+                            "enum": [
+                              "hero",
+                              "standard",
+                              "detail"
+                            ]
+                          },
+                          "priority": {
+                            "default": 0,
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99
+                          },
+                          "mayBeEmpty": {
+                            "default": true,
+                            "type": "boolean"
+                          },
+                          "samplePhotoId": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "sampleAssetId": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "orientation",
+                          "role",
+                          "priority",
+                          "mayBeEmpty",
+                          "samplePhotoId",
+                          "sampleAssetId"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateTextSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "prompt": {
+                            "default": "Add your text",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120
+                          },
+                          "maxChars": {
+                            "default": 120,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2000
+                          },
+                          "field": {
+                            "default": "custom",
+                            "type": "string",
+                            "enum": [
+                              "custom",
+                              "title",
+                              "subtitle",
+                              "caption",
+                              "date",
+                              "date_range",
+                              "place"
+                            ]
+                          },
+                          "autoFit": {
+                            "default": false,
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "prompt",
+                          "maxChars",
+                          "field",
+                          "autoFit"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resizeConstraints": {
+                    "type": "object",
+                    "properties": {
+                      "minWidthMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "minHeightMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "maxWidthMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "maxHeightMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "preserveAspectRatio": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "allowScale": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "allowRelayout": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "anchor": {
+                        "default": "center",
+                        "type": "string",
+                        "enum": [
+                          "start",
+                          "center",
+                          "end"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "preserveAspectRatio",
+                      "allowScale",
+                      "allowRelayout",
+                      "anchor"
+                    ],
+                    "additionalProperties": false
+                  },
                   "type": {
                     "type": "string",
                     "const": "photo-frame"
@@ -339,7 +1631,12 @@
                       "y": 0,
                       "w": 1,
                       "h": 1,
-                      "zoom": 1
+                      "zoom": 1,
+                      "panX": 0.5,
+                      "panY": 0.5,
+                      "straighten": 0,
+                      "flipX": false,
+                      "flipY": false
                     },
                     "type": "object",
                     "properties": {
@@ -372,6 +1669,32 @@
                         "type": "number",
                         "exclusiveMinimum": 0,
                         "maximum": 10
+                      },
+                      "panX": {
+                        "default": 0.5,
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "panY": {
+                        "default": 0.5,
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "straighten": {
+                        "default": 0,
+                        "type": "number",
+                        "minimum": -15,
+                        "maximum": 15
+                      },
+                      "flipX": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "flipY": {
+                        "default": false,
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -379,7 +1702,12 @@
                       "y",
                       "w",
                       "h",
-                      "zoom"
+                      "zoom",
+                      "panX",
+                      "panY",
+                      "straighten",
+                      "flipX",
+                      "flipY"
                     ],
                     "additionalProperties": false
                   },
@@ -394,7 +1722,8 @@
                       "shadows": 0,
                       "sharpness": 0,
                       "vignette": 0,
-                      "blackAndWhite": false
+                      "blackAndWhite": false,
+                      "presetId": null
                     },
                     "type": "object",
                     "properties": {
@@ -455,6 +1784,19 @@
                       "blackAndWhite": {
                         "default": false,
                         "type": "boolean"
+                      },
+                      "presetId": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     },
                     "required": [
@@ -467,7 +1809,8 @@
                       "shadows",
                       "sharpness",
                       "vignette",
-                      "blackAndWhite"
+                      "blackAndWhite",
+                      "presetId"
                     ],
                     "additionalProperties": false
                   },
@@ -511,6 +1854,12 @@
                   "z",
                   "locked",
                   "opacity",
+                  "accentSlot",
+                  "templateSlot",
+                  "templateSlotLabel",
+                  "customerEditable",
+                  "templatePhotoSlot",
+                  "templateTextSlot",
                   "type",
                   "photoId",
                   "crop",
@@ -562,6 +1911,229 @@
                     "minimum": 0,
                     "maximum": 1
                   },
+                  "accentSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "photo",
+                          "text"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateSlotLabel": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "customerEditable": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "templatePhotoSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "orientation": {
+                            "default": "any",
+                            "type": "string",
+                            "enum": [
+                              "any",
+                              "portrait",
+                              "landscape",
+                              "square"
+                            ]
+                          },
+                          "role": {
+                            "default": "standard",
+                            "type": "string",
+                            "enum": [
+                              "hero",
+                              "standard",
+                              "detail"
+                            ]
+                          },
+                          "priority": {
+                            "default": 0,
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99
+                          },
+                          "mayBeEmpty": {
+                            "default": true,
+                            "type": "boolean"
+                          },
+                          "samplePhotoId": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "sampleAssetId": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "orientation",
+                          "role",
+                          "priority",
+                          "mayBeEmpty",
+                          "samplePhotoId",
+                          "sampleAssetId"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateTextSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "prompt": {
+                            "default": "Add your text",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120
+                          },
+                          "maxChars": {
+                            "default": 120,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2000
+                          },
+                          "field": {
+                            "default": "custom",
+                            "type": "string",
+                            "enum": [
+                              "custom",
+                              "title",
+                              "subtitle",
+                              "caption",
+                              "date",
+                              "date_range",
+                              "place"
+                            ]
+                          },
+                          "autoFit": {
+                            "default": false,
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "prompt",
+                          "maxChars",
+                          "field",
+                          "autoFit"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resizeConstraints": {
+                    "type": "object",
+                    "properties": {
+                      "minWidthMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "minHeightMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "maxWidthMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "maxHeightMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "preserveAspectRatio": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "allowScale": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "allowRelayout": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "anchor": {
+                        "default": "center",
+                        "type": "string",
+                        "enum": [
+                          "start",
+                          "center",
+                          "end"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "preserveAspectRatio",
+                      "allowScale",
+                      "allowRelayout",
+                      "anchor"
+                    ],
+                    "additionalProperties": false
+                  },
                   "type": {
                     "type": "string",
                     "const": "text"
@@ -574,6 +2146,7 @@
                   "style": {
                     "default": {
                       "fontFamily": "Manrope",
+                      "fontFallbackFamily": null,
                       "fontSizePt": 12,
                       "weight": 400,
                       "italic": false,
@@ -582,7 +2155,9 @@
                       "lineHeight": 1.25,
                       "letterSpacingPt": 0,
                       "verticalAlign": "top",
-                      "textStyle": "body"
+                      "textStyle": "body",
+                      "shadow": false,
+                      "autoFit": false
                     },
                     "type": "object",
                     "properties": {
@@ -591,6 +2166,19 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 120
+                      },
+                      "fontFallbackFamily": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "fontSizePt": {
                         "default": 12,
@@ -653,10 +2241,19 @@
                           "body",
                           "caption"
                         ]
+                      },
+                      "shadow": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "autoFit": {
+                        "default": false,
+                        "type": "boolean"
                       }
                     },
                     "required": [
                       "fontFamily",
+                      "fontFallbackFamily",
                       "fontSizePt",
                       "weight",
                       "italic",
@@ -665,7 +2262,9 @@
                       "lineHeight",
                       "letterSpacingPt",
                       "verticalAlign",
-                      "textStyle"
+                      "textStyle",
+                      "shadow",
+                      "autoFit"
                     ],
                     "additionalProperties": false
                   }
@@ -680,6 +2279,12 @@
                   "z",
                   "locked",
                   "opacity",
+                  "accentSlot",
+                  "templateSlot",
+                  "templateSlotLabel",
+                  "customerEditable",
+                  "templatePhotoSlot",
+                  "templateTextSlot",
                   "type",
                   "content",
                   "style"
@@ -728,6 +2333,229 @@
                     "minimum": 0,
                     "maximum": 1
                   },
+                  "accentSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "photo",
+                          "text"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateSlotLabel": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "customerEditable": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "templatePhotoSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "orientation": {
+                            "default": "any",
+                            "type": "string",
+                            "enum": [
+                              "any",
+                              "portrait",
+                              "landscape",
+                              "square"
+                            ]
+                          },
+                          "role": {
+                            "default": "standard",
+                            "type": "string",
+                            "enum": [
+                              "hero",
+                              "standard",
+                              "detail"
+                            ]
+                          },
+                          "priority": {
+                            "default": 0,
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99
+                          },
+                          "mayBeEmpty": {
+                            "default": true,
+                            "type": "boolean"
+                          },
+                          "samplePhotoId": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "sampleAssetId": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "orientation",
+                          "role",
+                          "priority",
+                          "mayBeEmpty",
+                          "samplePhotoId",
+                          "sampleAssetId"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateTextSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "prompt": {
+                            "default": "Add your text",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120
+                          },
+                          "maxChars": {
+                            "default": 120,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2000
+                          },
+                          "field": {
+                            "default": "custom",
+                            "type": "string",
+                            "enum": [
+                              "custom",
+                              "title",
+                              "subtitle",
+                              "caption",
+                              "date",
+                              "date_range",
+                              "place"
+                            ]
+                          },
+                          "autoFit": {
+                            "default": false,
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "prompt",
+                          "maxChars",
+                          "field",
+                          "autoFit"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resizeConstraints": {
+                    "type": "object",
+                    "properties": {
+                      "minWidthMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "minHeightMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "maxWidthMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "maxHeightMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "preserveAspectRatio": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "allowScale": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "allowRelayout": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "anchor": {
+                        "default": "center",
+                        "type": "string",
+                        "enum": [
+                          "start",
+                          "center",
+                          "end"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "preserveAspectRatio",
+                      "allowScale",
+                      "allowRelayout",
+                      "anchor"
+                    ],
+                    "additionalProperties": false
+                  },
                   "type": {
                     "type": "string",
                     "const": "shape"
@@ -774,6 +2602,12 @@
                   "z",
                   "locked",
                   "opacity",
+                  "accentSlot",
+                  "templateSlot",
+                  "templateSlotLabel",
+                  "customerEditable",
+                  "templatePhotoSlot",
+                  "templateTextSlot",
                   "type",
                   "shape",
                   "fill",
@@ -825,6 +2659,229 @@
                     "minimum": 0,
                     "maximum": 1
                   },
+                  "accentSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "photo",
+                          "text"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateSlotLabel": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "customerEditable": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "templatePhotoSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "orientation": {
+                            "default": "any",
+                            "type": "string",
+                            "enum": [
+                              "any",
+                              "portrait",
+                              "landscape",
+                              "square"
+                            ]
+                          },
+                          "role": {
+                            "default": "standard",
+                            "type": "string",
+                            "enum": [
+                              "hero",
+                              "standard",
+                              "detail"
+                            ]
+                          },
+                          "priority": {
+                            "default": 0,
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99
+                          },
+                          "mayBeEmpty": {
+                            "default": true,
+                            "type": "boolean"
+                          },
+                          "samplePhotoId": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "sampleAssetId": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "orientation",
+                          "role",
+                          "priority",
+                          "mayBeEmpty",
+                          "samplePhotoId",
+                          "sampleAssetId"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateTextSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "prompt": {
+                            "default": "Add your text",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120
+                          },
+                          "maxChars": {
+                            "default": 120,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2000
+                          },
+                          "field": {
+                            "default": "custom",
+                            "type": "string",
+                            "enum": [
+                              "custom",
+                              "title",
+                              "subtitle",
+                              "caption",
+                              "date",
+                              "date_range",
+                              "place"
+                            ]
+                          },
+                          "autoFit": {
+                            "default": false,
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "prompt",
+                          "maxChars",
+                          "field",
+                          "autoFit"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resizeConstraints": {
+                    "type": "object",
+                    "properties": {
+                      "minWidthMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "minHeightMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "maxWidthMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "maxHeightMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "preserveAspectRatio": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "allowScale": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "allowRelayout": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "anchor": {
+                        "default": "center",
+                        "type": "string",
+                        "enum": [
+                          "start",
+                          "center",
+                          "end"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "preserveAspectRatio",
+                      "allowScale",
+                      "allowRelayout",
+                      "anchor"
+                    ],
+                    "additionalProperties": false
+                  },
                   "type": {
                     "type": "string",
                     "const": "sticker"
@@ -857,6 +2914,12 @@
                   "z",
                   "locked",
                   "opacity",
+                  "accentSlot",
+                  "templateSlot",
+                  "templateSlotLabel",
+                  "customerEditable",
+                  "templatePhotoSlot",
+                  "templateTextSlot",
                   "type",
                   "assetId",
                   "tint"
@@ -905,6 +2968,229 @@
                     "minimum": 0,
                     "maximum": 1
                   },
+                  "accentSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "photo",
+                          "text"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateSlotLabel": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "customerEditable": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "templatePhotoSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "orientation": {
+                            "default": "any",
+                            "type": "string",
+                            "enum": [
+                              "any",
+                              "portrait",
+                              "landscape",
+                              "square"
+                            ]
+                          },
+                          "role": {
+                            "default": "standard",
+                            "type": "string",
+                            "enum": [
+                              "hero",
+                              "standard",
+                              "detail"
+                            ]
+                          },
+                          "priority": {
+                            "default": 0,
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99
+                          },
+                          "mayBeEmpty": {
+                            "default": true,
+                            "type": "boolean"
+                          },
+                          "samplePhotoId": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "sampleAssetId": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 120
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "orientation",
+                          "role",
+                          "priority",
+                          "mayBeEmpty",
+                          "samplePhotoId",
+                          "sampleAssetId"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "templateTextSlot": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "prompt": {
+                            "default": "Add your text",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120
+                          },
+                          "maxChars": {
+                            "default": 120,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2000
+                          },
+                          "field": {
+                            "default": "custom",
+                            "type": "string",
+                            "enum": [
+                              "custom",
+                              "title",
+                              "subtitle",
+                              "caption",
+                              "date",
+                              "date_range",
+                              "place"
+                            ]
+                          },
+                          "autoFit": {
+                            "default": false,
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "prompt",
+                          "maxChars",
+                          "field",
+                          "autoFit"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "resizeConstraints": {
+                    "type": "object",
+                    "properties": {
+                      "minWidthMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "minHeightMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "maxWidthMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "maxHeightMm": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 4000
+                      },
+                      "preserveAspectRatio": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "allowScale": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "allowRelayout": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "anchor": {
+                        "default": "center",
+                        "type": "string",
+                        "enum": [
+                          "start",
+                          "center",
+                          "end"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "preserveAspectRatio",
+                      "allowScale",
+                      "allowRelayout",
+                      "anchor"
+                    ],
+                    "additionalProperties": false
+                  },
                   "type": {
                     "type": "string",
                     "const": "qr-code"
@@ -936,6 +3222,12 @@
                   "z",
                   "locked",
                   "opacity",
+                  "accentSlot",
+                  "templateSlot",
+                  "templateSlotLabel",
+                  "customerEditable",
+                  "templatePhotoSlot",
+                  "templateTextSlot",
                   "type",
                   "url",
                   "foreground",
@@ -954,6 +3246,47 @@
           "type": "number",
           "minimum": 0,
           "maximum": 100
+        },
+        "layoutId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "templateType": {
+          "default": "interior",
+          "type": "string",
+          "enum": [
+            "interior",
+            "cover",
+            "title",
+            "hero",
+            "grid",
+            "caption",
+            "quote",
+            "closing",
+            "back_cover",
+            "custom"
+          ]
+        },
+        "repeatable": {
+          "default": false,
+          "type": "boolean"
+        },
+        "minRepeats": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "maxRepeats": {
+          "default": 1,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "optional": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": [
@@ -962,7 +3295,12 @@
         "pages",
         "background",
         "elements",
-        "locked"
+        "locked",
+        "templateType",
+        "repeatable",
+        "minRepeats",
+        "maxRepeats",
+        "optional"
       ],
       "additionalProperties": false
     },
@@ -1021,7 +3359,8 @@
           "background": {
             "default": {
               "type": "color",
-              "color": "#fffaf4"
+              "color": "#fffaf4",
+              "opacity": 1
             },
             "oneOf": [
               {
@@ -1035,11 +3374,30 @@
                     "default": "#fffaf4",
                     "type": "string",
                     "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "opacity": {
+                    "default": 1,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "accentSlot": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
                   "type",
-                  "color"
+                  "color",
+                  "opacity"
                 ],
                 "additionalProperties": false
               },
@@ -1071,6 +3429,18 @@
                     "type": "number",
                     "exclusiveMinimum": 0,
                     "maximum": 10
+                  },
+                  "accentSlot": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -1096,6 +3466,343 @@
                 "additionalProperties": false
               }
             ]
+          },
+          "coverBackgrounds": {
+            "type": "object",
+            "properties": {
+              "target": {
+                "default": "whole",
+                "type": "string",
+                "enum": [
+                  "whole",
+                  "back",
+                  "spine",
+                  "front"
+                ]
+              },
+              "back": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "color"
+                      },
+                      "color": {
+                        "default": "#fffaf4",
+                        "type": "string",
+                        "pattern": "^#[0-9a-f]{6}$"
+                      },
+                      "opacity": {
+                        "default": 1,
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "accentSlot": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "color",
+                      "opacity"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "pattern"
+                      },
+                      "patternId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "color": {
+                        "default": "#e7d8c9",
+                        "type": "string",
+                        "pattern": "^#[0-9a-f]{6}$"
+                      },
+                      "opacity": {
+                        "default": 0.45,
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "scale": {
+                        "default": 1,
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 10
+                      },
+                      "accentSlot": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "patternId",
+                      "color",
+                      "opacity",
+                      "scale"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "none"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "spine": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "color"
+                      },
+                      "color": {
+                        "default": "#fffaf4",
+                        "type": "string",
+                        "pattern": "^#[0-9a-f]{6}$"
+                      },
+                      "opacity": {
+                        "default": 1,
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "accentSlot": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "color",
+                      "opacity"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "pattern"
+                      },
+                      "patternId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "color": {
+                        "default": "#e7d8c9",
+                        "type": "string",
+                        "pattern": "^#[0-9a-f]{6}$"
+                      },
+                      "opacity": {
+                        "default": 0.45,
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "scale": {
+                        "default": 1,
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 10
+                      },
+                      "accentSlot": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "patternId",
+                      "color",
+                      "opacity",
+                      "scale"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "none"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "front": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "color"
+                      },
+                      "color": {
+                        "default": "#fffaf4",
+                        "type": "string",
+                        "pattern": "^#[0-9a-f]{6}$"
+                      },
+                      "opacity": {
+                        "default": 1,
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "accentSlot": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "color",
+                      "opacity"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "pattern"
+                      },
+                      "patternId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "color": {
+                        "default": "#e7d8c9",
+                        "type": "string",
+                        "pattern": "^#[0-9a-f]{6}$"
+                      },
+                      "opacity": {
+                        "default": 0.45,
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "scale": {
+                        "default": 1,
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 10
+                      },
+                      "accentSlot": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "patternId",
+                      "color",
+                      "opacity",
+                      "scale"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "none"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "target"
+            ],
+            "additionalProperties": false
           },
           "elements": {
             "default": [],
@@ -1144,6 +3851,229 @@
                       "minimum": 0,
                       "maximum": 1
                     },
+                    "accentSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "templateSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "photo",
+                            "text"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "templateSlotLabel": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 80
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "customerEditable": {
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "templatePhotoSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "orientation": {
+                              "default": "any",
+                              "type": "string",
+                              "enum": [
+                                "any",
+                                "portrait",
+                                "landscape",
+                                "square"
+                              ]
+                            },
+                            "role": {
+                              "default": "standard",
+                              "type": "string",
+                              "enum": [
+                                "hero",
+                                "standard",
+                                "detail"
+                              ]
+                            },
+                            "priority": {
+                              "default": 0,
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99
+                            },
+                            "mayBeEmpty": {
+                              "default": true,
+                              "type": "boolean"
+                            },
+                            "samplePhotoId": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 120
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "sampleAssetId": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 120
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "orientation",
+                            "role",
+                            "priority",
+                            "mayBeEmpty",
+                            "samplePhotoId",
+                            "sampleAssetId"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "templateTextSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "prompt": {
+                              "default": "Add your text",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            "maxChars": {
+                              "default": 120,
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2000
+                            },
+                            "field": {
+                              "default": "custom",
+                              "type": "string",
+                              "enum": [
+                                "custom",
+                                "title",
+                                "subtitle",
+                                "caption",
+                                "date",
+                                "date_range",
+                                "place"
+                              ]
+                            },
+                            "autoFit": {
+                              "default": false,
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "prompt",
+                            "maxChars",
+                            "field",
+                            "autoFit"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "resizeConstraints": {
+                      "type": "object",
+                      "properties": {
+                        "minWidthMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "minHeightMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "maxWidthMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "maxHeightMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "preserveAspectRatio": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "allowScale": {
+                          "default": true,
+                          "type": "boolean"
+                        },
+                        "allowRelayout": {
+                          "default": true,
+                          "type": "boolean"
+                        },
+                        "anchor": {
+                          "default": "center",
+                          "type": "string",
+                          "enum": [
+                            "start",
+                            "center",
+                            "end"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "preserveAspectRatio",
+                        "allowScale",
+                        "allowRelayout",
+                        "anchor"
+                      ],
+                      "additionalProperties": false
+                    },
                     "type": {
                       "type": "string",
                       "const": "photo-frame"
@@ -1166,7 +4096,12 @@
                         "y": 0,
                         "w": 1,
                         "h": 1,
-                        "zoom": 1
+                        "zoom": 1,
+                        "panX": 0.5,
+                        "panY": 0.5,
+                        "straighten": 0,
+                        "flipX": false,
+                        "flipY": false
                       },
                       "type": "object",
                       "properties": {
@@ -1199,6 +4134,32 @@
                           "type": "number",
                           "exclusiveMinimum": 0,
                           "maximum": 10
+                        },
+                        "panX": {
+                          "default": 0.5,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "panY": {
+                          "default": 0.5,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "straighten": {
+                          "default": 0,
+                          "type": "number",
+                          "minimum": -15,
+                          "maximum": 15
+                        },
+                        "flipX": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "flipY": {
+                          "default": false,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -1206,7 +4167,12 @@
                         "y",
                         "w",
                         "h",
-                        "zoom"
+                        "zoom",
+                        "panX",
+                        "panY",
+                        "straighten",
+                        "flipX",
+                        "flipY"
                       ],
                       "additionalProperties": false
                     },
@@ -1221,7 +4187,8 @@
                         "shadows": 0,
                         "sharpness": 0,
                         "vignette": 0,
-                        "blackAndWhite": false
+                        "blackAndWhite": false,
+                        "presetId": null
                       },
                       "type": "object",
                       "properties": {
@@ -1282,6 +4249,19 @@
                         "blackAndWhite": {
                           "default": false,
                           "type": "boolean"
+                        },
+                        "presetId": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -1294,7 +4274,8 @@
                         "shadows",
                         "sharpness",
                         "vignette",
-                        "blackAndWhite"
+                        "blackAndWhite",
+                        "presetId"
                       ],
                       "additionalProperties": false
                     },
@@ -1338,6 +4319,12 @@
                     "z",
                     "locked",
                     "opacity",
+                    "accentSlot",
+                    "templateSlot",
+                    "templateSlotLabel",
+                    "customerEditable",
+                    "templatePhotoSlot",
+                    "templateTextSlot",
                     "type",
                     "photoId",
                     "crop",
@@ -1389,6 +4376,229 @@
                       "minimum": 0,
                       "maximum": 1
                     },
+                    "accentSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "templateSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "photo",
+                            "text"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "templateSlotLabel": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 80
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "customerEditable": {
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "templatePhotoSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "orientation": {
+                              "default": "any",
+                              "type": "string",
+                              "enum": [
+                                "any",
+                                "portrait",
+                                "landscape",
+                                "square"
+                              ]
+                            },
+                            "role": {
+                              "default": "standard",
+                              "type": "string",
+                              "enum": [
+                                "hero",
+                                "standard",
+                                "detail"
+                              ]
+                            },
+                            "priority": {
+                              "default": 0,
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99
+                            },
+                            "mayBeEmpty": {
+                              "default": true,
+                              "type": "boolean"
+                            },
+                            "samplePhotoId": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 120
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "sampleAssetId": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 120
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "orientation",
+                            "role",
+                            "priority",
+                            "mayBeEmpty",
+                            "samplePhotoId",
+                            "sampleAssetId"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "templateTextSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "prompt": {
+                              "default": "Add your text",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            "maxChars": {
+                              "default": 120,
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2000
+                            },
+                            "field": {
+                              "default": "custom",
+                              "type": "string",
+                              "enum": [
+                                "custom",
+                                "title",
+                                "subtitle",
+                                "caption",
+                                "date",
+                                "date_range",
+                                "place"
+                              ]
+                            },
+                            "autoFit": {
+                              "default": false,
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "prompt",
+                            "maxChars",
+                            "field",
+                            "autoFit"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "resizeConstraints": {
+                      "type": "object",
+                      "properties": {
+                        "minWidthMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "minHeightMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "maxWidthMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "maxHeightMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "preserveAspectRatio": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "allowScale": {
+                          "default": true,
+                          "type": "boolean"
+                        },
+                        "allowRelayout": {
+                          "default": true,
+                          "type": "boolean"
+                        },
+                        "anchor": {
+                          "default": "center",
+                          "type": "string",
+                          "enum": [
+                            "start",
+                            "center",
+                            "end"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "preserveAspectRatio",
+                        "allowScale",
+                        "allowRelayout",
+                        "anchor"
+                      ],
+                      "additionalProperties": false
+                    },
                     "type": {
                       "type": "string",
                       "const": "text"
@@ -1401,6 +4611,7 @@
                     "style": {
                       "default": {
                         "fontFamily": "Manrope",
+                        "fontFallbackFamily": null,
                         "fontSizePt": 12,
                         "weight": 400,
                         "italic": false,
@@ -1409,7 +4620,9 @@
                         "lineHeight": 1.25,
                         "letterSpacingPt": 0,
                         "verticalAlign": "top",
-                        "textStyle": "body"
+                        "textStyle": "body",
+                        "shadow": false,
+                        "autoFit": false
                       },
                       "type": "object",
                       "properties": {
@@ -1418,6 +4631,19 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 120
+                        },
+                        "fontFallbackFamily": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         },
                         "fontSizePt": {
                           "default": 12,
@@ -1480,10 +4706,19 @@
                             "body",
                             "caption"
                           ]
+                        },
+                        "shadow": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "autoFit": {
+                          "default": false,
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "fontFamily",
+                        "fontFallbackFamily",
                         "fontSizePt",
                         "weight",
                         "italic",
@@ -1492,7 +4727,9 @@
                         "lineHeight",
                         "letterSpacingPt",
                         "verticalAlign",
-                        "textStyle"
+                        "textStyle",
+                        "shadow",
+                        "autoFit"
                       ],
                       "additionalProperties": false
                     }
@@ -1507,6 +4744,12 @@
                     "z",
                     "locked",
                     "opacity",
+                    "accentSlot",
+                    "templateSlot",
+                    "templateSlotLabel",
+                    "customerEditable",
+                    "templatePhotoSlot",
+                    "templateTextSlot",
                     "type",
                     "content",
                     "style"
@@ -1555,6 +4798,229 @@
                       "minimum": 0,
                       "maximum": 1
                     },
+                    "accentSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "templateSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "photo",
+                            "text"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "templateSlotLabel": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 80
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "customerEditable": {
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "templatePhotoSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "orientation": {
+                              "default": "any",
+                              "type": "string",
+                              "enum": [
+                                "any",
+                                "portrait",
+                                "landscape",
+                                "square"
+                              ]
+                            },
+                            "role": {
+                              "default": "standard",
+                              "type": "string",
+                              "enum": [
+                                "hero",
+                                "standard",
+                                "detail"
+                              ]
+                            },
+                            "priority": {
+                              "default": 0,
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99
+                            },
+                            "mayBeEmpty": {
+                              "default": true,
+                              "type": "boolean"
+                            },
+                            "samplePhotoId": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 120
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "sampleAssetId": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 120
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "orientation",
+                            "role",
+                            "priority",
+                            "mayBeEmpty",
+                            "samplePhotoId",
+                            "sampleAssetId"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "templateTextSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "prompt": {
+                              "default": "Add your text",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            "maxChars": {
+                              "default": 120,
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2000
+                            },
+                            "field": {
+                              "default": "custom",
+                              "type": "string",
+                              "enum": [
+                                "custom",
+                                "title",
+                                "subtitle",
+                                "caption",
+                                "date",
+                                "date_range",
+                                "place"
+                              ]
+                            },
+                            "autoFit": {
+                              "default": false,
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "prompt",
+                            "maxChars",
+                            "field",
+                            "autoFit"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "resizeConstraints": {
+                      "type": "object",
+                      "properties": {
+                        "minWidthMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "minHeightMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "maxWidthMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "maxHeightMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "preserveAspectRatio": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "allowScale": {
+                          "default": true,
+                          "type": "boolean"
+                        },
+                        "allowRelayout": {
+                          "default": true,
+                          "type": "boolean"
+                        },
+                        "anchor": {
+                          "default": "center",
+                          "type": "string",
+                          "enum": [
+                            "start",
+                            "center",
+                            "end"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "preserveAspectRatio",
+                        "allowScale",
+                        "allowRelayout",
+                        "anchor"
+                      ],
+                      "additionalProperties": false
+                    },
                     "type": {
                       "type": "string",
                       "const": "shape"
@@ -1601,6 +5067,12 @@
                     "z",
                     "locked",
                     "opacity",
+                    "accentSlot",
+                    "templateSlot",
+                    "templateSlotLabel",
+                    "customerEditable",
+                    "templatePhotoSlot",
+                    "templateTextSlot",
                     "type",
                     "shape",
                     "fill",
@@ -1652,6 +5124,229 @@
                       "minimum": 0,
                       "maximum": 1
                     },
+                    "accentSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "templateSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "photo",
+                            "text"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "templateSlotLabel": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 80
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "customerEditable": {
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "templatePhotoSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "orientation": {
+                              "default": "any",
+                              "type": "string",
+                              "enum": [
+                                "any",
+                                "portrait",
+                                "landscape",
+                                "square"
+                              ]
+                            },
+                            "role": {
+                              "default": "standard",
+                              "type": "string",
+                              "enum": [
+                                "hero",
+                                "standard",
+                                "detail"
+                              ]
+                            },
+                            "priority": {
+                              "default": 0,
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99
+                            },
+                            "mayBeEmpty": {
+                              "default": true,
+                              "type": "boolean"
+                            },
+                            "samplePhotoId": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 120
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "sampleAssetId": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 120
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "orientation",
+                            "role",
+                            "priority",
+                            "mayBeEmpty",
+                            "samplePhotoId",
+                            "sampleAssetId"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "templateTextSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "prompt": {
+                              "default": "Add your text",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            "maxChars": {
+                              "default": 120,
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2000
+                            },
+                            "field": {
+                              "default": "custom",
+                              "type": "string",
+                              "enum": [
+                                "custom",
+                                "title",
+                                "subtitle",
+                                "caption",
+                                "date",
+                                "date_range",
+                                "place"
+                              ]
+                            },
+                            "autoFit": {
+                              "default": false,
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "prompt",
+                            "maxChars",
+                            "field",
+                            "autoFit"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "resizeConstraints": {
+                      "type": "object",
+                      "properties": {
+                        "minWidthMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "minHeightMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "maxWidthMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "maxHeightMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "preserveAspectRatio": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "allowScale": {
+                          "default": true,
+                          "type": "boolean"
+                        },
+                        "allowRelayout": {
+                          "default": true,
+                          "type": "boolean"
+                        },
+                        "anchor": {
+                          "default": "center",
+                          "type": "string",
+                          "enum": [
+                            "start",
+                            "center",
+                            "end"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "preserveAspectRatio",
+                        "allowScale",
+                        "allowRelayout",
+                        "anchor"
+                      ],
+                      "additionalProperties": false
+                    },
                     "type": {
                       "type": "string",
                       "const": "sticker"
@@ -1684,6 +5379,12 @@
                     "z",
                     "locked",
                     "opacity",
+                    "accentSlot",
+                    "templateSlot",
+                    "templateSlotLabel",
+                    "customerEditable",
+                    "templatePhotoSlot",
+                    "templateTextSlot",
                     "type",
                     "assetId",
                     "tint"
@@ -1732,6 +5433,229 @@
                       "minimum": 0,
                       "maximum": 1
                     },
+                    "accentSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "templateSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "photo",
+                            "text"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "templateSlotLabel": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 80
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "customerEditable": {
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "templatePhotoSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "orientation": {
+                              "default": "any",
+                              "type": "string",
+                              "enum": [
+                                "any",
+                                "portrait",
+                                "landscape",
+                                "square"
+                              ]
+                            },
+                            "role": {
+                              "default": "standard",
+                              "type": "string",
+                              "enum": [
+                                "hero",
+                                "standard",
+                                "detail"
+                              ]
+                            },
+                            "priority": {
+                              "default": 0,
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 99
+                            },
+                            "mayBeEmpty": {
+                              "default": true,
+                              "type": "boolean"
+                            },
+                            "samplePhotoId": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 120
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "sampleAssetId": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 120
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "orientation",
+                            "role",
+                            "priority",
+                            "mayBeEmpty",
+                            "samplePhotoId",
+                            "sampleAssetId"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "templateTextSlot": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "prompt": {
+                              "default": "Add your text",
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            "maxChars": {
+                              "default": 120,
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2000
+                            },
+                            "field": {
+                              "default": "custom",
+                              "type": "string",
+                              "enum": [
+                                "custom",
+                                "title",
+                                "subtitle",
+                                "caption",
+                                "date",
+                                "date_range",
+                                "place"
+                              ]
+                            },
+                            "autoFit": {
+                              "default": false,
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "prompt",
+                            "maxChars",
+                            "field",
+                            "autoFit"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "resizeConstraints": {
+                      "type": "object",
+                      "properties": {
+                        "minWidthMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "minHeightMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "maxWidthMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "maxHeightMm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 4000
+                        },
+                        "preserveAspectRatio": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "allowScale": {
+                          "default": true,
+                          "type": "boolean"
+                        },
+                        "allowRelayout": {
+                          "default": true,
+                          "type": "boolean"
+                        },
+                        "anchor": {
+                          "default": "center",
+                          "type": "string",
+                          "enum": [
+                            "start",
+                            "center",
+                            "end"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "preserveAspectRatio",
+                        "allowScale",
+                        "allowRelayout",
+                        "anchor"
+                      ],
+                      "additionalProperties": false
+                    },
                     "type": {
                       "type": "string",
                       "const": "qr-code"
@@ -1763,6 +5687,12 @@
                     "z",
                     "locked",
                     "opacity",
+                    "accentSlot",
+                    "templateSlot",
+                    "templateSlotLabel",
+                    "customerEditable",
+                    "templatePhotoSlot",
+                    "templateTextSlot",
                     "type",
                     "url",
                     "foreground",
@@ -1781,6 +5711,47 @@
             "type": "number",
             "minimum": 0,
             "maximum": 100
+          },
+          "layoutId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "templateType": {
+            "default": "interior",
+            "type": "string",
+            "enum": [
+              "interior",
+              "cover",
+              "title",
+              "hero",
+              "grid",
+              "caption",
+              "quote",
+              "closing",
+              "back_cover",
+              "custom"
+            ]
+          },
+          "repeatable": {
+            "default": false,
+            "type": "boolean"
+          },
+          "minRepeats": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "maxRepeats": {
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "optional": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [
@@ -1789,7 +5760,12 @@
           "pages",
           "background",
           "elements",
-          "locked"
+          "locked",
+          "templateType",
+          "repeatable",
+          "minRepeats",
+          "maxRepeats",
+          "optional"
         ],
         "additionalProperties": false
       }
@@ -1815,6 +5791,10 @@
             "type": "string",
             "maxLength": 500
           },
+          "previewKey": {
+            "type": "string",
+            "maxLength": 500
+          },
           "widthPx": {
             "type": "integer",
             "exclusiveMinimum": 0,
@@ -1835,6 +5815,61 @@
               "type": "string"
             },
             "additionalProperties": {}
+          },
+          "templateAssetId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "faceBoxes": {
+            "anyOf": [
+              {
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "y": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "w": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1
+                    },
+                    "h": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "w",
+                    "h"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1843,6 +5878,41 @@
           "editKey",
           "widthPx",
           "heightPx"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "milestones": {
+      "default": [],
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "step": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "step",
+          "at"
         ],
         "additionalProperties": false
       }
@@ -1863,7 +5933,8 @@
     "theme",
     "cover",
     "spreads",
-    "assets"
+    "assets",
+    "milestones"
   ],
   "additionalProperties": false
 }

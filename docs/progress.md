@@ -2339,7 +2339,7 @@ the fixes. Phase 6 has not started and this branch is not merged.
 
 ## Changelog
 
-- **2026-12-18** — Published template storefront preview: authored spreads, fonts and signed sample photos render in the read-only flip-through; customer fill stripping and editor/share previews unchanged. Branch `phase-5b/admin-templates`.
+- **2026-12-18** — Phase 5C Stage A and Stage B complete on `phase-5c/sizes-and-adaptation`: DB-backed sizes/equipment/combinations, pure printability matrix and snapshots, admin sizes/equipment/matrix UI, `/start` orientation-filtered configurator; deterministic adaptation tiers, schema v4 resize constraints/migration, face-safe crop, spread-wide preservation, cover-spine remapping, layout `aspectFit`/`adaptLayout`, golden/property tests and 15 per-size contact sheets with attribution reports. Stage C/D and Phase 6 not started; split covers remain backlog-only.\n- **2026-12-18** — Published template storefront preview: authored spreads, fonts and signed sample photos render in the read-only flip-through; customer fill stripping and editor/share previews unchanged. Branch `phase-5b/admin-templates`.
 - **2026-12-15** — Round 4 fixes: shared undo/redo/history controls and shortcuts in customer and template editors, autosave-race and crop-drag grouping fixes, natural-aspect photo insertion and “Show full photo”, shared outer-edge clipping with off-page pre-flight guidance, editable cover spine/wrap zones, spine text and templates, admin print settings, schema v3 migration, renderer/admin docs and Round 4 unit/Playwright/screenshot evidence. Phase 6 not started and branch not merged.
 - **2026-12-13** — Template editor fixes: dialogs no longer open behind the full-screen editor, the publish acknowledgement is shown above the collapsible preflight notes, disabled slot tools explain their selection requirements, an in-editor **Tool help** dialog documents every control, and E2E coverage now exercises Save draft, Theme settings, Saved layouts, Test photos, Preflight, Versions and Publish.
 - **2026-12-13** — Phase 5B asset-upload completion: direct multipart uploads, private originals and signed derivatives, raster/SVG pipelines, asset library UI, template cover/gallery/sample media, package export/import CLI and UI, ADR 0029, admin guide, MinIO integration test, Playwright assets spec and the full gate. Phase 6 not started.
@@ -2428,6 +2428,7 @@ the fixes. Phase 6 has not started and this branch is not merged.
   generated client regenerated; `pnpm api:check` verified.
 
 #### Stage A verification
+
 - **Commands run:** `pnpm format` / `pnpm format:check` (pass),
   `pnpm lint` (pass), `pnpm typecheck` (14/14 packages pass), `pnpm build`
   (4/4 tasks pass; production route list includes `/admin/settings/print/sizes`,
@@ -2449,3 +2450,69 @@ the fixes. Phase 6 has not started and this branch is not merged.
   component/API tests and the build route check. The equipment rows for the
   outsourced partner and five finishing processes deliberately have empty
   limits (“not checked”) until the owner confirms them.
+
+### Stage B — Deterministic product adaptation and contact sheets
+
+- **Spec and decision:** added `docs/adaptation-spec.md` and ADR 0031;
+  renderer contract references product snapshots and adaptation; split covers
+  recorded as backlog-only; docs reflect Stage C/D deferred.
+- **Schema v4 and constraints:** optional `resizeConstraints`
+  (`preserveAspectRatio`, `allowScale`, `allowRelayout`, `anchor`, optional
+  mm min/max) on all elements; migration v3→v4 fills defaults (photos aspect-
+  unlocked, others aspect-locked, scale/relayout allowed, centre anchor).
+  Existing v1–v3 fixtures migrate; `document.schema.json` regenerated to v4.
+- **Adaptation engine:** `packages/document/src/adaptation.ts` exports
+  `adaptDocument`, `adaptDocumentToConfig`, `adaptPhotoCrop` and report types.
+  Deterministic uniform → constraint → relayout tier selection (aspect
+  tolerance 0.02); physical safe/bleed/gutter piecewise mapping; clamped
+  typography scaling; per-element constraints/clamping with anchor and
+  min/max conflict handling; binding page-model/page-count changes rejected
+  with unchanged document; cover wrap/spine piecewise remap with relocation and
+  spine-text warnings; spread-wide frames stay one element; crop/face-safe
+  recomputation with required visible faces, neutral zoom/pan, preserved
+  straighten/flip and explicit `face-crop-risk` when impossible.
+- **Layout helpers:** `packages/layout/src/adapt.ts` adds pure `aspectFit` and
+  `adaptLayout` plus optional layout `aspectRatio`/`aspectFit` fields; used by
+  the relayout tier and tested.
+- **Report/quality:** deterministic report includes status, tier, endpoints,
+  selected layouts, metrics (aspect/scales/margins/spine/spread-wide/faces/
+  crops/constraint violations), scored quality (`excellent`/`good`/`fair`/
+  `poor`), per-element before/after/action/crop/face/constraint entries and
+  sorted stable issue codes.
+- **Golden/property evidence:** `packages/document/src/adaptation.test.ts`
+  covers uniform (`27x27`), constraint (`a5`), relayout (`layoutId:
+spread-2-1`), cover spine 26 mm, spread-wide frames, rejection paths,
+  crop/face safety, migration/schema, visible-face property and golden
+  snapshots in `packages/document/src/__fixtures__/adaptation/goldens.json`
+  (generated by `pnpm --filter @photobook/document fixtures:adaptation`).
+- **Contact sheets:** `pnpm adapt:contact-sheet` (`scripts/adapt-contact-sheet.mts`)
+  generated 15 PNG sheets and 15 per-size JSON reports for every enabled seed
+  size under `docs/screenshots/sizes-contact-sheet/` with `index.json`,
+  `index.md`, `attribution.json`; all 15 sizes adapt at quality 100 (excellent)
+  on the synthetic sample, faces 3/3 safe, 0 errors/warnings. PNGs show cover
+  wrap, first two interior spreads, trim/bleed/safe/fold guides and issue footer.
+
+#### Stage B verification
+
+- `pnpm format` / `pnpm format:check`, `pnpm lint`, `pnpm typecheck`
+  (14/14 packages) and `pnpm build` (API/web/worker/client production builds)
+  pass.
+- `pnpm --filter @photobook/document test`: 12 files, 137 tests pass including
+  15 adaptation tests (14 behavior/property + golden snapshots), printability,
+  no-hardcoded-limits and migration suites. `@photobook/layout` tests pass.
+- `pnpm --filter @photobook/api test`: 80 passed, 3 skipped; `@photobook/db`
+  6 passed/1 skipped; `@photobook/projects` 33; `@photobook/web` 88;
+  `@photobook/pricing` 15; UI/config/storage/auth/worker suites pass.
+- `pnpm api:check` passes against committed OpenAPI/client generation;
+  `pnpm adapt:contact-sheet` regenerates the 15 sheets/reports deterministically.
+- **Performance:** in-process benchmark of all 15 enabled sizes × 100 runs
+  (1,500 adaptations of the synthetic 2-spread sample, including fixture
+  construction) took 2,119 ms — about 1.41 ms/book on this workspace; no
+  network or storage I/O.
+- **Known issues / deferred:** Stage C/D not started (await explicit `continue`);
+  split covers remain backlog-only. Extreme target aspect ratios where a
+  required face cannot physically fit keep the element and report
+  `face-crop-risk`/lower quality instead of claiming safety. Contact sheets are
+  diagrammatic synthetic-fixture evidence, not Phase 7 print output; live
+  browser smoke was not run during the audit because local app processes were
+  not running.

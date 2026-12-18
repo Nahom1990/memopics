@@ -32,6 +32,10 @@ export interface LayoutDefinition {
   /** Optional caption or overlay text created with the layout. */
   textSlots?: LayoutTextSlot[];
   target?: CoverTarget;
+  /** Optional design aspect ratio used by contiguous size adaptation. */
+  aspectRatio?: number;
+  /** Default fitting mode when adapting this layout to a new page size. */
+  aspectFit?: "contain" | "cover" | "stretch";
 }
 
 export interface LayoutData {

@@ -1,0 +1,274 @@
+{
+  "size": {
+    "key": "a4-landscape",
+    "label": "A4 landscape",
+    "displayName": "A4 landscape",
+    "trimWidthMm": 297,
+    "trimHeightMm": 210,
+    "orientation": "landscape"
+  },
+  "attribution": {
+    "generator": "scripts/adapt-contact-sheet.mts",
+    "sampleDocument": "packages/document/src/adaptation-fixtures.ts#adaptationSampleDocument",
+    "sampleAssets": [
+      {
+        "id": "p1",
+        "widthPx": 1600,
+        "heightPx": 1200,
+        "source": "synthetic fixture asset, no external photograph",
+        "faceBoxes": [
+          {
+            "x": 0.04,
+            "y": 0.35,
+            "w": 0.18,
+            "h": 0.28
+          }
+        ]
+      },
+      {
+        "id": "p2",
+        "widthPx": 1200,
+        "heightPx": 1600,
+        "source": "synthetic fixture asset, no external photograph",
+        "faceBoxes": [
+          {
+            "x": 0.42,
+            "y": 0.25,
+            "w": 0.16,
+            "h": 0.24
+          }
+        ]
+      },
+      {
+        "id": "p3",
+        "widthPx": 1600,
+        "heightPx": 1200,
+        "source": "synthetic fixture asset, no external photograph",
+        "faceBoxes": []
+      },
+      {
+        "id": "p4",
+        "widthPx": 1200,
+        "heightPx": 1600,
+        "source": "synthetic fixture asset, no external photograph",
+        "faceBoxes": []
+      }
+    ],
+    "layouts": {
+      "package": "@photobook/layout",
+      "selectedIds": [],
+      "source": "workspace layout library"
+    },
+    "fonts": {
+      "embedded": [],
+      "diagnosticLabels": "system sans-serif (DejaVu Sans/Arial fallback) in generated SVG"
+    },
+    "notes": "Adaptation renders geometry and synthetic photo placeholders only; no customer media, licensed fonts or external photos are embedded."
+  },
+  "report": {
+    "version": 1,
+    "status": "adapted",
+    "tier": "constraint",
+    "deterministic": true,
+    "source": {
+      "key": "20x20",
+      "label": "20 × 20 cm",
+      "binding": "hardcover",
+      "cover": "softcover",
+      "pageCount": 4,
+      "trimWidthMm": 200,
+      "trimHeightMm": 200,
+      "safeMm": 5,
+      "gutterMm": 10,
+      "spineWidthMm": 10
+    },
+    "target": {
+      "key": "a4-landscape",
+      "label": "A4 landscape",
+      "binding": "hardcover",
+      "cover": "softcover",
+      "pageCount": 4,
+      "trimWidthMm": 297,
+      "trimHeightMm": 210,
+      "safeMm": 5,
+      "gutterMm": 10,
+      "spineWidthMm": 10
+    },
+    "selectedLayoutIds": [],
+    "metrics": {
+      "aspectDelta": 0.3466,
+      "scaleX": 1.4974,
+      "scaleY": 1.0526,
+      "uniformScale": null,
+      "typographyScale": 1.2555,
+      "safeMarginMm": 5,
+      "marginDeltaMm": 0,
+      "spineDeltaMm": 0,
+      "spreadWideFrames": 0,
+      "faceCount": 3,
+      "faceSafeCount": 3,
+      "cropsAdjusted": 1,
+      "constraintViolations": 0
+    },
+    "quality": {
+      "score": 100,
+      "label": "excellent",
+      "errors": 0,
+      "warnings": 0,
+      "info": 0
+    },
+    "issues": [],
+    "elements": [
+      {
+        "elementId": "photo-left",
+        "spreadId": "spread-1",
+        "type": "photo-frame",
+        "action": "scaled",
+        "before": {
+          "x": 5,
+          "y": 5,
+          "w": 160,
+          "h": 120
+        },
+        "after": {
+          "x": 5,
+          "y": 5,
+          "w": 239.59,
+          "h": 126.316
+        },
+        "scaleX": 1.4974,
+        "scaleY": 1.0526,
+        "fontSizeScale": 1.2555,
+        "constraintsSatisfied": true,
+        "cropAdjusted": false,
+        "faceSafe": true,
+        "issues": []
+      },
+      {
+        "elementId": "photo-right",
+        "spreadId": "spread-1",
+        "type": "photo-frame",
+        "action": "scaled",
+        "before": {
+          "x": 215,
+          "y": 5,
+          "w": 180,
+          "h": 120
+        },
+        "after": {
+          "x": 319.462,
+          "y": 5,
+          "w": 269.538,
+          "h": 126.316
+        },
+        "scaleX": 1.4974,
+        "scaleY": 1.0526,
+        "fontSizeScale": 1.2555,
+        "constraintsSatisfied": true,
+        "cropAdjusted": true,
+        "faceSafe": true,
+        "issues": []
+      },
+      {
+        "elementId": "caption",
+        "spreadId": "spread-1",
+        "type": "text",
+        "action": "scaled",
+        "before": {
+          "x": 20,
+          "y": 170,
+          "w": 110,
+          "h": 20
+        },
+        "after": {
+          "x": 51.926,
+          "y": 178.684,
+          "w": 115.789,
+          "h": 21.053
+        },
+        "scaleX": 1.0526,
+        "scaleY": 1.0527,
+        "fontSizeScale": 1.2555,
+        "constraintsSatisfied": true,
+        "cropAdjusted": false,
+        "faceSafe": null,
+        "issues": []
+      },
+      {
+        "elementId": "spread-2-photo-frame-0",
+        "spreadId": "spread-2",
+        "type": "photo-frame",
+        "action": "scaled",
+        "before": {
+          "x": 5,
+          "y": 5,
+          "w": 185,
+          "h": 190
+        },
+        "after": {
+          "x": 5,
+          "y": 5,
+          "w": 277.026,
+          "h": 200
+        },
+        "scaleX": 1.4974,
+        "scaleY": 1.0526,
+        "fontSizeScale": 1.2555,
+        "constraintsSatisfied": true,
+        "cropAdjusted": false,
+        "faceSafe": true,
+        "issues": []
+      },
+      {
+        "elementId": "cover-photo-frame-0",
+        "spreadId": "cover",
+        "type": "photo-frame",
+        "action": "scaled",
+        "before": {
+          "x": 234,
+          "y": 24,
+          "w": 194,
+          "h": 194
+        },
+        "after": {
+          "x": 332.455,
+          "y": 24.15,
+          "w": 288.09,
+          "h": 203.7
+        },
+        "scaleX": 1.485,
+        "scaleY": 1.05,
+        "fontSizeScale": 1.2435,
+        "constraintsSatisfied": true,
+        "cropAdjusted": false,
+        "faceSafe": null,
+        "issues": []
+      },
+      {
+        "elementId": "cover-text-0",
+        "spreadId": "cover",
+        "type": "text",
+        "action": "scaled",
+        "before": {
+          "x": 244,
+          "y": 188,
+          "w": 174,
+          "h": 18
+        },
+        "after": {
+          "x": 385.15,
+          "y": 196.35,
+          "w": 182.7,
+          "h": 18.9
+        },
+        "scaleX": 1.05,
+        "scaleY": 1.05,
+        "fontSizeScale": 1.2435,
+        "constraintsSatisfied": true,
+        "cropAdjusted": false,
+        "faceSafe": null,
+        "issues": []
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const CURRENT_DOCUMENT_VERSION = 3;
+export const CURRENT_DOCUMENT_VERSION = 4;
 
 export const hexColorSchema = z
   .string()
@@ -61,6 +61,20 @@ export const templateTextSlotSchema = z.object({
   autoFit: z.boolean().default(false),
 });
 
+export const resizeConstraintsSchema = z.object({
+  minWidthMm: z.number().positive().max(4000).optional(),
+  minHeightMm: z.number().positive().max(4000).optional(),
+  maxWidthMm: z.number().positive().max(4000).optional(),
+  maxHeightMm: z.number().positive().max(4000).optional(),
+  /** Fit the original aspect ratio inside the mapped box on resize. */
+  preserveAspectRatio: z.boolean().default(false),
+  /** Constraint adaptation may scale this element. */
+  allowScale: z.boolean().default(true),
+  /** Relayout may place this element into a library frame. */
+  allowRelayout: z.boolean().default(true),
+  anchor: z.enum(["start", "center", "end"]).default("center"),
+});
+
 export const elementBaseFields = {
   id: z.string().min(1).max(120),
   x: z.number().finite(),
@@ -87,6 +101,8 @@ export const elementBaseFields = {
   customerEditable: z.boolean().default(true),
   templatePhotoSlot: templatePhotoSlotSchema.nullable().default(null),
   templateTextSlot: templateTextSlotSchema.nullable().default(null),
+  /** Optional per-element limits applied by the size adaptation engine. */
+  resizeConstraints: resizeConstraintsSchema.optional(),
 };
 
 const elementBaseSchema = z.object(elementBaseFields);
@@ -342,6 +358,13 @@ export type TemplatePhotoSlot = z.infer<typeof templatePhotoSlotSchema>;
 export type TemplateTextSlot = z.infer<typeof templateTextSlotSchema>;
 export type PhotoAdjustments = z.infer<typeof photoAdjustmentsSchema>;
 export type Crop = z.infer<typeof cropSchema>;
+export type ResizeConstraints = z.infer<typeof resizeConstraintsSchema>;
+export interface RectLike {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 export type PhotoFrameElement = z.infer<typeof photoFrameSchema>;
 export type TextElement = z.infer<typeof textElementSchema>;
 export type ShapeElement = z.infer<typeof shapeElementSchema>;

@@ -18,6 +18,7 @@ export * from "./crop";
 export * from "./color";
 export * from "./preflight";
 export * from "./printability";
+export * from "./adaptation";
 export * from "./normalise";
 
 import { documentSchema, type PhotoBookDocument } from "./types";

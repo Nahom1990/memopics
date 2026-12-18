@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 
 import {
+  CURRENT_DOCUMENT_VERSION,
   DocumentHistory,
   applyCommand,
   applyPatches,
@@ -331,7 +332,7 @@ describe("validation", () => {
 describe("migrations and schema", () => {
   it("migrates a v0 fixture into the current schema", () => {
     const migrated = migrateDocument(documentV0Fixture);
-    expect(migrated.schemaVersion).toBe(3);
+    expect(migrated.schemaVersion).toBe(CURRENT_DOCUMENT_VERSION);
     expect(migrated.theme.id).toBe("minimal");
     expect(migrated.assets["photo-one"]).toBeDefined();
     expect(migrated.cover.spineWidthMm).toBeCloseTo(10);

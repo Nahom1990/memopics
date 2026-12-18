@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "schema:export": "tsx scripts/export-schema.ts",
-    "fixtures:adjustments": "tsx scripts/generate-adjustment-goldens.ts"
+    "fixtures:adjustments": "tsx scripts/generate-adjustment-goldens.ts",
+    "fixtures:adaptation": "tsx scripts/generate-adaptation-goldens.ts"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.12",
@@ -24,6 +25,7 @@
     "tsx": "^4.23.15"
   },
   "dependencies": {
+    "@photobook/layout": "workspace:*",
     "@photobook/projects": "workspace:*",
     "immer": "^11.2.14",
     "zod": "^4.6.7"

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   applyCommand,
+  CURRENT_DOCUMENT_VERSION,
   coverGeometry,
   createStarterDocument,
   DocumentHistory,
@@ -250,7 +251,7 @@ describe("Round 4 cover, photo and clipping commands", () => {
       cover: oldCover,
     };
     const migrated = migrateDocument(fixture);
-    expect(migrated.schemaVersion).toBe(3);
+    expect(migrated.schemaVersion).toBe(CURRENT_DOCUMENT_VERSION);
     expect(migrated.cover.pages).toHaveLength(3);
     expect(migrated.cover.pages[1]?.label).toBe("Spine");
     const newGeometry = coverGeometry(migrated);

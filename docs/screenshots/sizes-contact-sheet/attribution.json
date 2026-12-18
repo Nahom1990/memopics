@@ -1,0 +1,96 @@
+{
+  "generatedBy": "pnpm adapt:contact-sheet",
+  "syntheticOnly": true,
+  "entries": [
+    {
+      "key": "20x20",
+      "image": "20x20.png",
+      "report": "reports/20x20.json",
+      "reportAttribution": "reports/20x20.json"
+    },
+    {
+      "key": "8x10",
+      "image": "8x10.png",
+      "report": "reports/8x10.json",
+      "reportAttribution": "reports/8x10.json"
+    },
+    {
+      "key": "a5",
+      "image": "a5.png",
+      "report": "reports/a5.json",
+      "reportAttribution": "reports/a5.json"
+    },
+    {
+      "key": "a4",
+      "image": "a4.png",
+      "report": "reports/a4.json",
+      "reportAttribution": "reports/a4.json"
+    },
+    {
+      "key": "15x25",
+      "image": "15x25.png",
+      "report": "reports/15x25.json",
+      "reportAttribution": "reports/15x25.json"
+    },
+    {
+      "key": "20x28",
+      "image": "20x28.png",
+      "report": "reports/20x28.json",
+      "reportAttribution": "reports/20x28.json"
+    },
+    {
+      "key": "27x27",
+      "image": "27x27.png",
+      "report": "reports/27x27.json",
+      "reportAttribution": "reports/27x27.json"
+    },
+    {
+      "key": "28x20",
+      "image": "28x20.png",
+      "report": "reports/28x20.json",
+      "reportAttribution": "reports/28x20.json"
+    },
+    {
+      "key": "25x15",
+      "image": "25x15.png",
+      "report": "reports/25x15.json",
+      "reportAttribution": "reports/25x15.json"
+    },
+    {
+      "key": "a5-landscape",
+      "image": "a5-landscape.png",
+      "report": "reports/a5-landscape.json",
+      "reportAttribution": "reports/a5-landscape.json"
+    },
+    {
+      "key": "a4-landscape",
+      "image": "a4-landscape.png",
+      "report": "reports/a4-landscape.json",
+      "reportAttribution": "reports/a4-landscape.json"
+    },
+    {
+      "key": "a3-landscape",
+      "image": "a3-landscape.png",
+      "report": "reports/a3-landscape.json",
+      "reportAttribution": "reports/a3-landscape.json"
+    },
+    {
+      "key": "a3",
+      "image": "a3.png",
+      "report": "reports/a3.json",
+      "reportAttribution": "reports/a3.json"
+    },
+    {
+      "key": "40x40",
+      "image": "40x40.png",
+      "report": "reports/40x40.json",
+      "reportAttribution": "reports/40x40.json"
+    },
+    {
+      "key": "40x30",
+      "image": "40x30.png",
+      "report": "reports/40x30.json",
+      "reportAttribution": "reports/40x30.json"
+    }
+  ]
+}
