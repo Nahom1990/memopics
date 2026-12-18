@@ -33,6 +33,7 @@ export interface TemplateSummary {
   isCustom: boolean;
   series: GroupRef;
   groups: GroupRef[];
+  availableSizes?: Array<{ key: string; label: string }>;
 }
 
 export interface TemplateVersionInfo {

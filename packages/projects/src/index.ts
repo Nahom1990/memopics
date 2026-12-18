@@ -5,6 +5,7 @@ export * from "./jobs";
 export * from "./magic";
 export * from "./photo-state";
 export * from "./print-settings";
+export * from "./seed-catalog";
 export * from "./rules";
 export * from "./svg";
 export * from "./upload";

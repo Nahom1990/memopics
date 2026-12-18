@@ -224,7 +224,8 @@ export const spreadSchema = z.object({
 });
 
 export const productSchema = z.object({
-  size: z.enum(["20x20", "8x10", "a5", "a4"]),
+  /** Catalog size id at creation time; product dimensions below are the snapshot. */
+  size: z.string().min(1).max(64),
   binding: z.enum(["layflat", "hardcover", "wireo"]),
   coverType: z.enum(["softcover", "photo-wrap", "linen"]),
   pageCount: z.number().int().min(4).max(400),
@@ -234,6 +235,22 @@ export const productSchema = z.object({
   bleedMm: z.number().min(0).max(20),
   safeMm: z.number().min(0).max(40),
   gutterMm: z.number().min(0).max(40),
+  /** Snapshot of catalog geometry at creation; catalog edits never alter a book. */
+  sizeLabel: z.string().min(1).max(120).optional(),
+  coverTurnInMm: z.number().min(0).max(40).optional(),
+  boardOverhangMm: z.number().min(0).max(40).optional(),
+  spineWidthMm: z.number().min(0).max(100).optional(),
+  priceFactor: z.number().min(0).max(20).optional(),
+  bindingLimits: z
+    .record(
+      z.string(),
+      z.object({
+        minPages: z.number().int().min(4).max(400),
+        maxPages: z.number().int().min(4).max(400),
+        pageStep: z.number().int().min(1).max(20),
+      }),
+    )
+    .optional(),
 });
 
 export const textStyleOverridesSchema = z.object({

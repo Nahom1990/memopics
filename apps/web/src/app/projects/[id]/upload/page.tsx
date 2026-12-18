@@ -1,4 +1,4 @@
-import { defaultProductRules } from "@photobook/projects";
+import { getProductRules } from "@photobook/projects";
 import type { Metadata } from "next";
 
 import { UploadFlow } from "@/components/upload/upload-flow";
@@ -13,8 +13,8 @@ export default async function UploadPage({ params }: { params: Promise<{ id: str
   return (
     <UploadFlow
       projectId={id}
-      rules={defaultProductRules}
-      minimum={defaultProductRules.upload.minPhotos}
+      rules={getProductRules()}
+      minimum={getProductRules().upload.minPhotos}
     />
   );
 }

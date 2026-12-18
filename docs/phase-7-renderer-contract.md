@@ -140,3 +140,24 @@ completely-outside`. Pre-flight reports partly outside as info and completely
   appearance unchanged.
 - Published template versions are immutable and are migrated on read. Saves
   never rewrite an old published payload.
+
+## Print catalog, equipment and product snapshots
+
+- Sizes, bindings, cover types, page limits, cover turn-in, board overhang,
+  spine width and price factor are snapshotted onto each project/document. The
+  Phase 7 renderer must consume the document/product snapshot; it must not read
+  today's live catalog and reflow or resize an existing book.
+- The pure printability engine in `@photobook/document` (seeded from the
+  database `print_sizes`, `print_equipment` and `print_combinations` tables)
+  evaluates interior and cover units separately, including rotation,
+  borderless capability, minimum sizes, finishing processes and recommended
+  in-service equipment. Renderer/export jobs should use the same snapshot and
+  equipment selection that created the order, and record the chosen process
+  and printer in production metadata.
+- Equipment limits left empty in the registry mean “not checked”, not
+  unlimited and not unsupported; renderer contracts must propagate that
+  distinction rather than inventing limits.
+- When a size or binding changes, the deterministic adaptation spec in
+  `docs/adaptation-spec.md` is the only supported geometry transform; exported
+  layouts keep spread-wide frames as one element across the fold, adapt crops
+  with face-safe handling and derive cover spines from the target binding.

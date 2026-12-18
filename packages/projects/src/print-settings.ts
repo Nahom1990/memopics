@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { bindingKeys, configurePrintSettings, defaultProductRules, type BindingKey } from "./rules";
+import { bindingKeys, configurePrintSettings, getProductRules, type BindingKey } from "./rules";
 
 const spineWidthSchema = z.number().min(0).max(100);
 
@@ -24,8 +24,9 @@ export interface PrintSettings {
 
 function defaultSpineWidths(): Record<BindingKey, number> {
   const result = {} as Record<BindingKey, number>;
+  const rules = getProductRules();
   for (const key of bindingKeys) {
-    const binding = defaultProductRules.bindings.find((entry) => entry.key === key);
+    const binding = rules.bindings.find((entry) => entry.key === key);
     result[key] = key === "wireo" ? 0 : (binding?.spineWidthMm ?? 10);
   }
   return result;
@@ -34,7 +35,7 @@ function defaultSpineWidths(): Record<BindingKey, number> {
 export function defaultPrintSettings(): PrintSettings {
   return {
     bindings: defaultSpineWidths(),
-    minSpineTextWidthMm: 6,
+    minSpineTextWidthMm: getProductRules().minSpineTextWidthMm ?? 6,
   };
 }
 
@@ -54,7 +55,7 @@ export function resolvePrintSettings(input: unknown): PrintSettings {
   };
 }
 
-/** Applies persisted print settings to the shared default product rules. */
+/** Applies persisted print settings to the active runtime product rules. */
 export function applyPrintSettings(input: unknown): PrintSettings {
   const settings = resolvePrintSettings(input);
   configurePrintSettings(settings);

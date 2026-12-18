@@ -20,6 +20,7 @@ import { adminRoutes } from "./routes/admin";
 import { adminAssetRoutes } from "./routes/admin-assets";
 import { adminTemplatePackageRoutes } from "./routes/admin-template-packages";
 import { adminTemplateRoutes } from "./routes/admin-templates";
+import { adminPrintRoutes } from "./routes/admin-print";
 import { authRoutes } from "./routes/auth";
 import { catalogRoutes } from "./routes/catalog";
 import { contentRoutes } from "./routes/content";
@@ -160,6 +161,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(twoFactorRoutes, { prefix: "/v1/auth" });
   await app.register(adminRoutes, { prefix: "/v1/admin" });
   await app.register(adminTemplateRoutes, { prefix: "/v1/admin" });
+  await app.register(adminPrintRoutes, { prefix: "/v1/admin" });
   await app.register(adminAssetRoutes, { prefix: "/v1/admin" });
   await app.register(adminTemplatePackageRoutes, { prefix: "/v1/admin" });
 

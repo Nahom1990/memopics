@@ -2363,3 +2363,89 @@ the fixes. Phase 6 has not started and this branch is not merged.
 - **2026-11-29** — Removed `NODE_ENV` from `.env.example` so `next build` remains a production build.
 - **2026-11-29** — Added Playwright smoke/a11y/responsive suite and system-Chrome channel.
 - **2026-11-29** — Raised API/worker coverage with error-handler and logger-path tests.
+
+## Phase 5C — Sizes and adaptation
+
+### Phase 5C audit (2026-12-18)
+
+- **Scope audited:** Phase 5B storefront/editor/API/document baseline on
+  `phase-5b/admin-templates` (`c96ae6e`), plus the current branch working tree.
+  The live local app processes were not running during this initial audit, so
+  it is a code/test audit rather than a browser smoke run; operational smoke
+  and end-to-end evidence are recorded below where run.
+- **Branch base decision:** created `phase-5c/sizes-and-adaptation` from
+  `phase-5b/admin-templates` at `c96ae6e`. `main` (`7a0480a`) does not contain
+  Phase 5B, so branching from it would have dropped the template/admin work.
+- **Findings:** sizes were a small product-rule union seeded only in code;
+  editor/UI text listed a handful of sizes; print settings covered only spine
+  constants; product snapshots did not store catalog-derived geometry or
+  production selection; no DB catalog/equipment tables or admin routes existed;
+  printability checks for trim/cover/finishing were not represented as a pure
+  matrix; `packages/document` had no size-adaptation engine or layout
+  aspect-fit helpers, and covers/spreads assumed one fixed wrap.
+- **Baseline:** Phase 5B document/web/API tests and Phase 5B Playwright were the
+  regression baseline; Stage A keeps existing projects, templates, quotes,
+  share previews and published preview behavior unchanged.
+
+### Stage A — DB-backed size catalog, equipment and printability matrix
+
+- **Catalog and runtime rules:** added DB tables and migration `0010` for
+  `print_sizes`, `print_equipment`, `print_combinations`, plus project
+  `size_snapshot`/`production_snapshot` and snapshot backfill. Seed rows live
+  in `packages/projects/src/seed-catalog.ts`; all 15 sizes (`20x20`, `8x10`,
+  `a5`, `a4`, `15x25`, `20x28`, `27x27`, `28x20`, `25x15`, `a5-landscape`,
+  `a4-landscape`, `a3-landscape`, `a3`, `40x40`, `40x30`) and 88
+  combinations are inserted by seed/migration. Runtime authority is the
+  database via `configureProductRules`; no hard-coded size/printer limit is
+  allowed outside seeds/migrations/tests. Seed registry includes the studio
+  Epson L18050, planned outsourced partner and five planned finishing rows
+  (empty limits mean “not checked”).
+- **Pure document printability:** `packages/document/src/printability.ts`
+  computes interior/cover unit fitting (rotation, borderless, margins, minimum
+  size), finishing checks, deterministic recommended printer selection, exact
+  status strings, a full matrix and production snapshots. Exported from the
+  document package.
+- **Snapshots and documents:** project create/update validates offerable
+  combinations and stores size/product/production snapshots; document product
+  schema records size label, cover turn-in, board overhang, spine width, price
+  factor and binding page limits. Legacy snapshots default cover turn-in to
+  12 mm; new catalog default is 18 mm. Existing documents and projects keep
+  stored geometry; catalog edits do not reflow them. Editor pricing placeholder,
+  top bar, DPI and cover checks consume the project/document snapshot.
+- **Admin and admin API:** admin routes manage size/equipment catalog rows and
+  combination switches with same-origin/privileged checks and audit records;
+  `/v1/projects` config returns public rules plus sanitized availability.
+  Admin pages `/admin/settings/print/sizes` and
+  `/admin/settings/print/equipment` edit records, show the matrix, “newly
+  possible” list and printer unlock preview.
+- **Storefront and `/start`:** `/start` configurator filters sizes by visual
+  orientation with accessible radio cards and plain-language unavailable
+  reasons; storefront/template available sizes derive from live catalog and
+  availability. Admin navigation/settings links updated. No new combinations
+  are auto-enabled; default enabled only when currently printable.
+- **Docs/OpenAPI:** ADR 0030 records catalog/equipment/matrix decisions; admin
+  guide, renderer contract and backlog (split covers) updated. OpenAPI and
+  generated client regenerated; `pnpm api:check` verified.
+
+#### Stage A verification
+- **Commands run:** `pnpm format` / `pnpm format:check` (pass),
+  `pnpm lint` (pass), `pnpm typecheck` (14/14 packages pass), `pnpm build`
+  (4/4 tasks pass; production route list includes `/admin/settings/print/sizes`,
+  `/admin/settings/print/equipment` and `/start`).
+- **Tests:** Stage A document tests including `printability.test.ts` and
+  `no-hardcoded-print-limits.test.ts` pass; `@photobook/projects` 33 tests pass;
+  `@photobook/api` 80 passed / 3 Postgres integration tests skipped (14 test
+  files passed, 2 skipped); `@photobook/db` 6 passed / 1 skipped after updating
+  the migration rollback count to include migration 0010; `@photobook/web` 88
+  tests pass; `@photobook/pricing` 15, layout, UI, config, storage, auth,
+  worker and AI suites pass. Admin catalog/equipment CRUD, audit and snapshot
+  isolation are covered by `apps/api/src/admin-print.test.ts`.
+- **OpenAPI:** `pnpm api:openapi` regenerated `apps/api/openapi.json` and
+  `packages/api-client/src/schema.d.ts` deterministically (new public
+  catalog/availability fields and admin print routes); the generated files are
+  committed together and `pnpm api:check` is run after commit.
+- **Known Stage A limitations:** live local app processes were not running for
+  a manual browser audit at phase start; browser verification is covered by the
+  component/API tests and the build route check. The equipment rows for the
+  outsourced partner and five finishing processes deliberately have empty
+  limits (“not checked”) until the owner confirms them.

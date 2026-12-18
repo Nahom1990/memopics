@@ -3,9 +3,11 @@ import { featureFlags, photos } from "@photobook/db/schema";
 import { asc, eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { computePrintabilityMatrix, matrixKey } from "@photobook/document";
 import { publicProductRules } from "@photobook/projects";
 
 import { env } from "../env";
+import { loadPrintOfferState } from "../lib/print-offers";
 import { HttpError, requireDatabase } from "../lib/http";
 import { withIdempotency } from "../lib/idempotency";
 import {
@@ -69,10 +71,23 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
     async (_request, reply) => {
       const db = requireDatabase(app);
       const flags = await db.select().from(featureFlags);
-      reply.header("cache-control", "public, max-age=60");
+      const state = await loadPrintOfferState(db);
+      const matrix = computePrintabilityMatrix(state.rules);
+      const enabled = new Set(
+        state.combinations
+          .filter((entry) => entry.enabled)
+          .map((entry) => matrixKey(entry.sizeKey, entry.bindingKey, entry.coverKey)),
+      );
+      const availability = Object.fromEntries(
+        Object.entries(matrix)
+          .filter(([, result]) => result.applicable)
+          .map(([key, result]) => [key, result.printable && enabled.has(key)]),
+      );
+      reply.header("cache-control", "no-store");
       return {
-        rules: publicProductRules(),
+        rules: publicProductRules(state.rules),
         features: Object.fromEntries(flags.map((flag) => [flag.key, flag.enabled])),
+        availability,
       };
     },
   );

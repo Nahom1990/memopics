@@ -107,6 +107,7 @@ export default async function TemplatePage({ params }: TemplatePageProps) {
   if (!template) notFound();
 
   const details = parseTemplatePrintDetails(template.metadata);
+  const availableSizeLabels = (template.availableSizes ?? []).map((size) => size.label);
   const gallery = details.gallery.length > 0 ? details.gallery : [template.coverImageUrl];
   const price = formatMoney(template.priceFromMinor, {
     currency: settings.currency.code,
@@ -198,13 +199,15 @@ export default async function TemplatePage({ params }: TemplatePageProps) {
             <div className="mt-10 border-t border-line pt-8">
               <h2 className="font-serif text-2xl font-semibold text-ink-950">{t("details")}</h2>
               <dl className="mt-5 grid gap-5 text-sm sm:grid-cols-2">
-                {details.sizes.length > 0 ? (
+                {availableSizeLabels.length > 0 || details.sizes.length > 0 ? (
                   <div>
                     <dt className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-500">
                       {catalog("sizes")}
                     </dt>
                     <dd className="mt-1 leading-relaxed text-ink-800">
-                      {details.sizes.join(" · ")}
+                      {(availableSizeLabels.length > 0 ? availableSizeLabels : details.sizes).join(
+                        " · ",
+                      )}
                     </dd>
                   </div>
                 ) : null}

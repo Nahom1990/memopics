@@ -1,10 +1,8 @@
 import {
-  coverWrapMm,
   getBinding,
-  getSize,
-  validateProductConfig,
+  spineWidthForBinding,
   type ProductRules,
-  defaultProductRules,
+  getProductRules,
 } from "@photobook/projects";
 
 import type { PhotoBookDocument } from "./types";
@@ -47,7 +45,7 @@ function duplicateIds<T extends { id: string }>(items: T[], path: string): Docum
 
 export function validateDocument(
   input: unknown,
-  rules: ProductRules = defaultProductRules,
+  rules: ProductRules = getProductRules(),
 ): DocumentIssue[] {
   const parsed = documentSchema.safeParse(input);
   if (!parsed.success) {
@@ -60,22 +58,10 @@ export function validateDocument(
 
   const document = parsed.data;
   const issues: DocumentIssue[] = [];
-  const size = getSize(document.product.size, rules);
+  const size = rules.sizes.find((entry) => entry.key === document.product.size);
   const binding = getBinding(document.product.binding, rules);
   const expectedPages = pagesPerSpread(document);
   const pageCount = document.spreads.reduce((sum, spread) => sum + spread.pages.length, 0);
-
-  for (const issue of validateProductConfig(
-    {
-      size: document.product.size,
-      binding: document.product.binding,
-      cover: document.product.coverType,
-      pageCount,
-    },
-    rules,
-  )) {
-    issues.push({ path: "product", code: issue.code, message: issue.message });
-  }
 
   if (document.product.pageCount !== pageCount) {
     issues.push({
@@ -85,18 +71,11 @@ export function validateDocument(
     });
   }
 
-  const productMatchesSize =
-    document.product.trimWidthMm === size.trimWidthMm &&
-    document.product.trimHeightMm === size.trimHeightMm &&
-    document.product.bleedMm === size.bleedMm &&
-    document.product.safeMm === size.safeMm &&
-    document.product.gutterMm === size.gutterMm;
-  if (!productMatchesSize) {
-    issues.push({
-      path: "product",
-      code: "size-rules-mismatch",
-      message: "Trim, bleed, safe and gutter values do not match the selected size rules.",
-    });
+  // Product dimensions are a creation-time snapshot; catalog edits must not
+  // make an existing project invalid. Validate only that the snapshot is
+  // internally consistent with the binding's page model below.
+  if (!size) {
+    // A retired/removed catalog id still opens: the snapshot is authoritative.
   }
 
   if (document.cover.kind !== "cover") {
@@ -114,20 +93,15 @@ export function validateDocument(
     });
   }
 
-  const wrap = coverWrapMm(
-    {
-      size: document.product.size,
-      binding: document.product.binding,
-      pageCount,
-    },
-    rules,
-  );
+  const expectedSpine =
+    document.product.spineWidthMm ??
+    (size ? spineWidthForBinding(size, document.product.binding, rules) : 0);
   const declaredSpine = document.cover.spineWidthMm ?? 0;
-  if (Math.abs(declaredSpine - wrap.spineMm) > 0.01) {
+  if (Math.abs(declaredSpine - expectedSpine) > 0.01) {
     issues.push({
       path: "cover.spineWidthMm",
       code: "spine-mismatch",
-      message: `Spine is ${wrap.spineMm.toFixed(2)} mm for ${pageCount} pages; the document declares ${declaredSpine.toFixed(2)} mm.`,
+      message: `Spine is ${expectedSpine.toFixed(2)} mm for this book; the document declares ${declaredSpine.toFixed(2)} mm.`,
     });
   }
 
@@ -226,7 +200,7 @@ export function validateDocument(
 
 export function assertDocument(
   document: unknown,
-  rules: ProductRules = defaultProductRules,
+  rules: ProductRules = getProductRules(),
 ): asserts document is PhotoBookDocument {
   const issues = validateDocument(document, rules);
   if (issues.length > 0) throw new DocumentValidationError(issues);

@@ -3,8 +3,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { composeStarterTemplate, createTemplateDocument, defaultThemes } from "@photobook/document";
-import { defaultProductConfig, defaultProductRules } from "@photobook/projects";
+import { configureProductRules, defaultProductConfig, getProductRules } from "@photobook/projects";
 import { eq } from "drizzle-orm";
+
+import { loadProductRules, seedPrintCatalog } from "./print-catalog";
 import { z } from "zod";
 
 import type { Database } from "./client";
@@ -87,7 +89,7 @@ function templateConfigFromMetadata(metadata: Record<string, unknown> | undefine
       sizes: strings(metadata?.sizes),
       bindings: strings(metadata?.bindings),
     },
-    defaultProductRules,
+    getProductRules(),
   );
 }
 
@@ -119,6 +121,8 @@ export async function seedDatabase(
 ): Promise<SeedResult> {
   const catalog = catalogSchema.parse(await readJson(join(directory, "catalog.json")));
   const siteContent = siteContentSchema.parse(await readJson(join(directory, "site-content.json")));
+  await seedPrintCatalog(db);
+  configureProductRules(await loadProductRules(db));
 
   await db.transaction(async (tx) => {
     const groupIds = new Map<string, string>();

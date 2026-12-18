@@ -3,13 +3,12 @@ import { elementPlacement, rotatedElementBox, spreadClipRect } from "./clipping"
 import { faceCropStatus, frameDpi, frameImageGeometry } from "./crop";
 import { isPhotoFrame, type DocumentElement, type PhotoBookDocument, type Spread } from "./types";
 import {
-  coverWrapFits,
-  coverWrapMm,
-  defaultProductRules,
+  getBinding,
+  getProductRules,
   minimumSpineTextWidthMm,
-  validateProductConfig,
   type ProductRules,
 } from "@photobook/projects";
+import { evaluateCombination } from "./printability";
 
 export type PreflightSeverity = "critical" | "warning" | "info";
 
@@ -205,7 +204,7 @@ function push(issues: PreflightIssue[], issue: Omit<PreflightIssue, "id"> & { id
 
 export function preflight(
   document: PhotoBookDocument,
-  rules: ProductRules = defaultProductRules,
+  rules: ProductRules = getProductRules(),
   optionsInput: Partial<PreflightOptions> = {},
 ): PreflightIssue[] {
   const options = {
@@ -216,45 +215,86 @@ export function preflight(
   const issues: PreflightIssue[] = [];
   const pageCount = document.spreads.reduce((sum, spread) => sum + spread.pages.length, 0);
 
-  for (const productIssue of validateProductConfig(
-    {
-      size: document.product.size,
-      binding: document.product.binding,
-      cover: document.product.coverType,
-      pageCount,
-    },
-    rules,
-  )) {
+  // Document snapshots remain valid after catalog edits, so only binding-level
+  // consistency is checked here; live printability is reported separately.
+  const catalogSize = rules.sizes.find((entry) => entry.key === document.product.size);
+  const bindingRule = getBinding(document.product.binding, rules);
+  const limits = document.product.bindingLimits?.[document.product.binding] ?? {
+    minPages: bindingRule.minPages,
+    maxPages: bindingRule.maxPages,
+    pageStep: bindingRule.pageStep,
+  };
+  if (pageCount < limits.minPages) {
     push(issues, {
-      code: `product-${productIssue.code}`,
-      severity: productIssue.field === "coverWrap" ? "critical" : "critical",
-      message: productIssue.message,
-      remedy:
-        productIssue.field === "pageCount"
-          ? "Add or remove pages until the book matches the binding minimum and step."
-          : "Choose a different product option in project settings.",
-      path: `product.${productIssue.field}`,
+      code: "product-below_min_pages",
+      severity: "critical",
+      message: `${bindingRule.label} needs at least ${limits.minPages} pages.`,
+      remedy: "Add pages until the book matches the binding minimum.",
+      path: "product.pageCount",
+      fixable: false,
+    });
+  }
+  if (pageCount > limits.maxPages) {
+    push(issues, {
+      code: "product-above_max_pages",
+      severity: "critical",
+      message: `${bindingRule.label} supports up to ${limits.maxPages} pages.`,
+      remedy: "Remove pages until the book matches the binding maximum.",
+      path: "product.pageCount",
+      fixable: false,
+    });
+  }
+  if (pageCount % limits.pageStep !== 0) {
+    push(issues, {
+      code: "product-page_step",
+      severity: "critical",
+      message: `${bindingRule.label} pages must come in steps of ${limits.pageStep}.`,
+      remedy: "Add or remove pages until the book matches the binding step.",
+      path: "product.pageCount",
       fixable: false,
     });
   }
 
-  if (
-    !coverWrapFits(
-      { size: document.product.size, binding: document.product.binding, pageCount },
-      rules,
-    )
-  ) {
-    const wrap = coverWrapMm(
-      { size: document.product.size, binding: document.product.binding, pageCount },
-      rules,
-    );
+  const sizeSnapshot = catalogSize
+    ? {
+        ...catalogSize,
+        trimWidthMm: document.product.trimWidthMm,
+        trimHeightMm: document.product.trimHeightMm,
+        bleedMm: document.product.bleedMm,
+        safeMm: document.product.safeMm,
+        gutterMm: document.product.gutterMm,
+        coverTurnInMm: document.product.coverTurnInMm ?? catalogSize.coverTurnInMm,
+        spineWidthMmByBinding: {
+          ...catalogSize.spineWidthMmByBinding,
+          ...(document.product.spineWidthMm === undefined
+            ? {}
+            : { [document.product.binding]: document.product.spineWidthMm }),
+        },
+        bindingLimits: {
+          ...catalogSize.bindingLimits,
+          ...(document.product.bindingLimits ?? {}),
+        },
+      }
+    : null;
+  const printability = sizeSnapshot
+    ? evaluateCombination(sizeSnapshot, document.product.binding, document.product.coverType, rules)
+    : null;
+  if (printability && !printability.printable) {
+    const detail = !printability.cover.printable
+      ? printability.cover.status
+      : printability.interior.status;
     push(issues, {
       code: "cover-wrap-too-large",
       severity: "critical",
-      message: `The cover wrap is ${Math.round(wrap.widthMm)} × ${Math.round(wrap.heightMm)} mm and exceeds the printer's sheet.`,
-      remedy: "Reduce the page count or choose a smaller size.",
+      message: `${printability.sizeLabel} with ${printability.bindingLabel} cannot be printed: ${detail}.`,
+      remedy: "Choose another size, binding or printer; ask staff to approve new equipment.",
       path: "product.coverWrap",
       fixable: false,
+      meta: {
+        size: printability.sizeKey,
+        binding: printability.bindingKey,
+        status: detail,
+      },
     });
   }
 

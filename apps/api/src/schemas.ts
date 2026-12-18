@@ -1,4 +1,4 @@
-import { bindingKeys, coverKeys, sizeKeys } from "@photobook/projects";
+import { bindingKeys, coverKeys } from "@photobook/projects";
 import { z } from "zod";
 
 export const problemSchema = z.object({
@@ -181,7 +181,7 @@ export const adminWhoamiResponseSchema = z.object({
 });
 
 export const productConfigSchema = z.object({
-  size: z.enum(sizeKeys),
+  size: z.string().min(1).max(64),
   binding: z.enum(bindingKeys),
   cover: z.enum(coverKeys),
   pageCount: z.number().int().min(4).max(400),
@@ -457,6 +457,7 @@ export const projectsResponseSchema = z.object({
 export const projectConfigResponseSchema = z.object({
   rules: z.record(z.string(), z.unknown()),
   features: z.record(z.string(), z.boolean()),
+  availability: z.record(z.string(), z.boolean()).optional(),
 });
 
 export const uploadInitSchema = z.object({

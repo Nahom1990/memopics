@@ -1,5 +1,6 @@
 "use client";
 
+import { formatMoney } from "@photobook/pricing";
 import { Button, cn } from "@photobook/ui";
 import {
   coverWrapMm,
@@ -11,6 +12,7 @@ import {
   type ProductConfig,
   type ProductRules,
   type SizeKey,
+  type SizeOrientation,
 } from "@photobook/projects";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useRef, useState } from "react";
@@ -30,53 +32,98 @@ export function ProjectConfigurator({
   template,
   rules,
   initialConfig,
+  availability,
 }: {
-  template: ConfiguratorTemplate;
+  template: ConfiguratorTemplate & { priceFromMinor: number; currency: string };
   rules: ProductRules;
   initialConfig: ProductConfig;
+  availability: Record<string, boolean>;
 }) {
   const t = useCopy("start");
   const router = useRouter();
   const [config, setConfig] = useState<ProductConfig>(initialConfig);
+  const [orientationFilter, setOrientationFilter] = useState<"all" | SizeOrientation>("all");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const idempotencyKey = useRef<string>(crypto.randomUUID());
   const bindingId = useId();
 
-  const issues = useMemo(() => validateProductConfig(config, rules), [config, rules]);
+  const isAvailable = (sizeKey: string, bindingKey: BindingKey, coverKey: CoverKey) =>
+    availability[`${sizeKey}|${bindingKey}|${coverKey}`] ?? false;
+  const baseIssues = useMemo(() => validateProductConfig(config, rules), [config, rules]);
+  const selectedAvailable = isAvailable(config.size, config.binding, config.cover);
+  const issues = useMemo(
+    () =>
+      selectedAvailable
+        ? baseIssues
+        : [
+            ...baseIssues,
+            {
+              field: "availability" as const,
+              code: "not_available",
+              message:
+                "This size isn't available with the selected binding and cover yet. Choose another option.",
+            },
+          ],
+    [baseIssues, selectedAvailable],
+  );
   const binding = getBinding(config.binding, rules);
   const selectedSize = getSize(config.size, rules);
   const cover = rules.covers.find((entry) => entry.key === config.cover);
   const wrap = coverWrapMm(config, rules);
+  const visibleSizes = rules.sizes
+    .filter((size) => orientationFilter === "all" || size.orientation === orientationFilter)
+    .sort((left, right) => left.sortOrder - right.sortOrder);
+  const maxWidth = Math.max(...rules.sizes.map((size) => size.trimWidthMm), 1);
+  const maxHeight = Math.max(...rules.sizes.map((size) => size.trimHeightMm), 1);
+  const recommendedLongEdge = (widthMm: number, heightMm: number) =>
+    Math.ceil((Math.max(widthMm, heightMm) / 25.4) * rules.dpi.good);
 
   function chooseBinding(nextBinding: BindingKey) {
     const next = getBinding(nextBinding, rules);
-    const size = next.allowedSizes.includes(config.size) ? config.size : next.allowedSizes[0];
-    const nextCover = rules.covers.find(
-      (entry) => entry.allowedBindings.includes(nextBinding) && entry.key === config.cover,
+    const currentCoverAllowed = rules.covers.some(
+      (entry) => entry.key === config.cover && entry.allowedBindings.includes(nextBinding),
     );
-    const coverKey =
-      nextCover?.key ??
-      rules.covers.find((entry) => entry.allowedBindings.includes(nextBinding))?.key ??
-      "softcover";
+    const coverKey = currentCoverAllowed
+      ? config.cover
+      : (rules.covers.find((entry) => entry.allowedBindings.includes(nextBinding))?.key ??
+        config.cover);
+    const availableSizes = rules.sizes
+      .filter(
+        (size) =>
+          size.allowedBindings.includes(nextBinding) &&
+          isAvailable(size.key, nextBinding, coverKey),
+      )
+      .sort((left, right) => left.sortOrder - right.sortOrder);
+    const size =
+      availableSizes.find((entry) => entry.key === config.size)?.key ??
+      availableSizes[0]?.key ??
+      config.size;
     setConfig({
       ...config,
       binding: nextBinding,
-      size: size ?? config.size,
+      size,
       cover: coverKey,
       pageCount: Math.max(next.minPages, Math.min(config.pageCount, next.maxPages)),
     });
   }
 
   function chooseSize(size: SizeKey) {
-    if (!binding.allowedSizes.includes(size)) return;
+    if (!isAvailable(size, config.binding, config.cover)) return;
     setConfig({ ...config, size });
   }
 
   function chooseCover(coverKey: CoverKey) {
     const nextCover = rules.covers.find((entry) => entry.key === coverKey);
     if (!nextCover?.allowedBindings.includes(config.binding)) return;
-    setConfig({ ...config, cover: coverKey });
+    const size = isAvailable(config.size, config.binding, coverKey)
+      ? config.size
+      : (rules.sizes.find(
+          (entry) =>
+            entry.allowedBindings.includes(config.binding) &&
+            isAvailable(entry.key, config.binding, coverKey),
+        )?.key ?? config.size);
+    setConfig({ ...config, cover: coverKey, size });
   }
 
   function setPages(next: number) {
@@ -118,22 +165,57 @@ export function ProjectConfigurator({
                 {t("sizeTitle")}
               </h2>
             </div>
-            <p className="text-sm text-ink-600">{selectedSize.label}</p>
+            <p className="text-sm text-ink-600">{selectedSize.displayName}</p>
           </div>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-ink-700">{t("sizeBody")}</p>
-          <div className="mt-5 grid grid-cols-2 gap-3">
-            {rules.sizes.map((size) => {
-              const available = binding.allowedSizes.includes(size.key);
+          <div
+            role="group"
+            aria-label="Filter sizes by orientation"
+            className="mt-4 flex flex-wrap gap-2"
+          >
+            {(["all", "square", "portrait", "landscape"] as const).map((filter) => (
+              <button
+                key={filter}
+                type="button"
+                aria-pressed={orientationFilter === filter}
+                onClick={() => setOrientationFilter(filter)}
+                className={cn(
+                  "min-h-10 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600",
+                  orientationFilter === filter
+                    ? "border-brand-600 bg-brand-700 text-white"
+                    : "border-line bg-surface-warm text-ink-700 hover:border-brand-300",
+                )}
+              >
+                {t(`orientation_${filter}`)}
+              </button>
+            ))}
+          </div>
+          <div
+            role="radiogroup"
+            aria-labelledby="size-heading"
+            className="mt-5 grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-3"
+          >
+            {visibleSizes.map((size) => {
+              const available =
+                size.allowedBindings.includes(config.binding) &&
+                isAvailable(size.key, config.binding, config.cover);
               const active = config.size === size.key;
+              const previewScale = 72;
+              const boxW = Math.max(8, (size.trimWidthMm / maxWidth) * previewScale);
+              const boxH = Math.max(8, (size.trimHeightMm / maxHeight) * previewScale);
+              const price = formatMoney(Math.round(template.priceFromMinor * size.priceFactor), {
+                currency: template.currency,
+                locale: "en-ET",
+              });
               return (
                 <label
                   key={size.key}
                   className={cn(
-                    "relative flex min-h-24 cursor-pointer flex-col justify-between rounded-lg border p-4 transition-colors",
+                    "relative flex min-w-0 cursor-pointer flex-col rounded-lg border p-4 transition-colors focus-within:ring-2 focus-within:ring-brand-600",
                     active
                       ? "border-brand-500 bg-brand-50/70 ring-1 ring-brand-500"
                       : "border-line bg-surface-warm hover:border-brand-300",
-                    !available && "cursor-not-allowed opacity-55 hover:border-line",
+                    !available && "cursor-not-allowed opacity-60 hover:border-line",
                   )}
                 >
                   <input
@@ -145,21 +227,43 @@ export function ProjectConfigurator({
                     onChange={() => chooseSize(size.key)}
                     disabled={!available}
                   />
-                  <span className="font-serif text-lg font-semibold text-ink-950">
-                    {size.label}
+                  <span className="flex h-24 items-center justify-center rounded-md bg-paper">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "rounded-[2px] border shadow-sm",
+                        active ? "border-brand-600 bg-brand-200" : "border-ink-400 bg-white",
+                      )}
+                      style={{ width: `${boxW}px`, height: `${boxH}px` }}
+                    />
                   </span>
+                  <span className="mt-3 font-serif text-lg font-semibold leading-tight text-ink-950">
+                    {size.displayName}
+                  </span>
+                  <span className="text-xs font-medium text-brand-800">{size.marketingLabel}</span>
                   <span className="mt-2 text-xs leading-relaxed text-ink-600">
                     {size.trimWidthMm} × {size.trimHeightMm} mm · {t("bleed", { mm: size.bleedMm })}
                   </span>
+                  <span className="mt-1 text-xs leading-relaxed text-ink-600">
+                    {t("recommendedResolution", {
+                      px: recommendedLongEdge(size.trimWidthMm, size.trimHeightMm),
+                    })}
+                  </span>
+                  <span className="mt-2 text-sm font-semibold text-ink-900">
+                    {t("fromPrice", { price })}
+                  </span>
                   {!available ? (
                     <span className="mt-2 text-xs font-medium text-clay">
-                      {t("unavailableWith", { binding: binding.label })}
+                      {t("sizeUnavailable")}
                     </span>
                   ) : null}
                 </label>
               );
             })}
           </div>
+          {visibleSizes.length === 0 ? (
+            <p className="mt-4 text-sm text-ink-600">{t("noFilterSizes")}</p>
+          ) : null}
         </section>
 
         <section
@@ -384,12 +488,6 @@ export function ProjectConfigurator({
                 {t("coverWrap", {
                   width: Math.round(wrap.widthMm),
                   height: Math.round(wrap.heightMm),
-                })}
-              </p>
-              <p className="mt-1">
-                {t("printerMax", {
-                  width: rules.printer.maxPaperWidthMm,
-                  height: rules.printer.maxPaperHeightMm,
                 })}
               </p>
             </div>

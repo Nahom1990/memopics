@@ -308,3 +308,24 @@ pre-flight read this value through `coverWrapMm`; the Phase 7 renderer contract
 uses the same function. Print settings must be changed together with the product
 rules so existing template versions migrate on read rather than being edited in
 place. The minimum spine-text width used by pre-flight defaults to 6 mm.
+
+### Print sizes, equipment and availability
+
+Open **Print settings → Sizes** to add, edit, reorder, enable or disable a trim
+size and its bindings, page limits, cover turn-in, bleed/safe/gutter values,
+spine widths and price factor. Open **Print settings → Equipment** to maintain
+the printer/process registry: sheet or roll limits, borderless capability,
+minimum size, finishing type, service status and cost factor. Leave a limit
+empty when it has not been checked; empty means “not checked”, not unlimited.
+
+The admin printability matrix previews which size × binding × cover
+combinations are printable, why a combination is unavailable and which
+printer/process would run it. New combinations start disabled even if they
+become printable; switch them on explicitly when the studio is ready to sell
+them. Switching or editing catalog entries writes an audit record.
+
+Existing customer projects and template versions keep their creation-time size
+and production snapshots when this catalog changes. The storefront, `/start`
+configurator and template pages only list currently enabled and printable
+sizes. Unavailable choices explain the reason in plain language without
+exposing internal printer details.

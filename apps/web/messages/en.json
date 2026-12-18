@@ -193,7 +193,15 @@
     "creating": "Creating your draft…",
     "continue": "Continue to photos",
     "saveNote": "Your draft saves automatically. No payment is taken today.",
-    "createError": "We could not start this project. Please try again."
+    "createError": "We could not start this project. Please try again.",
+    "orientation_all": "All",
+    "orientation_square": "Square",
+    "orientation_portrait": "Portrait",
+    "orientation_landscape": "Landscape",
+    "recommendedResolution": "Best with photos at least {px} px on the long edge",
+    "fromPrice": "From {price}",
+    "sizeUnavailable": "Not available with these options yet",
+    "noFilterSizes": "No sizes match this orientation filter."
   },
   "account": {
     "eyebrow": "Your account",

@@ -28,7 +28,7 @@ import {
   type TextElement,
 } from "@photobook/document";
 import { patternDataUrl, stickerDataUrl } from "@photobook/layout";
-import { defaultProductRules } from "@photobook/projects";
+import { getProductRules } from "@photobook/projects";
 
 import { useCopy } from "@/components/client-copy";
 
@@ -257,8 +257,8 @@ function PhotoFrameNode({
           frameWidthMm: element.w,
           frameHeightMm: element.h,
           crop: element.crop,
-          good: defaultProductRules.dpi.good,
-          caution: defaultProductRules.dpi.caution,
+          good: getProductRules().dpi.good,
+          caution: getProductRules().dpi.caution,
         })
       : null;
   const badgeText = dpi ? `${dpi.dpi} DPI` : "";

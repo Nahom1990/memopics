@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { dpiForAllSizes, dpiForSize, dpiStatus, effectiveDpi } from "./dpi";
+import { getProductRules } from "./rules";
 
 describe("DPI", () => {
   it("calculates pixels per printed inch", () => {
@@ -21,7 +22,7 @@ describe("DPI", () => {
 
   it("computes every supported size", () => {
     const result = dpiForAllSizes(600, 400);
-    expect(Object.keys(result)).toEqual(["20x20", "8x10", "a5", "a4"]);
+    expect(Object.keys(result)).toEqual(getProductRules().sizes.map((size) => size.key));
     expect(result["20x20"]?.status).toBe("low");
   });
 });

@@ -4,6 +4,7 @@ import {
   boolean,
   char,
   check,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -523,6 +524,81 @@ export const templateAssetUploads = pgTable(
   ],
 );
 
+export const printSizes = pgTable("print_sizes", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`luma_uuidv7()`),
+  key: text("key").notNull().unique(),
+  label: text("label").notNull(),
+  displayName: text("display_name").notNull(),
+  trimWidthMm: doublePrecision("trim_width_mm").notNull(),
+  trimHeightMm: doublePrecision("trim_height_mm").notNull(),
+  orientation: text("orientation").notNull(),
+  aspectClass: text("aspect_class").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  marketingLabel: text("marketing_label").notNull().default(""),
+  enabled: boolean("enabled").notNull().default(true),
+  bleedMm: doublePrecision("bleed_mm").notNull().default(3),
+  safeMm: doublePrecision("safe_mm").notNull().default(5),
+  gutterMm: doublePrecision("gutter_mm").notNull().default(10),
+  gutterSafeMm: jsonb("gutter_safe_mm").$type<Record<string, number>>().notNull().default({}),
+  allowedBindings: jsonb("allowed_bindings").$type<string[]>().notNull().default([]),
+  bindingLimits: jsonb("binding_limits").$type<Record<string, unknown>>().notNull().default({}),
+  spineWidthMmByBinding: jsonb("spine_width_mm_by_binding")
+    .$type<Record<string, number>>()
+    .notNull()
+    .default({}),
+  coverTurnInMm: doublePrecision("cover_turn_in_mm").notNull().default(18),
+  boardOverhangMm: doublePrecision("board_overhang_mm").notNull().default(18),
+  priceFactor: doublePrecision("price_factor").notNull().default(1),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const printEquipment = pgTable("print_equipment", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`luma_uuidv7()`),
+  key: text("key").notNull().unique(),
+  name: text("name").notNull(),
+  kind: text("kind").notNull(),
+  status: text("status").notNull().default("planned"),
+  maxWidthMm: doublePrecision("max_width_mm"),
+  maxHeightMm: doublePrecision("max_height_mm"),
+  minWidthMm: doublePrecision("min_width_mm"),
+  minHeightMm: doublePrecision("min_height_mm"),
+  marginMm: doublePrecision("margin_mm").notNull().default(0),
+  borderless: boolean("borderless").notNull().default(false),
+  rotationAllowed: boolean("rotation_allowed").notNull().default(true),
+  duplex: boolean("duplex").notNull().default(false),
+  paperMinGsm: doublePrecision("paper_min_gsm"),
+  paperMaxGsm: doublePrecision("paper_max_gsm"),
+  notes: text("notes").notNull().default(""),
+  costFactor: doublePrecision("cost_factor").notNull().default(1),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const printCombinations = pgTable(
+  "print_combinations",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`luma_uuidv7()`),
+    sizeKey: text("size_key").notNull(),
+    bindingKey: text("binding_key").notNull(),
+    coverKey: text("cover_key").notNull(),
+    enabled: boolean("enabled").notNull().default(false),
+    updatedBy: uuid("updated_by"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("print_combinations_unique").on(table.sizeKey, table.bindingKey, table.coverKey),
+  ],
+);
+
 export const siteSettings = pgTable("site_settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").$type<unknown>().notNull(),
@@ -576,6 +652,11 @@ export const projectProductConfigs = pgTable(
     bindingKey: text("binding_key").notNull(),
     coverKey: text("cover_key").notNull(),
     pageCount: integer("page_count").notNull(),
+    sizeSnapshot: jsonb("size_snapshot").$type<Record<string, unknown>>().default({}).notNull(),
+    productionSnapshot: jsonb("production_snapshot")
+      .$type<Record<string, unknown>>()
+      .default({})
+      .notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

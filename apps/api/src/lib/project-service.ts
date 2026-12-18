@@ -1,11 +1,5 @@
 import { fillTemplateDocument, type PhotoBookDocument } from "@photobook/document";
-import {
-  defaultProductConfig,
-  defaultProductRules,
-  productConfigSchema,
-  validateProductConfig,
-  type ProductConfig,
-} from "@photobook/projects";
+import { defaultProductConfig, productConfigSchema, type ProductConfig } from "@photobook/projects";
 import type { Database, Photo, Project, ProjectProductConfig, Template } from "@photobook/db";
 import {
   auditLog,
@@ -25,6 +19,7 @@ import { and, asc, count, desc, eq, isNull, or, sum } from "drizzle-orm";
 import { basename } from "node:path";
 
 import { HttpError } from "./http";
+import { assertProductConfigOfferable, loadPrintOfferState } from "./print-offers";
 import { bucketForDerivatives, bucketForOriginals, requireStorage } from "./storage";
 
 export interface OwnerRef {
@@ -259,10 +254,12 @@ export async function createProject(
   maxProjects: number,
 ): Promise<string> {
   const parsed = productConfigSchema.parse(input.config);
-  const issues = validateProductConfig(parsed);
-  if (issues.length > 0) {
-    throw new HttpError(400, issues.map((issue) => issue.message).join(" "));
-  }
+  const offerState = await loadPrintOfferState(db);
+  const offerSnapshot = assertProductConfigOfferable(
+    parsed,
+    offerState.rules,
+    offerState.combinations,
+  );
 
   const [{ total = 0 } = { total: 0 }] = await db
     .select({ total: count() })
@@ -327,6 +324,8 @@ export async function createProject(
       bindingKey: parsed.binding,
       coverKey: parsed.cover,
       pageCount: parsed.pageCount,
+      sizeSnapshot: offerSnapshot.sizeSnapshot,
+      productionSnapshot: offerSnapshot.productionSnapshot,
     });
 
     if (templateVersion) {
@@ -392,10 +391,13 @@ export async function updateProject(
   }
 
   let parsed: ProductConfig | undefined;
+  let offerSnapshot:
+    | { productionSnapshot: Record<string, unknown>; sizeSnapshot: Record<string, unknown> }
+    | undefined;
   if (input.config) {
     parsed = productConfigSchema.parse(input.config);
-    const issues = validateProductConfig(parsed);
-    if (issues.length > 0) throw new HttpError(400, issues.map((issue) => issue.message).join(" "));
+    const offerState = await loadPrintOfferState(db);
+    offerSnapshot = assertProductConfigOfferable(parsed, offerState.rules, offerState.combinations);
     patch.productConfig = parsed;
   }
 
@@ -409,6 +411,12 @@ export async function updateProject(
           bindingKey: parsed.binding,
           coverKey: parsed.cover,
           pageCount: parsed.pageCount,
+          ...(offerSnapshot
+            ? {
+                sizeSnapshot: offerSnapshot.sizeSnapshot,
+                productionSnapshot: offerSnapshot.productionSnapshot,
+              }
+            : {}),
           updatedAt: new Date(),
         })
         .where(eq(projectProductConfigs.projectId, projectId));
@@ -650,5 +658,3 @@ export function resolveProjectConfig(row: ProjectRow): ProductConfig {
     pageCount: row.config.pageCount,
   };
 }
-
-export { defaultProductRules };

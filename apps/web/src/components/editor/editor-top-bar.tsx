@@ -66,8 +66,9 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
       editorPricePlaceholder({
         pageCount: document?.product.pageCount ?? 0,
         binding: document?.product.binding ?? "layflat",
+        ...(document ? { size: document.product.sizeLabel ?? document.product.size } : {}),
       }),
-    [document?.product.pageCount, document?.product.binding],
+    [document],
   );
 
   const saveLabel =
@@ -135,7 +136,7 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
         <p className="truncate font-serif text-base font-semibold text-ink-950">{project.title}</p>
         <p className="truncate text-[11px] text-ink-500">
           {document
-            ? `${getSize(document.product.size).label} · ${getBinding(document.product.binding).label} · ${document.product.pageCount} pages`
+            ? `${document.product.sizeLabel ?? getSize(document.product.size).label} · ${getBinding(document.product.binding).label} · ${document.product.pageCount} pages`
             : project.template?.name}
         </p>
       </div>
@@ -408,7 +409,9 @@ function SettingsDialog({
         <dt className="text-ink-500">{t("format")}</dt>
         <dd className="font-medium text-ink-950">{project.template?.name ?? "Custom book"}</dd>
         <dt className="text-ink-500">{t("size")}</dt>
-        <dd className="font-medium text-ink-950">{product ? getSize(product.size).label : "—"}</dd>
+        <dd className="font-medium text-ink-950">
+          {product ? (product.sizeLabel ?? getSize(product.size).label) : "—"}
+        </dd>
         <dt className="text-ink-500">{t("binding")}</dt>
         <dd className="font-medium text-ink-950">
           {product ? getBinding(product.binding).label : "—"}

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { defaultProductRules } from "@photobook/projects";
+import { getProductRules } from "@photobook/projects";
 
 export * from "./types";
 export * from "./units";
@@ -17,6 +17,7 @@ export * from "./adjustments";
 export * from "./crop";
 export * from "./color";
 export * from "./preflight";
+export * from "./printability";
 export * from "./normalise";
 
 import { documentSchema, type PhotoBookDocument } from "./types";
@@ -26,7 +27,7 @@ export function documentJsonSchema(): Record<string, unknown> {
 }
 
 export function documentRules() {
-  return defaultProductRules;
+  return getProductRules();
 }
 
 export type DocumentEditorState = {

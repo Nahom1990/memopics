@@ -1,5 +1,5 @@
 import {
-  defaultProductRules,
+  getProductRules,
   declaredMimeFromFilename,
   extensionForAssetMime,
   planUploadParts,
@@ -198,8 +198,8 @@ function uploadExpiry(): Date {
 function partsFor(sizeBytes: number) {
   return planUploadParts(
     sizeBytes,
-    defaultProductRules.upload.partSizeBytes,
-    defaultProductRules.upload.maxPartCount,
+    getProductRules().upload.partSizeBytes,
+    getProductRules().upload.maxPartCount,
   );
 }
 
@@ -265,7 +265,7 @@ async function beginUpload(input: {
       s3UploadId: created.uploadId,
       bucket: bucketForOriginals(),
       objectKey: key,
-      partSizeBytes: defaultProductRules.upload.partSizeBytes,
+      partSizeBytes: getProductRules().upload.partSizeBytes,
       totalParts: plans.length,
       declaredSizeBytes: input.sizeBytes,
       declaredMimeType: mimeType,

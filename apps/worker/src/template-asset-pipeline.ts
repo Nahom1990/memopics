@@ -1,5 +1,5 @@
 import {
-  defaultProductRules,
+  getProductRules,
   detectAssetFileType,
   dpiForAllSizes,
   normaliseExif,
@@ -361,24 +361,24 @@ export async function processTemplateAsset(
       });
     }
 
-    const dpi = dpiForAllSizes(width, height, defaultProductRules);
+    const dpi = dpiForAllSizes(width, height, getProductRules());
     const warnings: AssetWarning[] = [];
     const lowSizes = Object.entries(dpi)
       .filter(([, result]) => result.status === "low")
-      .map(([key]) => defaultProductRules.sizes.find((size) => size.key === key)?.label ?? key);
+      .map(([key]) => getProductRules().sizes.find((size) => size.key === key)?.label ?? key);
     if (lowSizes.length > 0) {
       warnings.push({
         code: "low_dpi",
-        message: `This image is below ${defaultProductRules.dpi.caution} DPI for ${lowSizes.join(", ")}. It may look soft in print.`,
+        message: `This image is below ${getProductRules().dpi.caution} DPI for ${lowSizes.join(", ")}. It may look soft in print.`,
       });
     } else {
       const cautionSizes = Object.entries(dpi)
         .filter(([, result]) => result.status === "caution")
-        .map(([key]) => defaultProductRules.sizes.find((size) => size.key === key)?.label ?? key);
+        .map(([key]) => getProductRules().sizes.find((size) => size.key === key)?.label ?? key);
       if (cautionSizes.length > 0) {
         warnings.push({
           code: "low_dpi_caution",
-          message: `This image is below ${defaultProductRules.dpi.good} DPI for ${cautionSizes.join(", ")}. Preview it before publishing.`,
+          message: `This image is below ${getProductRules().dpi.good} DPI for ${cautionSizes.join(", ")}. Preview it before publishing.`,
         });
       }
     }

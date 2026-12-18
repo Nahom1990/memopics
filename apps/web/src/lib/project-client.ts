@@ -130,7 +130,7 @@ export async function createProject(input: {
     body: {
       templateSlug: input.templateSlug,
       ...(input.title ? { title: input.title } : {}),
-      config: input.config,
+      config: input.config as never,
     },
   });
   if (!response.ok || !data) {

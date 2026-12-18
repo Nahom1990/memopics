@@ -68,6 +68,20 @@ export default async function AdminPrintSettingsPage({
       />
       {query.error ? <AdminNotice tone="error">{query.error}</AdminNotice> : null}
       {query.message ? <AdminNotice tone="success">{query.message}</AdminNotice> : null}
+      <div className="flex flex-wrap gap-3">
+        <a
+          className="inline-flex min-h-11 items-center rounded-md border border-line bg-surface-raised px-4 text-sm font-semibold text-ink-900 hover:border-brand-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+          href="/admin/settings/print/sizes"
+        >
+          Sizes and printability matrix
+        </a>
+        <a
+          className="inline-flex min-h-11 items-center rounded-md border border-line bg-surface-raised px-4 text-sm font-semibold text-ink-900 hover:border-brand-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+          href="/admin/settings/print/equipment"
+        >
+          Equipment registry
+        </a>
+      </div>
       <Card className="max-w-2xl p-5">
         <form action={savePrintSettingsAction} className="grid gap-4">
           <label className="grid gap-1 text-xs font-semibold text-ink-700">

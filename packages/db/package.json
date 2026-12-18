@@ -9,6 +9,7 @@
     "./schema": "./src/schema.ts",
     "./migrate": "./src/migrate.ts",
     "./print-settings": "./src/print-settings.ts",
+    "./print-catalog": "./src/print-catalog.ts",
     "./seed": "./src/seed.ts",
     "./test-utils": "./src/test-utils.ts"
   },

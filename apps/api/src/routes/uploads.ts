@@ -1,5 +1,5 @@
 import {
-  defaultProductRules,
+  getProductRules,
   extensionForMime,
   planUploadParts,
   validateFileForUpload,
@@ -79,7 +79,7 @@ function signParts(session: UploadSession, partNumbers: number[]) {
   const plans = planUploadParts(
     session.declaredSizeBytes,
     session.partSizeBytes,
-    defaultProductRules.upload.maxPartCount,
+    getProductRules().upload.maxPartCount,
   );
   const byNumber = new Map(plans.map((plan) => [plan.partNumber, plan]));
   return Promise.all(
@@ -182,8 +182,8 @@ export const uploadRoutes: FastifyPluginAsyncZod = async (app) => {
             });
             const plans = planUploadParts(
               body.sizeBytes,
-              defaultProductRules.upload.partSizeBytes,
-              defaultProductRules.upload.maxPartCount,
+              getProductRules().upload.partSizeBytes,
+              getProductRules().upload.maxPartCount,
             );
             const expiresAt = new Date(Date.now() + env.UPLOAD_SESSION_TTL_HOURS * 60 * 60 * 1000);
             const [upload] = await db
@@ -194,7 +194,7 @@ export const uploadRoutes: FastifyPluginAsyncZod = async (app) => {
                 s3UploadId: created.uploadId,
                 bucket: bucketForOriginals(),
                 objectKey: key,
-                partSizeBytes: defaultProductRules.upload.partSizeBytes,
+                partSizeBytes: getProductRules().upload.partSizeBytes,
                 totalParts: plans.length,
                 declaredSizeBytes: body.sizeBytes,
                 declaredMimeType: mime,
