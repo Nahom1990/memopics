@@ -1,5 +1,14 @@
 import type { Database } from "@photobook/db";
 import {
+  basePageFingerprints,
+  documentSchema,
+  ensureTemplateOriginIds,
+  templateVariantsSchema,
+  validateTemplateSizeVariant,
+  type PhotoBookDocument,
+  type TemplateSizeVariant,
+} from "@photobook/document";
+import {
   catalogGroups,
   series,
   templateAssets,
@@ -82,6 +91,7 @@ const templateFileSchema = z.object({
     gallery: z.array(z.string()),
     availableSizes: z.array(z.string()),
     availableBindings: z.array(z.string()),
+    offerAutoAdaptedSizes: z.boolean().default(false),
     minPages: z.number().int().min(4),
     maxPages: z.number().int().min(4),
     translationKey: z.string().nullable(),
@@ -97,6 +107,8 @@ const templateFileSchema = z.object({
     theme: z.record(z.string(), z.unknown()).nullable(),
   }),
   document: z.record(z.string(), z.unknown()),
+  baseSizeId: z.string().min(1).max(64).optional(),
+  variants: z.record(z.string(), z.unknown()).optional(),
 });
 
 export interface PackageManifest {
@@ -260,6 +272,8 @@ export async function exportTemplatePackage(
       ),
     );
   const documentByTemplate = new Map<string, unknown>();
+  const variantsByTemplate = new Map<string, Record<string, unknown>>();
+  const baseSizeByTemplate = new Map<string, string>();
   for (const row of rows) {
     const versions = versionRows
       .filter((version) => version.templateId === row.id)
@@ -269,12 +283,21 @@ export async function exportTemplatePackage(
       versions.find((version) => version.status === "published") ??
       versions.at(-1);
     documentByTemplate.set(row.id, documentVersion?.document ?? {});
+    variantsByTemplate.set(
+      row.id,
+      (documentVersion?.variants as Record<string, unknown> | undefined) ?? {},
+    );
+    const product = (documentVersion?.document as { product?: { size?: string } } | undefined)
+      ?.product;
+    baseSizeByTemplate.set(row.id, documentVersion?.baseSizeId ?? product?.size ?? "20x20");
   }
 
   const allAssetIds = new Set<string>();
   for (const row of rows) {
-    for (const assetId of referencedAssets(row, documentByTemplate.get(row.id))) {
-      allAssetIds.add(assetId);
+    for (const documentEntry of [documentByTemplate.get(row.id), variantsByTemplate.get(row.id)]) {
+      for (const assetId of referencedAssets(row, documentEntry)) {
+        allAssetIds.add(assetId);
+      }
     }
   }
   const assetRows =
@@ -356,6 +379,7 @@ export async function exportTemplatePackage(
         gallery: stringArray(template.gallery),
         availableSizes: stringArray(template.availableSizes),
         availableBindings: stringArray(template.availableBindings),
+        offerAutoAdaptedSizes: template.offerAutoAdaptedSizes,
         minPages: template.minPages,
         maxPages: template.maxPages,
         translationKey: template.translationKey,
@@ -374,6 +398,8 @@ export async function exportTemplatePackage(
             : null,
       },
       document,
+      baseSizeId: baseSizeByTemplate.get(template.id) ?? "20x20",
+      variants: variantsByTemplate.get(template.id) ?? {},
     };
     const bytes = strToU8(pretty(payload));
     files[file] = bytes;
@@ -470,23 +496,102 @@ function parsePackage(bytes: Uint8Array): {
   return { manifest, files, templates };
 }
 
+function packageTemplateAssetRefs(payload: z.infer<typeof templateFileSchema>): string[] {
+  const refs = new Set<string>([
+    ...payload.template.assetIds,
+    ...(payload.template.coverAssetId ? [payload.template.coverAssetId] : []),
+    ...payload.template.galleryAssets.map((item) => item.assetId),
+    ...referencedAssets(
+      {
+        assetIds: payload.template.assetIds,
+        coverAssetId: payload.template.coverAssetId,
+        galleryAssets: payload.template.galleryAssets,
+      } as unknown as typeof templates.$inferSelect,
+      payload.document,
+    ),
+    ...referencedAssets(
+      {
+        assetIds: [],
+        coverAssetId: null,
+        galleryAssets: [],
+      } as unknown as typeof templates.$inferSelect,
+      payload.variants ?? {},
+    ),
+  ]);
+  return [...refs];
+}
+
 function remapDocument(value: unknown, assetMap: Map<string, string>, templateId: string): unknown {
-  if (Array.isArray(value)) return value.map((entry) => remapDocument(entry, assetMap, templateId));
-  if (!value || typeof value !== "object") return value;
-  const record = value as Record<string, unknown>;
-  const next: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(record)) {
-    if ((key === "templateAssetId" || key === "sampleAssetId") && typeof entry === "string") {
-      next[key] = assetMap.get(entry) ?? entry;
-    } else if (key === "projectId" && entry === `template:${record.id}`) {
-      next[key] = `template:${templateId}`;
-    } else if (key === "id" && record.projectId === undefined && entry === record.id) {
-      next[key] = entry;
-    } else {
-      next[key] = remapDocument(entry, assetMap, templateId);
+  const mapId = (id: string): string => assetMap.get(id) ?? id;
+
+  const remapValue = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map((entry) => remapValue(entry));
+    if (!node || typeof node !== "object") return node;
+    const record = node as Record<string, unknown>;
+    const next: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(record)) {
+      if (key === "assets" && entry && typeof entry === "object" && !Array.isArray(entry)) {
+        const assets = entry as Record<string, unknown>;
+        const remappedAssets: Record<string, unknown> = {};
+        for (const [oldKey, rawAsset] of Object.entries(assets)) {
+          if (!rawAsset || typeof rawAsset !== "object" || Array.isArray(rawAsset)) {
+            remappedAssets[mapId(oldKey)] = remapValue(rawAsset);
+            continue;
+          }
+          const asset = structuredClone(rawAsset) as Record<string, unknown>;
+          const oldTemplateId =
+            typeof asset.templateAssetId === "string" ? asset.templateAssetId : null;
+          const mappedTemplateId = oldTemplateId ? mapId(oldTemplateId) : null;
+          const oldPhotoId = typeof asset.photoId === "string" ? asset.photoId : null;
+          const mappedKey = mapId(oldKey);
+          let mappedPhotoId = oldPhotoId ? mapId(oldPhotoId) : null;
+          if (mappedPhotoId && mappedKey !== oldKey && oldPhotoId === oldKey) {
+            mappedPhotoId = mappedKey;
+          }
+          if (
+            mappedPhotoId &&
+            mappedTemplateId &&
+            mappedPhotoId === oldPhotoId &&
+            oldPhotoId === oldTemplateId
+          ) {
+            mappedPhotoId = mappedTemplateId;
+          }
+          let mappedAssetKey = mappedKey;
+          if (mappedAssetKey === oldKey && oldPhotoId === oldKey && mappedPhotoId) {
+            mappedAssetKey = mappedPhotoId;
+          }
+          if (mappedAssetKey === oldKey && oldTemplateId === oldKey && mappedTemplateId) {
+            mappedAssetKey = mappedTemplateId;
+          }
+          if (mappedTemplateId) asset.templateAssetId = mappedTemplateId;
+          if (mappedPhotoId) asset.photoId = mappedPhotoId;
+          remappedAssets[mappedAssetKey] = remapValue(asset);
+        }
+        next[key] = remappedAssets;
+        continue;
+      }
+      if (
+        typeof entry === "string" &&
+        (key === "templateAssetId" ||
+          key === "sampleAssetId" ||
+          key === "samplePhotoId" ||
+          key === "photoId" ||
+          (key === "assetId" && record.type === "sticker") ||
+          (key === "patternId" && record.type === "pattern"))
+      ) {
+        next[key] = mapId(entry);
+      } else if (key === "stickerIds" && Array.isArray(entry)) {
+        next[key] = entry.map((value) => (typeof value === "string" ? mapId(value) : value));
+      } else if (key === "projectId" && entry === `template:${record.id}`) {
+        next[key] = `template:${templateId}`;
+      } else {
+        next[key] = remapValue(entry);
+      }
     }
-  }
-  return next;
+    return next;
+  };
+
+  return remapValue(value);
 }
 
 function uniqueSlug(base: string, existing: Set<string>): string {
@@ -541,13 +646,7 @@ export async function importTemplatePackage(
       name: entry.name,
       action,
       nextSlug,
-      assetCount: Array.from(
-        new Set([
-          ...payload.template.assetIds,
-          ...(payload.template.coverAssetId ? [payload.template.coverAssetId] : []),
-          ...payload.template.galleryAssets.map((item) => item.assetId),
-        ]),
-      ).length,
+      assetCount: packageTemplateAssetRefs(payload).length,
     });
   }
 
@@ -556,19 +655,7 @@ export async function importTemplatePackage(
     if (preview.action === "skip") continue;
     const payload = packageTemplates.find((template) => template.template.slug === preview.slug);
     if (!payload) continue;
-    const refs = new Set<string>([
-      ...payload.template.assetIds,
-      ...(payload.template.coverAssetId ? [payload.template.coverAssetId] : []),
-      ...payload.template.galleryAssets.map((item) => item.assetId),
-      ...referencedAssets(
-        {
-          assetIds: payload.template.assetIds,
-          coverAssetId: payload.template.coverAssetId,
-          galleryAssets: payload.template.galleryAssets,
-        } as typeof templates.$inferSelect,
-        payload.document,
-      ),
-    ]);
+    const refs = new Set<string>(packageTemplateAssetRefs(payload));
     for (const assetId of refs) {
       if (!assetManifestById.has(assetId)) {
         throw new PackageValidationError([
@@ -720,6 +807,7 @@ export async function importTemplatePackage(
           tags: source.tags,
           availableSizes: source.availableSizes,
           availableBindings: source.availableBindings,
+          offerAutoAdaptedSizes: source.offerAutoAdaptedSizes ?? false,
           minPages: source.minPages,
           maxPages: source.maxPages,
           translationKey: source.translationKey,
@@ -756,11 +844,76 @@ export async function importTemplatePackage(
       };
       if (documentRecord.template) documentRecord.template.id = created.id;
       documentRecord.projectId = `template:${created.id}`;
+      const parsedBaseDocument = ensureTemplateOriginIds(documentSchema.parse(document));
+      const importedBaseDocument = parsedBaseDocument as unknown as Record<string, unknown>;
+      const oldBaseFingerprints = basePageFingerprints(documentSchema.parse(payload.document));
+      const newBaseFingerprints = basePageFingerprints(parsedBaseDocument);
+      const parsedVariants = templateVariantsSchema.safeParse(payload.variants ?? {});
+      if (!parsedVariants.success) {
+        throw new PackageValidationError([
+          `Template ${source.name} has invalid size variants: ${parsedVariants.error.issues[0]?.message ?? "invalid data"}.`,
+        ]);
+      }
+      const importedVariants: Record<string, TemplateSizeVariant> = {};
+      for (const [sizeKey, variant] of Object.entries(parsedVariants.data)) {
+        if (variant.sizeKey !== sizeKey) {
+          throw new PackageValidationError([
+            `Template ${source.name} has a variant key mismatch for ${sizeKey}.`,
+          ]);
+        }
+        const remappedVariant = remapDocument(variant.document, assetMap, created.id) as Record<
+          string,
+          unknown
+        >;
+        const variantRecord = remappedVariant as {
+          projectId?: string;
+          template?: { id?: string; name?: string; version?: number };
+        };
+        if (variantRecord.template) {
+          variantRecord.template.id = created.id;
+          variantRecord.template.name = created.name;
+          variantRecord.template.version = 1;
+        }
+        variantRecord.projectId = `template:${created.id}`;
+        const mappedDocument = ensureTemplateOriginIds(
+          documentSchema.parse(remappedVariant) as PhotoBookDocument,
+        );
+        const mappedPages = Object.fromEntries(
+          Object.entries(variant.pages).map(([pageKey, meta]) => {
+            const oldFingerprint = oldBaseFingerprints.get(pageKey);
+            const newFingerprint = newBaseFingerprints.get(pageKey);
+            return [
+              pageKey,
+              oldFingerprint && newFingerprint && meta.baseFingerprint === oldFingerprint
+                ? { ...meta, baseFingerprint: newFingerprint }
+                : meta,
+            ];
+          }),
+        );
+        const mappedVariant: TemplateSizeVariant = {
+          ...variant,
+          document: mappedDocument,
+          pages: mappedPages,
+        };
+        const mismatch = validateTemplateSizeVariant(mappedVariant, created.id).filter(
+          (issue) =>
+            issue.code === "variant-template-mismatch" || issue.code === "variant-size-mismatch",
+        );
+        if (mismatch.length > 0) {
+          throw new PackageValidationError([
+            `Template ${source.name} variant ${sizeKey}: ${mismatch.map((issue) => issue.message).join(" ")}`,
+          ]);
+        }
+        importedVariants[sizeKey] = mappedVariant;
+      }
+      const baseSizeId = payload.baseSizeId ?? parsedBaseDocument.product.size ?? "20x20";
       await db.insert(templateVersions).values({
         templateId: created.id,
         version: 1,
         status: "draft",
-        document,
+        document: importedBaseDocument,
+        baseSizeId,
+        variants: importedVariants as unknown as Record<string, unknown>,
         changeSummary: "Imported template package",
         createdBy: input.actorUserId ?? null,
       });

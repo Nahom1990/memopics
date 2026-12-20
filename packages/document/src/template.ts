@@ -364,7 +364,7 @@ export function fillTemplateDocumentResult(
     place: input.place ?? null,
     dateRange: input.dateRange ?? null,
     now,
-    ...(input.minPages ? { minPages: input.minPages } : {}),
+    minPages: input.minPages ?? base.product.pageCount,
   });
   const info: TemplateDocumentInfo = {
     id: template.template?.id ?? "template",

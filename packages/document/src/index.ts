@@ -19,6 +19,8 @@ export * from "./color";
 export * from "./preflight";
 export * from "./printability";
 export * from "./adaptation";
+export * from "./template-variants";
+export * from "./size-change";
 export * from "./normalise";
 
 import { documentSchema, type PhotoBookDocument } from "./types";

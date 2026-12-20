@@ -2,7 +2,15 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { composeStarterTemplate, createTemplateDocument, defaultThemes } from "@photobook/document";
+import {
+  composeStarterTemplate,
+  createTemplateDocument,
+  createTemplateSizeVariant,
+  defaultThemes,
+  ensureTemplateOriginIds,
+  markTemplateVariantReviewed,
+  type TemplateSizeVariant,
+} from "@photobook/document";
 import { configureProductRules, defaultProductConfig, getProductRules } from "@photobook/projects";
 import { eq } from "drizzle-orm";
 
@@ -341,11 +349,40 @@ export async function seedDatabase(
           name: entry.name,
           version: 1,
         };
+        const stamped = ensureTemplateOriginIds(document);
+        const variants: Record<string, TemplateSizeVariant> = {};
+        if (
+          entry.status === "published" &&
+          (starterKind === "travel" || starterKind === "baby" || starterKind === "wedding")
+        ) {
+          const rules = getProductRules();
+          const reviewedSizes = new Set([
+            stamped.product.size,
+            "a4",
+            "27x27",
+            "a5-landscape",
+            "8x10",
+          ]);
+          const generatedAt = "2026-12-11T00:00:00.000Z";
+          for (const size of [...rules.sizes].sort(
+            (left, right) => left.sortOrder - right.sortOrder,
+          )) {
+            if (!size.enabled || size.key === stamped.product.size) continue;
+            if (!size.allowedBindings.includes(stamped.product.binding)) continue;
+            let variant = createTemplateSizeVariant(stamped, size.key, { rules, now: generatedAt });
+            if (variant.status === "auto" && reviewedSizes.has(size.key)) {
+              variant = markTemplateVariantReviewed(variant, stamped, { rules, now: generatedAt });
+            }
+            variants[size.key] = variant;
+          }
+        }
         await tx.insert(templateVersions).values({
           templateId: row.id,
           version: 1,
           status: entry.status === "published" ? "published" : "draft",
-          document: document as unknown as Record<string, unknown>,
+          document: stamped as unknown as Record<string, unknown>,
+          baseSizeId: stamped.product.size,
+          variants: variants as unknown as Record<string, unknown>,
           changeSummary: "Seeded starter template",
           publishedAt: entry.status === "published" ? new Date("2026-12-11T00:00:00.000Z") : null,
         });

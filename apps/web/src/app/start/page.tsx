@@ -52,10 +52,15 @@ export default async function StartPage({ searchParams }: StartPageProps) {
 
   const state = await loadPrintCatalogState();
   const { rules, availability } = state;
+  const allowedSizes = template.availableSizes?.map((size) => size.key);
+  const allowed = (sizeKey: string) => !allowedSizes || allowedSizes.includes(sizeKey);
   let initialConfig = defaultProductConfig(parseTemplatePrintDetails(template.metadata), rules);
-  if (!availability[`${initialConfig.size}|${initialConfig.binding}|${initialConfig.cover}`]) {
+  if (
+    !allowed(initialConfig.size) ||
+    !availability[`${initialConfig.size}|${initialConfig.binding}|${initialConfig.cover}`]
+  ) {
     const candidateSizes = rules.sizes
-      .filter((size) => size.enabled)
+      .filter((size) => size.enabled && allowed(size.key))
       .sort((left, right) => left.sortOrder - right.sortOrder);
     const candidate = candidateSizes
       .flatMap((size) => size.allowedBindings.map((binding) => ({ size: size.key, binding })))
@@ -133,6 +138,7 @@ export default async function StartPage({ searchParams }: StartPageProps) {
           rules={state.publicRules as unknown as ProductRules}
           initialConfig={initialConfig}
           availability={availability}
+          allowedSizes={allowedSizes}
         />
       </div>
 

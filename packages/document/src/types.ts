@@ -103,6 +103,10 @@ export const elementBaseFields = {
   templateTextSlot: templateTextSlotSchema.nullable().default(null),
   /** Optional per-element limits applied by the size adaptation engine. */
   resizeConstraints: resizeConstraintsSchema.optional(),
+  /** Stable origin id kept when a template element is mapped across size variants. */
+  templateElementId: z.string().min(1).max(120).optional(),
+  /** Stable slot/origin id used to map customer edits back to template variants. */
+  slotId: z.string().min(1).max(120).optional(),
 };
 
 const elementBaseSchema = z.object(elementBaseFields);
@@ -206,6 +210,8 @@ export const pageSchema = z.object({
   label: z.string().max(80).optional(),
   endPaper: z.boolean().default(false),
   locked: z.boolean().default(false),
+  /** Stable base-page key used by template variants and size-change mapping. */
+  sourcePageKey: z.string().min(1).max(120).optional(),
 });
 
 export const spreadSchema = z.object({

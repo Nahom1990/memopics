@@ -167,6 +167,38 @@ retry the action.
   customer tries.
 - Published template pages can be flipped through on the storefront without
   starting a project.
+- Customers can change the book size from the editor’s **Change book size**
+  chip, Settings → **Book size** (desktop/tablet) or **More → Book size**
+  (phone). The dialog previews mapping mode, photo-DPI warnings, cover wrap and
+  spine fit before applying. The server revalidates the enabled catalog
+  combination, template-offered variant and printability matrix; binding,
+  cover and page count never change. Photos, crops, adjustments, text and
+  customer-added elements are preserved or deterministically adapted, large
+  books adapt in a Web Worker, and the change is one undoable history step.
+  Offline, save failure and revision-conflict states keep the dialog open with
+  a clear message.
+
+### Template size variants and the designer size tools
+
+Published starter templates ship generated variants for every enabled size
+allowed by their binding: `20x20` is the base, and `a4`, `27x27`,
+`a5-landscape` and `8x10` are marked reviewed (covering portrait, square and
+landscape). Other applicable sizes start `auto`. Choose a size in **Template
+size** to edit that variant at its target size. **Size matrix** shows pages ×
+sizes with status, review/lock state and issue counts; actions include
+**Generate all sizes**, **Re-adapt this page**, **Re-adapt this size**, **Mark
+reviewed**, **Lock/Unlock page**, **Compare with base** and the out-of-date
+banner with **Update auto pages (keep locked pages)** / **Review changes**.
+Published versions remain immutable; saving variant edits updates the draft
+and publishing includes the variants with the version. Export/import packages
+carry variants, statuses and page metadata.
+
+**Offer auto-adapted sizes** is an admin-only setting on each template and is
+off by default. When off, only reviewed/custom variants are offered to
+customers (auto-adapted variants stay hidden); when on, auto variants are also
+offered. `unavailable` variants are never offered. Regenerating after a base
+change clears base-modified warnings once the auto pages are updated. Split
+covers remain backlog-only.
 
 ## 8. Catalog groups and assets
 

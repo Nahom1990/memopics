@@ -131,6 +131,11 @@ function commands(document: PhotoBookDocument): DocumentCommand[] {
     },
     { type: "set-element-locked", elementIds: ["round4-shape"], locked: true },
     {
+      type: "set-element-resize-constraints",
+      elementIds: ["round4-shape"],
+      constraints: { anchor: "start", preserveAspectRatio: true, minWidthMm: 20 },
+    },
+    {
       type: "set-template-slot",
       elementIds: ["round4-photo-a"],
       slot: "photo",

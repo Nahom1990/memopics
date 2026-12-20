@@ -1,7 +1,8 @@
-# Product adaptation specification (Phase 5C Stage B)
+# Product adaptation specification (Phase 5C Stages B–D)
 
-Status: implemented on `phase-5c/sizes-and-adaptation` (Stage B gate).
-Owner package: `@photobook/document` (`packages/document/src/adaptation.ts`).
+Status: implemented on `phase-5c/sizes-and-adaptation` (Stages B, C and D).
+Owner package: `@photobook/document` (`packages/document/src/adaptation.ts`,
+`template-variants.ts`, `size-change.ts`).
 Layout helpers: `@photobook/layout` (`packages/layout/src/adapt.ts`).
 Decision record: [ADR 0031](adr/0031-deterministic-size-adaptation.md).
 
@@ -260,10 +261,56 @@ optional `elementId`/`spreadId`.
   Reports include the adaptation report, selected layouts and asset attribution
   metadata.
 
+## Template variants and customer size-change contract (Stages C/D)
+
+`template-variants.ts` defines template versions with `baseSizeId` and
+`variants: Record<sizeKey, TemplateSizeVariant>`. A variant contains its
+`status` (`auto | reviewed | custom | unavailable`), editable target-size
+`document`, and page metadata keyed by `sourcePageKey` with
+`adaptation: auto | locked`, derived/extended flags, review flags and page
+fingerprints. Origin ids (`sourcePageKey` on pages, `templateElementId`/`slotId`
+on elements) are additive optional fields with deterministic fallback so
+migrations and older variants still map without a schema bump.
+
+- `createTemplateSizeVariant` runs `changeDocumentSize` using the base document
+  as source and target; `regenerateTemplateSizeVariant` updates auto pages from
+  a changed base while preserving locked pages and marking affected pages for
+  review; `updateTemplateVariantDocument` marks an edited variant `custom`;
+  `setTemplateVariantPageAdaptation` toggles `locked`; `markTemplateVariantReviewed`
+  clears review flags and stores fingerprints.
+- The admin matrix is synthesized from the base row plus variants with status,
+  needs-review/locked/out-of-date counts and issue counts. `Generate variants`,
+  re-adapt page/size, compare-base and out-of-date banners use these pure
+  helpers. Published template versions stay immutable; draft edits publish with
+  the version and package export/import carries variants and statuses.
+- Offer rules are pure: `unavailable` never offered; `reviewed`/`custom`
+  offered by default; `auto` offered only when the template's admin-only
+  `offerAutoAdaptedSizes` is true (seed default off). Starter seeds generate
+  variants for every enabled binding-applicable size; base `20x20`, `a4`,
+  `27x27`, `a5-landscape` and `8x10` are reviewed (three starter families).
+- `changeDocumentSize` in `size-change.ts` is the single customer/designer
+  mapping entry point. When the source and target variants and origin ids are
+  available it maps spreads/pages/elements by `sourcePageKey`/origin id,
+  preserving customer photo ids/crops/adjustments, text content/style
+  overrides, decorations, and mapping customer-added elements through the
+  geometric result. Otherwise (legacy/custom/unavailable/empty variants) it
+  falls back to the pure geometric engine. It rejects binding/cover/page-count/
+  page-model changes and preserves page/element inventory and customer ids.
+- The server `POST /projects/:id/size-change` recomputes the mapping from the
+  saved document and target context, validates any supplied candidate with
+  `validateIncomingDocument`, enforces offered variants/enabled printable
+  combinations/draft-unlocked state, and saves one new revision with a
+  `size_changed` event/activity. `GET /size-change/options` and
+  `GET /size-change/context?size=` expose availability and source/target
+  variant context. The editor preview reuses the same pure mapping and
+  optionally a Web Worker above 20 spreads or 100 elements; applying stores one
+  undoable history milestone and persisted undo/redo syncs the product size
+  through the validated route.
+
 ## Non-goals / deferred
 
 - Split covers (separate front/back cover spreads/files): backlog only; the
   cover is adapted as one continuous wrap.
 - Page-count/binding re-pagination and page addition/removal: rejected.
 - Print rendering, imposition and PDF output remain Phase 7.
-- Stage C/D remain deferred until an explicit `continue`.
+- Phase 6 is not started.

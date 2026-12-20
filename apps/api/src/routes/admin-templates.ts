@@ -13,14 +13,32 @@ import {
 } from "@photobook/db/schema";
 import {
   autofillDocument,
+  buildTemplateVariantMatrixRow,
+  computePrintabilityMatrix,
   createTemplateDocument,
   defaultThemes,
   documentSchema,
+  ensureTemplateOriginIds,
   hexColorSchema,
+  lockTemplateVariantPage,
+  markTemplateVariantReviewed,
+  matrixKey,
+  readaptTemplateVariantPage,
+  regenerateTemplateSizeVariant,
+  setTemplateVariantStatus,
+  templatePageEntries,
+  templateVariantIsOffered,
+  templateVariantsSchema,
+  updateTemplateVariantDocument,
   validateTemplateDocument,
+  validateTemplateSizeVariant,
+  variantOutOfDatePageKeys,
   type PhotoBookDocument,
+  type TemplateSizeVariant,
+  type TemplateVariants,
   type Theme,
 } from "@photobook/document";
+import { getSize } from "@photobook/projects";
 import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -33,6 +51,7 @@ import {
   writeAudit,
 } from "../lib/admin-security";
 import { HttpError, requireDatabase } from "../lib/http";
+import { loadPrintOfferState } from "../lib/print-offers";
 import { syncPrintSettings } from "../lib/print-settings";
 import { revalidateStorefront, templateRevalidationPaths } from "../lib/revalidate";
 import { problemResponses, productConfigSchema } from "../schemas";
@@ -65,11 +84,101 @@ const templateVersionSummarySchema = z.object({
   createdBy: z.string().nullable(),
   publishedBy: z.string().nullable(),
   previewAssets: z.array(z.record(z.string(), z.unknown())).default([]),
+  baseSizeId: z.string().default("20x20"),
+  variantSummary: z
+    .record(
+      z.string(),
+      z.object({
+        status: z.enum(["auto", "reviewed", "custom", "unavailable"]),
+        pageCount: z.number().int(),
+        needsReview: z.number().int(),
+        locked: z.number().int(),
+      }),
+    )
+    .default({}),
   diff: versionDiffSchema.nullable().optional(),
 });
 
 const templateVersionDocumentSchema = templateVersionSummarySchema.extend({
   document: z.record(z.string(), z.unknown()),
+  variants: z.record(z.string(), z.unknown()).default({}),
+});
+
+const templateVariantResponseSchema = z.object({
+  draft: templateVersionDocumentSchema,
+  variant: z.record(z.string(), z.unknown()).nullable().optional(),
+  generated: z.array(z.string()).default([]),
+  skipped: z.array(z.object({ sizeKey: z.string(), reason: z.string() })).default([]),
+});
+
+const templateVariantMatrixResponseSchema = z.object({
+  templateId: z.string(),
+  baseSizeId: z.string(),
+  offerAutoAdaptedSizes: z.boolean(),
+  binding: z.string(),
+  cover: z.string(),
+  pageCount: z.number().int(),
+  columns: z.array(
+    z.object({
+      sizeKey: z.string(),
+      label: z.string(),
+      enabled: z.boolean(),
+      bindingAllowed: z.boolean(),
+      printable: z.boolean(),
+      inHouse: z.boolean(),
+      readyToGenerate: z.boolean(),
+      needsSetup: z.array(z.string()),
+      row: z.object({
+        sizeKey: z.string(),
+        status: z.enum([
+          "auto",
+          "reviewed",
+          "custom",
+          "unavailable",
+          "missing",
+          "locked",
+          "needs_review",
+        ]),
+        hasVariant: z.boolean(),
+        needsReviewCount: z.number().int(),
+        lockedCount: z.number().int(),
+        baseChangedCount: z.number().int(),
+        issueCount: z.number().int(),
+        pageCount: z.number().int(),
+        outOfDatePageKeys: z.array(z.string()),
+        variantCriticalIssues: z.number().int(),
+        variantWarningIssues: z.number().int(),
+        offered: z.boolean(),
+      }),
+    }),
+  ),
+  rows: z.array(
+    z.object({
+      spreadId: z.string(),
+      spreadLabel: z.string(),
+      pageKey: z.string(),
+      isCover: z.boolean(),
+      cells: z.array(
+        z.object({
+          sizeKey: z.string(),
+          status: z.enum([
+            "auto",
+            "reviewed",
+            "custom",
+            "unavailable",
+            "missing",
+            "locked",
+            "needs_review",
+          ]),
+          adaptation: z.enum(["auto", "locked"]).nullable(),
+          needsReview: z.boolean(),
+          baseChanged: z.boolean(),
+          issueCount: z.number().int(),
+          tier: z.enum(["uniform", "constraint", "relayout"]).nullable(),
+        }),
+      ),
+    }),
+  ),
 });
 
 const templateGalleryAssetSchema = z.object({
@@ -101,6 +210,7 @@ const adminTemplateSummarySchema = z.object({
   gallery: z.array(z.string()),
   availableSizes: z.array(z.string()),
   availableBindings: z.array(z.string()),
+  offerAutoAdaptedSizes: z.boolean(),
   minPages: z.number().int(),
   maxPages: z.number().int(),
   translationKey: z.string().nullable(),
@@ -148,7 +258,33 @@ function iso(value: Date | null): string | null {
   return value ? value.toISOString() : null;
 }
 
+function parseStoredVariants(value: unknown): TemplateVariants {
+  const parsed = templateVariantsSchema.safeParse(value ?? {});
+  return parsed.success ? parsed.data : {};
+}
+
+function variantSummaryMap(variants: TemplateVariants) {
+  return Object.fromEntries(
+    Object.entries(variants).map(([sizeKey, variant]) => {
+      const pages = Object.values(variant.pages);
+      return [
+        sizeKey,
+        {
+          status: variant.status,
+          pageCount: variant.document.spreads.reduce(
+            (total, spread) => total + spread.pages.length,
+            0,
+          ),
+          needsReview: pages.filter((meta) => meta.needsReview || meta.baseChanged).length,
+          locked: pages.filter((meta) => meta.adaptation === "locked").length,
+        },
+      ];
+    }),
+  );
+}
+
 function versionSummary(row: typeof templateVersions.$inferSelect) {
+  const variants = parseStoredVariants(row.variants);
   return {
     id: row.id,
     version: row.version,
@@ -164,11 +300,34 @@ function versionSummary(row: typeof templateVersions.$inferSelect) {
           (entry): entry is Record<string, unknown> => typeof entry === "object" && entry !== null,
         ) as Record<string, unknown>[])
       : [],
+    baseSizeId: row.baseSizeId ?? "20x20",
+    variantSummary: variantSummaryMap(variants),
   };
 }
 
+function parsedStoredDocument(document: Record<string, unknown>): Record<string, unknown> {
+  const parsed = documentSchema.safeParse(document);
+  return parsed.success
+    ? (ensureTemplateOriginIds(parsed.data) as unknown as Record<string, unknown>)
+    : document;
+}
+
 function versionWithDocument(row: typeof templateVersions.$inferSelect) {
-  return { ...versionSummary(row), document: row.document };
+  const variants = parseStoredVariants(row.variants);
+  const normalizedVariants = Object.fromEntries(
+    Object.entries(variants).map(([key, variant]) => [
+      key,
+      {
+        ...variant,
+        document: parsedStoredDocument(variant.document as unknown as Record<string, unknown>),
+      },
+    ]),
+  );
+  return {
+    ...versionSummary(row),
+    document: parsedStoredDocument(row.document),
+    variants: normalizedVariants,
+  };
 }
 
 function documentStats(document: Record<string, unknown>) {
@@ -361,6 +520,7 @@ function summaryFromVersionRows(
     gallery: resolvedMedia?.galleryUrls ?? stringArray(template.gallery),
     availableSizes: stringArray(template.availableSizes),
     availableBindings: stringArray(template.availableBindings),
+    offerAutoAdaptedSizes: template.offerAutoAdaptedSizes,
     minPages: template.minPages,
     maxPages: template.maxPages,
     translationKey: template.translationKey,
@@ -452,7 +612,51 @@ async function assertTemplateDocument(
   if (parsed.projectId !== expectedProject && parsed.projectId !== templateId) {
     throw new HttpError(400, "This document belongs to a different template.");
   }
-  return parsed;
+  return ensureTemplateOriginIds(parsed);
+}
+
+function parseTemplateVariantsInput(input: unknown, templateId: string): TemplateVariants {
+  const parsed = templateVariantsSchema.safeParse(input ?? {});
+  if (!parsed.success) {
+    throw new HttpError(
+      400,
+      `Template variants are invalid: ${parsed.error.issues
+        .slice(0, 4)
+        .map((issue) => `${issue.path.join(".") || "variants"}: ${issue.message}`)
+        .join("; ")}`,
+    );
+  }
+  for (const [sizeKey, variant] of Object.entries(parsed.data)) {
+    if (variant.sizeKey !== sizeKey) {
+      throw new HttpError(400, `Variant map key ${sizeKey} does not match ${variant.sizeKey}.`);
+    }
+    const mismatch = validateTemplateSizeVariant(variant, templateId).filter(
+      (issue) =>
+        issue.code === "variant-template-mismatch" || issue.code === "variant-size-mismatch",
+    );
+    if (mismatch.length > 0) {
+      throw new HttpError(400, mismatch.map((issue) => issue.message).join(" "));
+    }
+  }
+  return parsed.data;
+}
+
+async function assertTemplateVariantsForDocument(
+  input: TemplateVariants,
+  baseDocument: PhotoBookDocument,
+): Promise<TemplateVariants> {
+  const baseSizeId = baseDocument.product.size;
+  // Keep variant documents stamped; this does not rewrite their geometry.
+  return Object.fromEntries(
+    Object.entries(input).map(([key, variant]) => [
+      key,
+      {
+        ...variant,
+        ...(variant.sizeKey === baseSizeId ? {} : {}),
+        document: ensureTemplateOriginIds(variant.document),
+      },
+    ]),
+  );
 }
 
 async function nextDraftVersion(db: Database, templateId: string): Promise<number> {
@@ -603,6 +807,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           gallery: z.array(z.string().max(2000)).max(20).optional(),
           availableSizes: z.array(z.string().max(40)).max(10).optional(),
           availableBindings: z.array(z.string().max(40)).max(10).optional(),
+          offerAutoAdaptedSizes: z.boolean().optional(),
           minPages: z.number().int().min(4).max(400).optional(),
           maxPages: z.number().int().min(4).max(400).optional(),
           featured: z.boolean().optional(),
@@ -685,6 +890,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
             gallery: request.body.gallery ?? [],
             availableSizes: request.body.availableSizes ?? [],
             availableBindings: request.body.availableBindings ?? [],
+            offerAutoAdaptedSizes: request.body.offerAutoAdaptedSizes ?? false,
             minPages: request.body.minPages ?? 4,
             maxPages: request.body.maxPages ?? 400,
             featured: request.body.featured ?? false,
@@ -699,17 +905,21 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           .returning();
         if (!template) throw new HttpError(500, "Could not create the template.");
 
-        const document = createTemplateDocument({
-          templateId: template.id,
-          name: template.name,
-          config,
-          theme: themeDefinition,
-        });
+        const document = ensureTemplateOriginIds(
+          createTemplateDocument({
+            templateId: template.id,
+            name: template.name,
+            config,
+            theme: themeDefinition,
+          }),
+        );
         await tx.insert(templateVersions).values({
           templateId: template.id,
           version: 1,
           status: "draft",
           document: document as unknown as Record<string, unknown>,
+          baseSizeId: document.product.size,
+          variants: {},
           createdBy: session.userId,
           changeSummary: "Initial draft",
         });
@@ -816,6 +1026,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           gallery: z.array(z.string().max(2000)).max(20).optional(),
           availableSizes: z.array(z.string().max(40)).max(10).optional(),
           availableBindings: z.array(z.string().max(40)).max(10).optional(),
+          offerAutoAdaptedSizes: z.boolean().optional(),
           minPages: z.number().int().min(4).max(400).optional(),
           maxPages: z.number().int().min(4).max(400).optional(),
           featured: z.boolean().optional(),
@@ -835,7 +1046,8 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
         request.body.currency !== undefined ||
         request.body.seriesId !== undefined ||
         request.body.groupIds !== undefined ||
-        request.body.featured !== undefined;
+        request.body.featured !== undefined ||
+        request.body.offerAutoAdaptedSizes !== undefined;
       if (changesVisibility && session.role !== "admin") {
         throw new AuthorizationError(
           403,
@@ -965,6 +1177,9 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
             ...(request.body.availableBindings
               ? { availableBindings: request.body.availableBindings }
               : {}),
+            ...(request.body.offerAutoAdaptedSizes !== undefined
+              ? { offerAutoAdaptedSizes: request.body.offerAutoAdaptedSizes }
+              : {}),
             ...(request.body.minPages !== undefined ? { minPages: request.body.minPages } : {}),
             ...(request.body.maxPages !== undefined ? { maxPages: request.body.maxPages } : {}),
             ...(request.body.featured !== undefined ? { featured: request.body.featured } : {}),
@@ -1045,9 +1260,13 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       schema: {
         tags: ["admin-templates"],
-        summary: "Save the template draft document",
+        summary: "Save the template draft document, base size and size variants",
         params: z.object({ id: z.uuid() }),
-        body: z.object({ document: z.unknown() }),
+        body: z.object({
+          document: z.unknown(),
+          baseSizeId: z.string().min(1).max(64).optional(),
+          variants: z.unknown().optional(),
+        }),
         response: {
           200: z.object({ draft: templateVersionDocumentSchema }),
           ...problemResponses,
@@ -1059,6 +1278,14 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       assertSameOrigin(request);
       const session = await resolvePrivilegedSession(request, db);
       const document = await assertTemplateDocument(request.body.document, request.params.id);
+      const baseSizeId = request.body.baseSizeId ?? document.product.size;
+      if (baseSizeId !== document.product.size) {
+        throw new HttpError(400, "The base size must match the base document product size.");
+      }
+      const suppliedVariants =
+        request.body.variants !== undefined
+          ? parseTemplateVariantsInput(request.body.variants, request.params.id)
+          : null;
       const saved = await db.transaction(async (tx) => {
         const [template] = await tx
           .select({ id: templates.id, name: templates.name })
@@ -1084,10 +1311,15 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
             name: template.name,
             version: draft.version,
           };
+          const variants = suppliedVariants
+            ? await assertTemplateVariantsForDocument(suppliedVariants, document)
+            : parseStoredVariants(draft.variants);
           const [updated] = await tx
             .update(templateVersions)
             .set({
               document: document as unknown as Record<string, unknown>,
+              baseSizeId,
+              variants: variants as unknown as Record<string, unknown>,
               updatedAt: now,
             })
             .where(eq(templateVersions.id, draft.id))
@@ -1113,6 +1345,10 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
             version,
             status: "draft",
             document: document as unknown as Record<string, unknown>,
+            baseSizeId,
+            variants: (suppliedVariants
+              ? await assertTemplateVariantsForDocument(suppliedVariants, document)
+              : {}) as unknown as Record<string, unknown>,
             createdBy: session.userId,
             changeSummary: "Draft",
           })
@@ -1208,6 +1444,9 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
         params: z.object({ id: z.uuid() }),
         body: z.object({
           document: z.unknown().optional(),
+          baseSizeId: z.string().min(1).max(64).optional(),
+          variants: z.unknown().optional(),
+          offerAutoAdaptedSizes: z.boolean().optional(),
           changeSummary: z.string().max(500).optional(),
           acknowledgeWarnings: z.boolean().optional(),
           allowUnlicensed: z.boolean().optional(),
@@ -1246,7 +1485,33 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
 
         const source = request.body?.document ?? draft.document;
         const parsed = await assertTemplateDocument(source, template.id);
+        const sourceBaseSizeId =
+          request.body?.baseSizeId ?? draft.baseSizeId ?? parsed.product.size;
+        if (sourceBaseSizeId !== parsed.product.size) {
+          throw new HttpError(400, "The base size must match the base document product size.");
+        }
+        const offerAutoAdaptedSizes =
+          request.body?.offerAutoAdaptedSizes ?? template.offerAutoAdaptedSizes ?? false;
+        const suppliedVariants =
+          request.body?.variants !== undefined
+            ? parseTemplateVariantsInput(request.body.variants, template.id)
+            : parseStoredVariants(draft.variants);
+        const variants = await assertTemplateVariantsForDocument(suppliedVariants, parsed);
         const issues = validateTemplateDocument(parsed);
+        for (const [sizeKey, variant] of Object.entries(variants)) {
+          if (!templateVariantIsOffered(variant, offerAutoAdaptedSizes)) continue;
+          for (const issue of validateTemplateSizeVariant(variant, template.id)) {
+            if (issue.severity === "info") continue;
+            issues.push({
+              ...issue,
+              code: `variant-${sizeKey}-${issue.code}`,
+              message: `Size ${sizeKey}: ${issue.message}`,
+              remedy: `Edit the ${sizeKey} variant or mark it unavailable before publishing.`,
+              ...(issue.elementId ? { elementId: issue.elementId } : {}),
+              ...(issue.spreadId ? { spreadId: issue.spreadId } : {}),
+            });
+          }
+        }
         const pageCount = parsed.spreads.reduce((total, spread) => total + spread.pages.length, 0);
         if (pageCount < template.minPages || pageCount > template.maxPages) {
           issues.push({
@@ -1350,6 +1615,19 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           name: template.name,
           version: draft.version,
         };
+        const storedVariants = Object.fromEntries(
+          Object.entries(variants).map(([key, variant]) => [
+            key,
+            {
+              ...variant,
+              document: {
+                ...variant.document,
+                projectId: parsed.projectId,
+                template: parsed.template,
+              },
+            },
+          ]),
+        ) as Record<string, TemplateSizeVariant>;
         const now = new Date();
         await tx
           .update(templateVersions)
@@ -1365,6 +1643,8 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           .set({
             status: "published",
             document: parsed as unknown as Record<string, unknown>,
+            baseSizeId: sourceBaseSizeId,
+            variants: storedVariants as unknown as Record<string, unknown>,
             publishedAt: now,
             publishedBy: admin.userId,
             updatedAt: now,
@@ -1391,6 +1671,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           .update(templates)
           .set({
             status: "published",
+            offerAutoAdaptedSizes,
             metadata: {
               ...template.metadata,
               reviewStatus: "published",
@@ -1409,6 +1690,8 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
           metadata: {
             version: published.version,
             warnings: warnings.map((issue) => issue.code),
+            variantSizes: Object.keys(storedVariants),
+            offerAutoAdaptedSizes,
             licenceOverride: Boolean(request.body?.allowUnlicensed),
             overrideReason: request.body?.overrideReason ?? null,
           },
@@ -1483,9 +1766,24 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
             and(eq(templateVersions.templateId, template.id), eq(templateVersions.status, "draft")),
           );
         const version = await nextDraftVersion(tx as unknown as Database, template.id);
-        const document = structuredClone(source.document) as unknown as PhotoBookDocument;
+        const document = ensureTemplateOriginIds(
+          structuredClone(source.document) as unknown as PhotoBookDocument,
+        );
         document.template = { id: template.id, name: template.name, version };
         const now = new Date();
+        const sourceVariants = parseStoredVariants(source.variants);
+        const clonedVariants = Object.fromEntries(
+          Object.entries(sourceVariants).map(([key, variant]) => [
+            key,
+            {
+              ...variant,
+              document: {
+                ...ensureTemplateOriginIds(structuredClone(variant.document)),
+                template: document.template,
+              },
+            },
+          ]),
+        ) as Record<string, TemplateSizeVariant>;
         const [created] = await tx
           .insert(templateVersions)
           .values({
@@ -1493,6 +1791,8 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
             version,
             status: "published",
             document: document as unknown as Record<string, unknown>,
+            baseSizeId: source.baseSizeId ?? document.product.size,
+            variants: clonedVariants as unknown as Record<string, unknown>,
             changeSummary:
               request.body.changeSummary ?? `Roll back to version ${request.body.version}`,
             createdBy: admin.userId,
@@ -1820,6 +2120,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
             gallery: source.template.gallery,
             availableSizes: source.template.availableSizes,
             availableBindings: source.template.availableBindings,
+            offerAutoAdaptedSizes: source.template.offerAutoAdaptedSizes,
             minPages: source.template.minPages,
             maxPages: source.template.maxPages,
             featured: false,
@@ -1858,11 +2159,26 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
         }
         document.template = { id: template.id, name: request.body.name, version: 1 };
         document.projectId = `template:${template.id}`;
+        const duplicatedVariants = Object.fromEntries(
+          Object.entries(parseStoredVariants(version.variants)).map(([key, variant]) => [
+            key,
+            {
+              ...variant,
+              document: {
+                ...ensureTemplateOriginIds(structuredClone(variant.document)),
+                projectId: document.projectId,
+                template: document.template,
+              },
+            },
+          ]),
+        ) as Record<string, TemplateSizeVariant>;
         await tx.insert(templateVersions).values({
           templateId: template.id,
           version: 1,
           status: "draft",
           document: document as unknown as Record<string, unknown>,
+          baseSizeId: version.baseSizeId ?? document.product.size,
+          variants: duplicatedVariants as unknown as Record<string, unknown>,
           changeSummary: `Duplicated from ${source.template.name}`,
           createdBy: admin.userId,
         });
@@ -2186,6 +2502,522 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       return {
         projectId: project.id,
         editorUrl: `/projects/${project.id}/editor`,
+      };
+    },
+  );
+
+  async function loadVariantDraft(db: Database, templateId: string, requireDraft = true) {
+    const loaded = await loadAdminTemplate(db, templateId);
+    if (!loaded) throw new HttpError(404, "Template not found.");
+    const draft = loaded.versions.find((entry) => entry.status === "draft") ?? null;
+    if (requireDraft && !draft) {
+      throw new HttpError(409, "Create a draft revision before editing size variants.");
+    }
+    return { loaded, draft };
+  }
+
+  function totalPageCount(document: PhotoBookDocument): number {
+    return document.spreads.reduce((total, spread) => total + spread.pages.length, 0);
+  }
+
+  async function saveDraftVariants(
+    tx: Parameters<Parameters<Database["transaction"]>[0]>[0],
+    draftId: string,
+    variants: TemplateVariants,
+    now: Date,
+  ) {
+    const [updated] = await tx
+      .update(templateVersions)
+      .set({ variants: variants as unknown as Record<string, unknown>, updatedAt: now })
+      .where(eq(templateVersions.id, draftId))
+      .returning();
+    if (!updated) throw new HttpError(500, "Could not save template size variants.");
+    return updated;
+  }
+
+  app.get(
+    "/templates/:id/variant-matrix",
+    {
+      schema: {
+        tags: ["admin-templates"],
+        summary: "Pages x sizes variant matrix with status, review and issue counts",
+        params: z.object({ id: z.uuid() }),
+        response: { 200: templateVariantMatrixResponseSchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      await resolvePrivilegedSession(request, db);
+      const { loaded, draft } = await loadVariantDraft(db, request.params.id, false);
+      const version = draft ?? loaded.versions.find((entry) => entry.status === "published");
+      if (!version)
+        throw new HttpError(404, "Template has no version to build a variant matrix from.");
+      const baseDocument = ensureTemplateOriginIds(documentSchema.parse(version.document));
+      const variants = parseStoredVariants(version.variants);
+      const state = await loadPrintOfferState(db);
+      const matrix = computePrintabilityMatrix(state.rules);
+      const binding = baseDocument.product.binding;
+      const cover = baseDocument.product.coverType;
+      const offerAuto = loaded.template.offerAutoAdaptedSizes;
+      const sizes = [...state.rules.sizes].sort(
+        (left, right) => left.sortOrder - right.sortOrder || left.key.localeCompare(right.key),
+      );
+      const baseIssues = validateTemplateDocument(baseDocument);
+      const baseCritical = baseIssues.filter((issue) => issue.severity === "critical").length;
+      const baseWarnings = baseIssues.filter((issue) => issue.severity === "warning").length;
+      const columns = sizes.map((size) => {
+        const sizeRule = getSize(size.key, state.rules);
+        const bindingAllowed = sizeRule.allowedBindings.includes(binding);
+        const matrixResult = matrix[matrixKey(size.key, binding, cover)];
+        const combination = state.combinations.find(
+          (entry) =>
+            entry.sizeKey === size.key && entry.bindingKey === binding && entry.coverKey === cover,
+        );
+        const enabled = Boolean(combination?.enabled);
+        const printable = Boolean(matrixResult?.applicable && matrixResult.printable);
+        const readyToGenerate =
+          size.enabled &&
+          bindingAllowed &&
+          enabled &&
+          Boolean(matrixResult?.applicable) &&
+          printable;
+        const needsSetup = [
+          ...(bindingAllowed ? [] : [`Binding ${binding} is not allowed for ${size.label}.`]),
+          ...(combination ? [] : ["This size/binding/cover combination has not been configured."]),
+          ...(combination && !combination.enabled ? ["The combination is disabled."] : []),
+          ...(matrixResult?.applicable && !matrixResult.printable
+            ? [matrixResult.reason || "No current printer/finisher can produce this combination."]
+            : []),
+          ...(readyToGenerate ? [] : ["Configure/enable matching equipment before generating."]),
+        ];
+        if (size.key === baseDocument.product.size) {
+          return {
+            sizeKey: size.key,
+            label: size.label,
+            enabled: size.enabled,
+            bindingAllowed,
+            printable,
+            inHouse: Boolean(matrixResult?.inHouse),
+            readyToGenerate,
+            needsSetup,
+            row: {
+              sizeKey: size.key,
+              status: "reviewed" as const,
+              hasVariant: true,
+              needsReviewCount: 0,
+              lockedCount: 0,
+              baseChangedCount: 0,
+              issueCount: baseIssues.length,
+              pageCount: totalPageCount(baseDocument),
+              outOfDatePageKeys: [],
+              variantCriticalIssues: baseCritical,
+              variantWarningIssues: baseWarnings,
+              offered: true,
+            },
+          };
+        }
+        const variant = variants[size.key] ?? null;
+        const row = buildTemplateVariantMatrixRow(baseDocument, loaded.template.id, variant, {
+          offerAutoAdaptedSizes: offerAuto,
+          rules: state.rules,
+        });
+        return {
+          sizeKey: size.key,
+          label: size.label,
+          enabled: size.enabled,
+          bindingAllowed,
+          printable,
+          inHouse: Boolean(matrixResult?.inHouse),
+          readyToGenerate,
+          needsSetup,
+          row: { ...row, sizeKey: size.key },
+        };
+      });
+
+      const rows = [...templatePageEntries(baseDocument, state.rules).values()].map((entry) => ({
+        spreadId: entry.spread.id,
+        spreadLabel: entry.isCover
+          ? `Cover · ${entry.page.label ?? "Page"}`
+          : `Spread ${entry.spreadIndex} · ${entry.page.label ?? "Page"}`,
+        pageKey: entry.pageKey,
+        isCover: entry.isCover,
+        cells: columns.map((column) => {
+          if (column.sizeKey === baseDocument.product.size) {
+            return {
+              sizeKey: column.sizeKey,
+              status: "reviewed" as const,
+              adaptation: "auto" as const,
+              needsReview: false,
+              baseChanged: false,
+              issueCount: 0,
+              tier: "uniform" as const,
+            };
+          }
+          const variant = variants[column.sizeKey];
+          if (!variant) {
+            return {
+              sizeKey: column.sizeKey,
+              status: "missing" as const,
+              adaptation: null,
+              needsReview: false,
+              baseChanged: false,
+              issueCount: 0,
+              tier: null,
+            };
+          }
+          const meta = variant.pages[entry.pageKey];
+          const outOfDate = variantOutOfDatePageKeys(baseDocument, variant, state.rules).includes(
+            entry.pageKey,
+          );
+          const baseChanged = Boolean(meta?.baseChanged || outOfDate);
+          const needsReview = Boolean(meta?.needsReview || meta?.baseChanged || outOfDate);
+          const status = (() => {
+            if (variant.status === "unavailable") return "unavailable" as const;
+            if (meta?.adaptation === "locked") return "locked" as const;
+            if (variant.status === "reviewed") return "reviewed" as const;
+            if (needsReview) return "needs_review" as const;
+            if (variant.status === "custom") return "custom" as const;
+            return "auto" as const;
+          })();
+          return {
+            sizeKey: column.sizeKey,
+            status,
+            adaptation: meta?.adaptation ?? null,
+            needsReview,
+            baseChanged,
+            issueCount: meta?.issueCount ?? 0,
+            tier: meta?.tier ?? null,
+          };
+        }),
+      }));
+
+      reply.header("cache-control", "no-store");
+      return {
+        templateId: loaded.template.id,
+        baseSizeId: baseDocument.product.size,
+        offerAutoAdaptedSizes: offerAuto,
+        binding,
+        cover,
+        pageCount: totalPageCount(baseDocument),
+        columns,
+        rows,
+      };
+    },
+  );
+
+  app.post(
+    "/templates/:id/variants/generate",
+    {
+      schema: {
+        tags: ["admin-templates"],
+        summary: "Generate or regenerate template size variants",
+        params: z.object({ id: z.uuid() }),
+        body: z
+          .object({
+            sizes: z.array(z.string().min(1).max(64)).max(50).optional(),
+            all: z.boolean().optional(),
+          })
+          .optional(),
+        response: { 200: templateVariantResponseSchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      assertSameOrigin(request);
+      const session = await resolvePrivilegedSession(request, db);
+      const { draft } = await loadVariantDraft(db, request.params.id);
+      const state = await loadPrintOfferState(db);
+      const baseDocument = ensureTemplateOriginIds(documentSchema.parse(draft!.document));
+      const existingVariants = parseStoredVariants(draft!.variants);
+      const binding = baseDocument.product.binding;
+      const cover = baseDocument.product.coverType;
+      const matrix = computePrintabilityMatrix(state.rules);
+      const requested = request.body?.sizes?.length
+        ? [...new Set(request.body.sizes)]
+        : state.rules.sizes.map((size) => size.key);
+      const generated: string[] = [];
+      const skipped: Array<{ sizeKey: string; reason: string }> = [];
+      const nowIso = new Date().toISOString();
+      const variants = { ...existingVariants };
+
+      for (const sizeKey of requested) {
+        if (sizeKey === baseDocument.product.size) {
+          skipped.push({
+            sizeKey,
+            reason: "The base size is edited as the base template document.",
+          });
+          continue;
+        }
+        const sizeRule = state.rules.sizes.find((size) => size.key === sizeKey);
+        if (!sizeRule) {
+          skipped.push({ sizeKey, reason: "Unknown print size." });
+          continue;
+        }
+        if (!sizeRule.allowedBindings.includes(binding)) {
+          skipped.push({ sizeKey, reason: `Binding ${binding} is not allowed for this size.` });
+          continue;
+        }
+        const matrixResult = matrix[matrixKey(sizeKey, binding, cover)];
+        const combination = state.combinations.find(
+          (entry) =>
+            entry.sizeKey === sizeKey && entry.bindingKey === binding && entry.coverKey === cover,
+        );
+        const ready = Boolean(
+          sizeRule.enabled &&
+          combination?.enabled &&
+          matrixResult?.applicable &&
+          matrixResult.printable,
+        );
+        if (!ready || !matrixResult?.applicable) {
+          skipped.push({
+            sizeKey,
+            reason: matrixResult?.applicable
+              ? "Not ready to generate until this size, binding and cover combination is enabled and printable."
+              : "Combination is not applicable for this binding and cover.",
+          });
+          continue;
+        }
+        variants[sizeKey] = regenerateTemplateSizeVariant(
+          baseDocument,
+          variants[sizeKey] ?? null,
+          sizeKey,
+          { rules: state.rules, now: nowIso },
+        );
+        generated.push(sizeKey);
+      }
+
+      const saved = await db.transaction(async (tx) => {
+        const updated = await saveDraftVariants(tx, draft!.id, variants, new Date(nowIso));
+        await writeAudit(tx as unknown as Database, {
+          actorUserId: session.userId,
+          action: "template.variants.generate",
+          entityType: "template",
+          entityId: request.params.id,
+          requestId: request.id,
+          before: { sizes: Object.keys(existingVariants) },
+          after: { generated, skipped, sizes: Object.keys(variants) },
+        });
+        return updated;
+      });
+      reply.header("cache-control", "no-store");
+      return { draft: versionWithDocument(saved), generated, skipped };
+    },
+  );
+
+  app.patch(
+    "/templates/:id/variants/:size",
+    {
+      schema: {
+        tags: ["admin-templates"],
+        summary: "Update a template size variant document, status or page locks",
+        params: z.object({ id: z.uuid(), size: z.string().min(1).max(64) }),
+        body: z.object({
+          document: z.unknown().optional(),
+          status: z.enum(["auto", "reviewed", "custom", "unavailable"]).optional(),
+          pages: z
+            .record(z.string(), z.object({ adaptation: z.enum(["auto", "locked"]).optional() }))
+            .optional(),
+        }),
+        response: { 200: templateVariantResponseSchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      assertSameOrigin(request);
+      const session = await resolvePrivilegedSession(request, db);
+      const { draft } = await loadVariantDraft(db, request.params.id);
+      const baseDocument = ensureTemplateOriginIds(documentSchema.parse(draft!.document));
+      const state = await loadPrintOfferState(db);
+      const variants = parseStoredVariants(draft!.variants);
+      let variant = variants[request.params.size];
+      if (!variant) throw new HttpError(404, "That template size variant has not been generated.");
+      if (
+        request.body.document === undefined &&
+        request.body.status === undefined &&
+        request.body.pages === undefined
+      ) {
+        throw new HttpError(400, "Provide a variant document, status or page updates.");
+      }
+      const nowIso = new Date().toISOString();
+      if (request.body.document !== undefined) {
+        const document = await assertTemplateDocument(request.body.document, request.params.id);
+        if (document.product.size !== request.params.size) {
+          throw new HttpError(400, "The variant document size must match the variant size.");
+        }
+        variant = updateTemplateVariantDocument(variant, document, nowIso);
+      }
+      if (request.body.status !== undefined) {
+        variant =
+          request.body.status === "reviewed"
+            ? markTemplateVariantReviewed(variant, baseDocument, {
+                rules: state.rules,
+                now: nowIso,
+              })
+            : setTemplateVariantStatus(variant, request.body.status, nowIso);
+      }
+      if (request.body.pages) {
+        for (const [pageKey, patch] of Object.entries(request.body.pages)) {
+          if (!pageKey) continue;
+          if (patch.adaptation) {
+            variant = lockTemplateVariantPage(
+              variant,
+              pageKey,
+              patch.adaptation === "locked",
+              nowIso,
+            );
+          }
+        }
+      }
+      const mismatch = validateTemplateSizeVariant(variant, request.params.id).filter(
+        (issue) =>
+          issue.code === "variant-template-mismatch" || issue.code === "variant-size-mismatch",
+      );
+      if (mismatch.length > 0)
+        throw new HttpError(400, mismatch.map((issue) => issue.message).join(" "));
+      const nextVariants = { ...variants, [request.params.size]: variant };
+      const saved = await db.transaction(async (tx) => {
+        const updated = await saveDraftVariants(tx, draft!.id, nextVariants, new Date(nowIso));
+        await writeAudit(tx as unknown as Database, {
+          actorUserId: session.userId,
+          action: "template.variant.update",
+          entityType: "template",
+          entityId: request.params.id,
+          requestId: request.id,
+          before: {
+            size: request.params.size,
+            status: variants[request.params.size]?.status ?? null,
+          },
+          after: { size: request.params.size, status: variant.status },
+        });
+        return updated;
+      });
+      reply.header("cache-control", "no-store");
+      return {
+        draft: versionWithDocument(saved),
+        variant: variant as unknown as Record<string, unknown>,
+      };
+    },
+  );
+
+  app.post(
+    "/templates/:id/variants/:size/adapt",
+    {
+      schema: {
+        tags: ["admin-templates"],
+        summary: "Re-adapt a template size variant or one page",
+        params: z.object({ id: z.uuid(), size: z.string().min(1).max(64) }),
+        body: z.object({ pageKey: z.string().min(1).max(120).optional() }).optional(),
+        response: { 200: templateVariantResponseSchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      assertSameOrigin(request);
+      const session = await resolvePrivilegedSession(request, db);
+      const { draft } = await loadVariantDraft(db, request.params.id);
+      const baseDocument = ensureTemplateOriginIds(documentSchema.parse(draft!.document));
+      const state = await loadPrintOfferState(db);
+      if (request.params.size === baseDocument.product.size) {
+        throw new HttpError(400, "The base size is edited directly in the base template document.");
+      }
+      const sizeRule = state.rules.sizes.find((size) => size.key === request.params.size);
+      if (!sizeRule) throw new HttpError(404, "Unknown print size.");
+      const variants = parseStoredVariants(draft!.variants);
+      const existing = variants[request.params.size] ?? null;
+      const nowIso = new Date().toISOString();
+      let variant: TemplateSizeVariant;
+      if (request.body?.pageKey) {
+        if (!existing)
+          throw new HttpError(404, "Generate the size variant before re-adapting a page.");
+        if (!existing.pages[request.body.pageKey]) {
+          throw new HttpError(404, "That page does not exist in the size variant.");
+        }
+        variant = readaptTemplateVariantPage(baseDocument, existing, request.body.pageKey, {
+          rules: state.rules,
+          now: nowIso,
+        });
+      } else {
+        variant = regenerateTemplateSizeVariant(baseDocument, existing, request.params.size, {
+          rules: state.rules,
+          now: nowIso,
+        });
+      }
+      const nextVariants = { ...variants, [request.params.size]: variant };
+      const saved = await db.transaction(async (tx) => {
+        const updated = await saveDraftVariants(tx, draft!.id, nextVariants, new Date(nowIso));
+        await writeAudit(tx as unknown as Database, {
+          actorUserId: session.userId,
+          action: request.body?.pageKey
+            ? "template.variant.page.readapt"
+            : "template.variant.readapt",
+          entityType: "template",
+          entityId: request.params.id,
+          requestId: request.id,
+          after: { size: request.params.size, pageKey: request.body?.pageKey ?? null },
+        });
+        return updated;
+      });
+      reply.header("cache-control", "no-store");
+      return {
+        draft: versionWithDocument(saved),
+        variant: variant as unknown as Record<string, unknown>,
+      };
+    },
+  );
+
+  app.patch(
+    "/templates/:id/variants/:size/pages/:pageKey",
+    {
+      schema: {
+        tags: ["admin-templates"],
+        summary: "Lock or unlock one page in a template size variant",
+        params: z.object({
+          id: z.uuid(),
+          size: z.string().min(1).max(64),
+          pageKey: z.string().min(1).max(120),
+        }),
+        body: z.object({ adaptation: z.enum(["auto", "locked"]) }),
+        response: { 200: templateVariantResponseSchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      assertSameOrigin(request);
+      const session = await resolvePrivilegedSession(request, db);
+      const { draft } = await loadVariantDraft(db, request.params.id);
+      const variants = parseStoredVariants(draft!.variants);
+      const existing = variants[request.params.size];
+      if (!existing) throw new HttpError(404, "That template size variant has not been generated.");
+      if (!existing.pages[request.params.pageKey]) {
+        throw new HttpError(404, "That page does not exist in the size variant.");
+      }
+      const nowIso = new Date().toISOString();
+      const variant = lockTemplateVariantPage(
+        existing,
+        request.params.pageKey,
+        request.body.adaptation === "locked",
+        nowIso,
+      );
+      const nextVariants = { ...variants, [request.params.size]: variant };
+      const saved = await db.transaction(async (tx) => {
+        const updated = await saveDraftVariants(tx, draft!.id, nextVariants, new Date(nowIso));
+        await writeAudit(tx as unknown as Database, {
+          actorUserId: session.userId,
+          action:
+            request.body.adaptation === "locked"
+              ? "template.variant.page.lock"
+              : "template.variant.page.unlock",
+          entityType: "template",
+          entityId: request.params.id,
+          requestId: request.id,
+          after: { size: request.params.size, pageKey: request.params.pageKey },
+        });
+        return updated;
+      });
+      reply.header("cache-control", "no-store");
+      return {
+        draft: versionWithDocument(saved),
+        variant: variant as unknown as Record<string, unknown>,
       };
     },
   );

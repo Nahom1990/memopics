@@ -1,3 +1,14 @@
+import {
+  basePageFingerprints,
+  createTemplateSizeVariant,
+  documentSchema,
+  ensureTemplateOriginIds,
+  markTemplateVariantReviewed,
+  templateVariantsSchema,
+  variantOutOfDatePageKeys,
+  type PhotoBookDocument,
+} from "@photobook/document";
+import { getProductRules } from "@photobook/projects";
 import type { ObjectStorage } from "@photobook/storage";
 import { templateAssets, templateVersions } from "@photobook/db/schema";
 import { and, eq } from "drizzle-orm";
@@ -291,6 +302,212 @@ describe("template package export and import", () => {
       expect(preview.assets.reused).toBe(1);
     } finally {
       await test.close();
+    }
+  }, 120_000);
+
+  it("round-trips variants and remaps every asset reference across environments", async () => {
+    const source = await createTestApp();
+    const destination = await createTestApp();
+    const sourceStorage = new MemoryStorage();
+    const destinationStorage = new MemoryStorage();
+    try {
+      const admin = await signInUser(source.database, { role: "admin", twoFactorEnabled: true });
+      const assetBytes = new TextEncoder().encode(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"><rect width="60" height="40" fill="#d97706"/></svg>',
+      );
+      await sourceStorage.putObject({
+        bucket: "luma-originals",
+        key: "template-assets/variant-package/sample.svg",
+        body: assetBytes,
+        mimeType: "image/svg+xml",
+      });
+      const [asset] = await source.database.db
+        .insert(templateAssets)
+        .values({
+          name: "Variant package sample",
+          kind: "sample_photo",
+          url: "",
+          mimeType: "image/svg+xml",
+          sizeBytes: assetBytes.byteLength,
+          widthPx: 60,
+          heightPx: 40,
+          licence: "CC0 1.0",
+          publicUse: true,
+          sanitised: true,
+          originalFilename: "sample.svg",
+          storageBucket: "luma-originals",
+          storageKey: "template-assets/variant-package/sample.svg",
+          checksumSha256: checksum(assetBytes),
+        })
+        .returning();
+      if (!asset) throw new Error("Could not create variant asset fixture.");
+
+      const created = await source.app.inject({
+        method: "POST",
+        url: "/v1/admin/templates",
+        headers: jsonHeaders(admin.cookie),
+        payload: {
+          name: "Variant package round trip",
+          slug: "variant-package-round-trip",
+          seriesSlug: "custom",
+          config: { size: "20x20", binding: "hardcover", cover: "softcover", pageCount: 24 },
+        },
+      });
+      expect(created.statusCode).toBe(201);
+      const templateId = created.json<{ id: string }>().id;
+      const updated = await source.app.inject({
+        method: "PATCH",
+        url: `/v1/admin/templates/${templateId}`,
+        headers: jsonHeaders(admin.cookie),
+        payload: {
+          assetIds: [asset.id],
+          coverAssetId: asset.id,
+          galleryAssets: [{ assetId: asset.id, alt: "Sample detail", focusX: 40, focusY: 60 }],
+        },
+      });
+      expect(updated.statusCode).toBe(200);
+
+      const [draft] = await source.database.db
+        .select()
+        .from(templateVersions)
+        .where(
+          and(eq(templateVersions.templateId, templateId), eq(templateVersions.status, "draft")),
+        );
+      if (!draft) throw new Error("Missing draft for variant package fixture.");
+      const baseDocument = ensureTemplateOriginIds(
+        documentSchema.parse(structuredClone(draft.document)),
+      );
+      baseDocument.assets[asset.id] = {
+        photoId: asset.id,
+        originalKey: "",
+        editKey: "",
+        widthPx: 60,
+        heightPx: 40,
+        templateAssetId: asset.id,
+      };
+      const coverFrame = baseDocument.cover.elements.find(
+        (element) => element.type === "photo-frame",
+      );
+      if (!coverFrame || coverFrame.type !== "photo-frame") {
+        throw new Error("Missing cover photo frame.");
+      }
+      coverFrame.photoId = asset.id;
+      coverFrame.templatePhotoSlot = {
+        orientation: "landscape",
+        role: "hero",
+        priority: 1,
+        mayBeEmpty: true,
+        samplePhotoId: asset.id,
+        sampleAssetId: asset.id,
+      };
+      const rawVariant = createTemplateSizeVariant(baseDocument, "a4", {
+        rules: getProductRules(),
+        now: "2026-12-15T00:00:00.000Z",
+      });
+      const variant = markTemplateVariantReviewed(rawVariant, baseDocument, {
+        rules: getProductRules(),
+        now: "2026-12-15T00:00:00.000Z",
+      });
+      await source.database.db
+        .update(templateVersions)
+        .set({
+          document: baseDocument as unknown as Record<string, unknown>,
+          baseSizeId: baseDocument.product.size,
+          variants: { a4: variant } as unknown as Record<string, unknown>,
+        })
+        .where(eq(templateVersions.id, draft.id));
+
+      const exported = await exportTemplatePackage(source.database.db, sourceStorage, {
+        templateIds: [templateId],
+      });
+      expect(exported.manifest.assets.map((entry) => entry.id)).toContain(asset.id);
+
+      const imported = await importTemplatePackage(destination.database.db, destinationStorage, {
+        bytes: exported.bytes,
+        conflictPolicy: "rename",
+      });
+      expect(imported.createdTemplateIds).toHaveLength(1);
+      const importedTemplateId = imported.createdTemplateIds[0]!;
+      expect(importedTemplateId).not.toBe(templateId);
+
+      const destinationAssets = await destination.database.db.select().from(templateAssets);
+      const remappedAsset = destinationAssets.find(
+        (row) => row.checksumSha256 === checksum(assetBytes),
+      );
+      if (!remappedAsset) throw new Error("Imported asset was not remapped into destination.");
+      expect(remappedAsset.id).not.toBe(asset.id);
+
+      const destAdmin = await signInUser(destination.database, {
+        role: "admin",
+        twoFactorEnabled: true,
+      });
+      const detail = await destination.app.inject({
+        method: "GET",
+        url: `/v1/admin/templates/${importedTemplateId}`,
+        headers: { cookie: destAdmin.cookie },
+      });
+      expect(detail.statusCode).toBe(200);
+      const body = detail.json<{
+        draft: { document: PhotoBookDocument; variants: Record<string, unknown> };
+      }>();
+      const importedBase = ensureTemplateOriginIds(documentSchema.parse(body.draft.document));
+      const importedVariants = templateVariantsSchema.parse(body.draft.variants);
+      expect(importedBase.projectId).toBe(`template:${importedTemplateId}`);
+      expect(importedBase.template?.id).toBe(importedTemplateId);
+      expect(importedBase.assets[asset.id]).toBeUndefined();
+      expect(importedBase.assets[remappedAsset.id]).toMatchObject({
+        photoId: remappedAsset.id,
+        templateAssetId: remappedAsset.id,
+      });
+      const importedCoverFrame = importedBase.cover.elements.find(
+        (element) => element.type === "photo-frame",
+      );
+      if (!importedCoverFrame || importedCoverFrame.type !== "photo-frame") {
+        throw new Error("Missing imported cover photo frame.");
+      }
+      expect(importedCoverFrame.photoId).toBe(remappedAsset.id);
+      expect(importedCoverFrame.templatePhotoSlot).toMatchObject({
+        samplePhotoId: remappedAsset.id,
+        sampleAssetId: remappedAsset.id,
+      });
+
+      const importedVariant = importedVariants.a4;
+      expect(importedVariant).toBeTruthy();
+      expect(importedVariant?.status).toBe("reviewed");
+      expect(importedVariant?.document.product.size).toBe("a4");
+      expect(importedVariant?.document.projectId).toBe(`template:${importedTemplateId}`);
+      expect(importedVariant?.document.template?.id).toBe(importedTemplateId);
+      expect(importedVariant?.document.assets[asset.id]).toBeUndefined();
+      expect(importedVariant?.document.assets[remappedAsset.id]).toMatchObject({
+        photoId: remappedAsset.id,
+        templateAssetId: remappedAsset.id,
+      });
+      const importedVariantCover = importedVariant?.document.cover.elements.find(
+        (element) => element.type === "photo-frame",
+      );
+      if (!importedVariantCover || importedVariantCover.type !== "photo-frame") {
+        throw new Error("Missing imported variant cover photo frame.");
+      }
+      expect(importedVariantCover.photoId).toBe(remappedAsset.id);
+      expect(importedVariantCover.templatePhotoSlot).toMatchObject({
+        samplePhotoId: remappedAsset.id,
+        sampleAssetId: remappedAsset.id,
+      });
+      const importedBaseFingerprints = basePageFingerprints(importedBase);
+      const oldFingerprints = basePageFingerprints(baseDocument);
+      for (const [pageKey, meta] of Object.entries(importedVariant?.pages ?? {})) {
+        expect(meta.baseFingerprint).toBe(importedBaseFingerprints.get(pageKey));
+        expect(importedVariant?.pages[pageKey]?.baseChanged).toBe(false);
+        expect(importedVariant?.pages[pageKey]?.needsReview).toBe(false);
+      }
+      const coverPageKey =
+        importedBase.cover.pages[0]?.sourcePageKey ?? importedBase.cover.pages[0]!.id;
+      expect(importedBaseFingerprints.get(coverPageKey)).not.toBe(
+        oldFingerprints.get(coverPageKey),
+      );
+      expect(variantOutOfDatePageKeys(importedBase, importedVariant!)).toEqual([]);
+    } finally {
+      await Promise.all([source.close(), destination.close()]);
     }
   }, 120_000);
 

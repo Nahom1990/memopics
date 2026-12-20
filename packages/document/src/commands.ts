@@ -24,6 +24,7 @@ import type {
   PhotoFrameElement,
   Product,
   QrCodeElement,
+  ResizeConstraints,
   ShapeElement,
   Spread,
   StickerElement,
@@ -31,7 +32,7 @@ import type {
   TextStyle,
   Theme,
 } from "./types";
-import { documentSchema } from "./types";
+import { documentSchema, resizeConstraintsSchema } from "./types";
 
 enablePatches();
 
@@ -77,6 +78,11 @@ export type DocumentCommand =
       }>;
     }
   | { type: "set-element-locked"; elementIds: string[]; locked: boolean }
+  | {
+      type: "set-element-resize-constraints";
+      elementIds: string[];
+      constraints: Partial<ResizeConstraints> | null;
+    }
   | {
       type: "set-template-slot";
       elementIds: string[];
@@ -501,6 +507,21 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
         } else if (command.slot === null) {
           element.templatePhotoSlot = null;
           element.templateTextSlot = null;
+        }
+      }
+      return;
+    }
+    case "set-element-resize-constraints": {
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        if (element.locked) continue;
+        if (command.constraints === null) {
+          delete element.resizeConstraints;
+        } else {
+          element.resizeConstraints = resizeConstraintsSchema.parse({
+            ...(element.resizeConstraints ?? {}),
+            ...structuredClone(command.constraints),
+          });
         }
       }
       return;
@@ -944,6 +965,7 @@ export const commandLabels: Record<DocumentCommand["type"], string> = {
   "set-element-locked": "Lock",
   "set-template-slot": "Template slot",
   "set-customer-editable": "Customer editability",
+  "set-element-resize-constraints": "Resize behaviour",
   "set-spread-template": "Spread behaviour",
   "reorder-elements": "Reorder",
   "remove-elements": "Delete",

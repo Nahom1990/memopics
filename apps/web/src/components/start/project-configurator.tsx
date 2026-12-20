@@ -33,11 +33,13 @@ export function ProjectConfigurator({
   rules,
   initialConfig,
   availability,
+  allowedSizes,
 }: {
   template: ConfiguratorTemplate & { priceFromMinor: number; currency: string };
   rules: ProductRules;
   initialConfig: ProductConfig;
   availability: Record<string, boolean>;
+  allowedSizes?: string[] | undefined;
 }) {
   const t = useCopy("start");
   const router = useRouter();
@@ -49,7 +51,8 @@ export function ProjectConfigurator({
   const bindingId = useId();
 
   const isAvailable = (sizeKey: string, bindingKey: BindingKey, coverKey: CoverKey) =>
-    availability[`${sizeKey}|${bindingKey}|${coverKey}`] ?? false;
+    (!allowedSizes || allowedSizes.includes(sizeKey)) &&
+    (availability[`${sizeKey}|${bindingKey}|${coverKey}`] ?? false);
   const baseIssues = useMemo(() => validateProductConfig(config, rules), [config, rules]);
   const selectedAvailable = isAvailable(config.size, config.binding, config.cover);
   const issues = useMemo(
@@ -72,7 +75,11 @@ export function ProjectConfigurator({
   const cover = rules.covers.find((entry) => entry.key === config.cover);
   const wrap = coverWrapMm(config, rules);
   const visibleSizes = rules.sizes
-    .filter((size) => orientationFilter === "all" || size.orientation === orientationFilter)
+    .filter(
+      (size) =>
+        (!allowedSizes || allowedSizes.includes(size.key)) &&
+        (orientationFilter === "all" || size.orientation === orientationFilter),
+    )
     .sort((left, right) => left.sortOrder - right.sortOrder);
   const maxWidth = Math.max(...rules.sizes.map((size) => size.trimWidthMm), 1);
   const maxHeight = Math.max(...rules.sizes.map((size) => size.trimHeightMm), 1);

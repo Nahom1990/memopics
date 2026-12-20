@@ -2339,6 +2339,7 @@ the fixes. Phase 6 has not started and this branch is not merged.
 
 ## Changelog
 
+- **2026-12-20** — Phase 5C Stage C and Stage D complete on `phase-5c/sizes-and-adaptation`: template size variants/statuses/origin ids/matrix/designer UI/out-of-date regeneration/offer setting, starter seeded reviewed variants, cross-environment export/import; server-validated customer/designer size-change options/context/apply endpoints, template-variant and geometric mapping, Worker path, dialog/entry points, undo/redo syncing, offline/conflict handling, `size_changed` events, docs/ADR/admin guide, unit/API/seed/e2e evidence and screenshots. Split covers remain backlog-only; Phase 6 not started.
 - **2026-12-18** — Phase 5C Stage A and Stage B complete on `phase-5c/sizes-and-adaptation`: DB-backed sizes/equipment/combinations, pure printability matrix and snapshots, admin sizes/equipment/matrix UI, `/start` orientation-filtered configurator; deterministic adaptation tiers, schema v4 resize constraints/migration, face-safe crop, spread-wide preservation, cover-spine remapping, layout `aspectFit`/`adaptLayout`, golden/property tests and 15 per-size contact sheets with attribution reports. Stage C/D and Phase 6 not started; split covers remain backlog-only.\n- **2026-12-18** — Published template storefront preview: authored spreads, fonts and signed sample photos render in the read-only flip-through; customer fill stripping and editor/share previews unchanged. Branch `phase-5b/admin-templates`.
 - **2026-12-15** — Round 4 fixes: shared undo/redo/history controls and shortcuts in customer and template editors, autosave-race and crop-drag grouping fixes, natural-aspect photo insertion and “Show full photo”, shared outer-edge clipping with off-page pre-flight guidance, editable cover spine/wrap zones, spine text and templates, admin print settings, schema v3 migration, renderer/admin docs and Round 4 unit/Playwright/screenshot evidence. Phase 6 not started and branch not merged.
 - **2026-12-13** — Template editor fixes: dialogs no longer open behind the full-screen editor, the publish acknowledgement is shown above the collapsible preflight notes, disabled slot tools explain their selection requirements, an in-editor **Tool help** dialog documents every control, and E2E coverage now exercises Save draft, Theme settings, Saved layouts, Test photos, Preflight, Versions and Publish.
@@ -2509,10 +2510,168 @@ spread-2-1`), cover spine 26 mm, spread-wide frames, rejection paths,
   (1,500 adaptations of the synthetic 2-spread sample, including fixture
   construction) took 2,119 ms — about 1.41 ms/book on this workspace; no
   network or storage I/O.
-- **Known issues / deferred:** Stage C/D not started (await explicit `continue`);
+- **Known issues / deferred (at Stage B gate):** Stage C/D were not yet started;
   split covers remain backlog-only. Extreme target aspect ratios where a
   required face cannot physically fit keep the element and report
   `face-crop-risk`/lower quality instead of claiming safety. Contact sheets are
   diagrammatic synthetic-fixture evidence, not Phase 7 print output; live
   browser smoke was not run during the audit because local app processes were
   not running.
+
+### Stage C — Template variants and admin designer UI
+
+- **Storage and versioning:** migration `0011_template_variants` adds
+  `template_versions.base_size_id` and `variants` JSONB. Base documents stay in
+  `template_versions.document`; non-base variants store target-size document,
+  status (`auto`, `reviewed`, `custom`, `unavailable`) and per-page metadata
+  (`sourcePageKey`, `adaptation: auto|locked`, needs-review/base-changed flags,
+  fingerprints/report references). Published versions remain immutable; variant
+  edits update drafts and publish with the version. Export/import packages carry
+  variants, statuses and page metadata, covered by a cross-environment
+  `template-package.test.ts` round-trip.
+- **Stable origins:** `sourcePageKey` on pages and `templateElementId`/`slotId`
+  on elements are additive optional schema-v4 fields with deterministic
+  fallback (`ensureTemplateOriginIds`/`elementOriginId`) so older snapshots and
+  generated variants map consistently without a schema-version bump.
+- **Pure variant tools:** `packages/document/src/template-variants.ts` adds
+  creation/regeneration, page lock/unlock, mark-reviewed, custom update,
+  validation/issue counts, page fingerprints and matrix row summaries. Base
+  edits mark derived variants out of date; `regenerateTemplateSizeVariant`
+  updates auto pages while keeping locked pages, and base fingerprint updates
+  clear base-modified warnings. Re-adapt page/size and generation are
+  deterministic and reject changed page/element inventory.
+- **Admin UI and API:** admin template routes expose variant read/update,
+  regenerate/re-adapt/review/lock, matrix and offer setting with same-origin/
+  role/step-up guards and audit entries. `template-editor.tsx` +
+  `template-variant-tools.tsx` add the template-size switcher, pages × sizes
+  matrix with status/auto/reviewed/locked/needs-review/issue badges, actions
+  `Generate variants`/`Generate all sizes`, `Re-adapt this page`, `Re-adapt this
+size`, `Mark reviewed`, `Lock/Unlock page`, compare with base, out-of-date
+  banner with `Update auto pages (keep locked pages)`/`Review changes`, and the
+  per-element `ResizeBehaviour` inspector with
+  `set-element-resize-constraints` command/store wiring.
+- **Offer setting:** admin-only `templates.offerAutoAdaptedSizes` is stored and
+  exposed on templates, default **off**. `templateVariantIsOffered` offers
+  `reviewed`/`custom` by default, never `unavailable`, and `auto` only when the
+  setting is on. The toggle updates optimistically and reverts on error.
+- **Seed/review evidence:** all three starter families (`travel`, `baby`,
+  `wedding`) seed published versions with base `20x20` and generated variants
+  for every enabled binding-applicable size; `a4`, `27x27`, `a5-landscape` and
+  `8x10` (plus base `20x20`) start **reviewed**, providing reviewed landscape
+  (`a5-landscape`) and square (`27x27`) sizes as asserted by
+  `packages/db/src/seed.test.ts`. Review notes: starters are padded to the
+  layflat 20-page binding minimum with text-only optional quote spreads
+  (`padStarterSpreads`), autofill honors `minPages`, and `fillTemplateDocument`
+  defaults to the base product page count. Browser review inspected the starter
+  variant editor, matrix, compare dialog, lock/unlock, mark-reviewed and offer
+  toggle at 1280/768 widths; screenshots are in
+  `docs/screenshots/phase-5c/admin-*.png`. Review fixes recorded: optimistic
+  offer-toggle state (controlled checkbox previously reverted until the API
+  responded); duplicate accessible label removed from size options; text
+  auto-grow made overflow-only with a rounded/min-height termination guard
+  after browser review found a `Maximum update depth exceeded` loop on short
+  auto-fit lines after a size change; and the size-change apply path no longer
+  forces an unnecessary save of an already-clean document, so revision
+  conflicts reach the size-change route and show its conflict message.
+
+#### Stage C verification
+
+- `packages/document/src/template-size.test.ts` covers variant statuses,
+  offering rules, lock/re-adapt/review/base-change invalidation, constraints
+  commands, mapping precedence and geometric fallback.
+- `packages/db/src/seed.test.ts` covers idempotent seed, default
+  `offerAutoAdaptedSizes=false`, complete applicable variant sets, metadata
+  validity/fingerprints and at least four reviewed sizes including landscape
+  and square for every starter family.
+- API tests include admin variant/matrix/offer routes, export/import variant
+  round-trip and 14/14 targeted admin/template/package tests (latest full suite
+  counts below).
+- Browser/admin screenshot evidence generated from the seeded isolated DB:
+  `docs/screenshots/phase-5c/admin-variants-1280.png`,
+  `admin-variant-matrix-1280.png`, `admin-variants-768.png`.
+
+### Stage D — Customer and designer mid-design size changes
+
+- **Server contract:** added `GET /v1/projects/:id/size-change/options`,
+  `GET /v1/projects/:id/size-change/context?size=` and
+  `POST /v1/projects/:id/size-change` (`size-change-service.ts`, routes,
+  schemas, OpenAPI/client regenerated). Options are restricted by enabled
+  catalog/binding rules, project binding/cover/page count, template-offered
+  variants and the printability matrix; unavailable choices carry plain-language
+  reasons. The POST accepts `{config, document?, baseRevision?}`, recomputes the
+  deterministic mapping server-side, validates any supplied candidate with
+  `validateIncomingDocument`, enforces product/page/element inventory and
+  binding/cover/page-count invariants, checks draft/unlocked state, and
+  persists document revision, project config, `project_product_configs`
+  snapshot, `size_changed` activity and `size_changed` product event in one
+  transaction. Response is `{document, revision, updatedAt, sizeChange,
+project}`; 409 uses `documentConflictSchema` with current revision/document.
+- **Mapping behavior:** template-derived books map by `sourcePageKey`/origin ids
+  into the target variant while preserving customer photo ids, crops,
+  adjustments, borders/shadows, text content/style overrides, decorations and
+  customer-added elements (constraint-mapped). Duplicated/removed spreads and
+  legacy/custom/empty-variant documents use the deterministic geometric
+  fallback. Inventory/page count is preserved; unsupported binding/page-model/
+  page-count targets are rejected.
+- **Client/editor:** added `size-change-client.ts` with pure mapping and Web
+  Worker (`size-change.worker.ts`) chosen when spreads ≥ 20 or elements ≥ 100
+  (`SIZE_CHANGE_WORKER_MIN_SPREADS=20`,
+  `SIZE_CHANGE_WORKER_MIN_ELEMENTS=100`), with direct fallback if Worker is
+  unavailable or startup fails. `editor-size-change.tsx` provides the
+  customer/designer dialog with size radios, disabled/reason states, mapping
+  mode/tier summary, preview DPI warnings, cover wrap/spine/fit summary and
+  apply/cancel; entry points are the top-bar size chip, Settings → Book size
+  (desktop/tablet) and mobile More → Book size. Apply flushes edits, blocks
+  offline/save failure with an alert, applies one undoable history milestone,
+  shows a `Size changed from …` status notice, and invalidates
+  preview/overview/preflight/thumbnails/share queries via the shared store and
+  query invalidation. Persisted undo/redo that changes product size syncs the
+  server through the validated size-change route so local history and project
+  config remain consistent.
+- **Events:** `size_changed` is added to product-event name/property schemas
+  and records source/target size/labels, `mode`, `tier`, mapped
+  template/customer element counts, flagged pages/keys, new `revision` and
+  adaptation summary; project activity gets the same payload/actor. Updated
+  `docs/product-events.md`.
+- **Browser evidence and fixes:** Phase 5C Playwright spec and isolated
+  `playwright.phase5c.config.ts` cover admin review/matrix/compare/offer,
+  customer preview/offline/apply/undo/redo/refresh/tablet/phone/chip/conflict,
+  and a 60-page custom book proving Worker use, geometric adaptation, apply,
+  persistence and reload. Screenshots:
+  `size-change-preview-1280.png`, `size-change-applied-1280.png`,
+  `size-change-tablet-768.png`, `size-change-phone-390.png`,
+  `size-change-conflict-1280.png`, `size-change-worker-1280.png`.
+  Browser-discovered fixes recorded above (auto-grow loop/min guard, clean-save
+  conflict routing, optimistic offer state) plus explicit `/A5 portrait/`
+  selector for the worker test.
+
+#### Stage D verification
+
+- `packages/document/src/template-size.test.ts` covers `changeDocumentSize`
+  mapping/customer content preservation/geometric fallback/constraints.
+- `apps/api/src/size-change.test.ts` (6 tests) covers options/context,
+  template-variant mapping, fresh starter mapping/page count, candidate and
+  inventory validation, server validation/rejections, revision conflict,
+  transaction/event/activity persistence and worker-compatible large documents.
+- `apps/web/src/lib/size-change-client.test.ts` (4 tests) covers thresholds,
+  forced Worker, direct progress, Worker success and startup fallback/errors;
+  `editor-size-change.test.tsx` (2 tests) covers warnings, disabled options,
+  apply, milestone/undo, offline, save failure and conflict; full web suite
+  covers inspector resize behaviour and store commands.
+- `tests/e2e-phase5c/sizes.spec.ts` passes 3/3 against the isolated
+  `luma_phase5c_e2e` DB after clearing stale Next dev cache; screenshots
+  regenerated. Known caveat: the Phase 5C e2e config expects an isolated DB;
+  clearing `apps/web/.next` before a cold dev-server e2e run avoids a stale
+  Fast Refresh reload loop observed locally after earlier server edits.
+
+### Full Phase 5C gate results (Stages C/D, 2026-12-20)
+
+- `pnpm format:check`, `pnpm lint`, `pnpm typecheck` (14/14 packages) pass.
+- `pnpm test` passes all packages: document 13 files/141 tests; web 25
+  files/94 tests; API 15 passed files/87 tests (3 Postgres integration tests
+  skipped); DB 7 passed/1 skipped (seed timeouts raised to 120 s for parallel
+  full-suite reliability); projects 33, config 14, ui 22, layout 9, pricing 15,
+  storage 10, auth 28, worker 14, AI 4. Previously failing duplicate size-label
+  test and isolated auto-grow/browser issues were fixed before this run.
+- `pnpm build` and `pnpm api:check` pass after the final docs/format pass;
+  split covers remain backlog-only; Phase 6 not started, branch not pushed.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   assertDocumentSize,
   createStarterDocument,
@@ -23,13 +23,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useCopy } from "@/components/client-copy";
 import {
+  changeProjectSize,
   DocumentConflictError,
   fetchDocument,
   fetchProject,
   problemMessage,
   loadPrintSettings,
   saveDocument,
+  SizeChangeConflictError,
   type ProjectDetail,
+  type ProjectSizeChangeResult,
   type SavedDocument,
 } from "@/lib/project-client";
 
@@ -42,6 +45,7 @@ import { EditorMobile } from "./editor-mobile";
 import { EditorShortcuts, useShortcutHelp } from "./editor-shortcuts";
 import { useEditorStore } from "./editor-store";
 import { EditorTools } from "./editor-tools";
+import { EditorSizeChangeDialog, EditorSizeChangeNotice } from "./editor-size-change";
 import { EditorTopBar } from "./editor-top-bar";
 import { EditorTour } from "./editor-tour";
 import { useMediaQuery } from "./use-media-query";
@@ -157,6 +161,8 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
   const needsSaveRef = useRef(false);
   const baseRevisionRef = useRef(0);
   const savingRef = useRef(false);
+  const savePromiseRef = useRef<Promise<boolean> | null>(null);
+  const serverProductConfigRef = useRef<ProductConfig | null>(null);
   const isPhone = useMediaQuery("(max-width: 767px)");
   const [shortcutsOpen, setShortcutsOpen] = useShortcutHelp();
   const bookDocument = useEditorStore((state) => state.document);
@@ -164,6 +170,9 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
   const notice = useEditorStore((state) => state.notice);
   const setSaveStatus = useEditorStore((state) => state.setSaveStatus);
   const saveRequest = useEditorStore((state) => state.saveRequest);
+  const sizeDialogOpen = useEditorStore((state) => state.sizeDialogOpen);
+  const setSizeDialogOpen = useEditorStore((state) => state.setSizeDialogOpen);
+  const queryClient = useQueryClient();
   const [conflict, setConflict] = useState<{
     remote: SavedDocument | null;
     currentRevision: number;
@@ -257,6 +266,7 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
 
     baseRevisionRef.current = baseRevision;
     needsSaveRef.current = pending;
+    serverProductConfigRef.current = project.productConfig ?? fallbackConfig;
     useEditorStore.getState().initialize(projectId, chosen, projectQuery.data?.title ?? null);
     writeLocalSnapshot(projectId, chosen, pending);
     if (!pending) setSaveStatus("saved");
@@ -271,64 +281,142 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
   ]);
 
   const flushSave = useCallback(
-    async (force = false) => {
-      if (savingRef.current) return;
-      const state = useEditorStore.getState();
-      if (!state.document || state.projectId !== projectId) return;
-      if (!force && !needsSaveRef.current && !state.history?.isDirty) return;
-      if (!navigator.onLine) {
-        needsSaveRef.current = true;
-        writeLocalSnapshot(projectId, state.document, true);
-        setSaveStatus("offline");
-        return;
-      }
+    (force = false): Promise<boolean> => {
+      const previous = savePromiseRef.current;
+      const run = async (): Promise<boolean> => {
+        if (previous) {
+          try {
+            await previous;
+          } catch {
+            // The previous save reports its own error; continue with the latest state.
+          }
+        }
+        const state = useEditorStore.getState();
+        if (!state.document || state.projectId !== projectId) return true;
+        if (!force && !needsSaveRef.current && !state.history?.isDirty) return true;
+        if (!navigator.onLine) {
+          needsSaveRef.current = true;
+          writeLocalSnapshot(projectId, state.document, true);
+          setSaveStatus("offline");
+          return false;
+        }
 
-      savingRef.current = true;
-      const snapshot = state.document;
-      setSaveStatus("saving");
-      try {
-        assertDocumentSize(snapshot);
-        const patches =
-          !needsSaveRef.current && state.history?.isDirty ? state.history.autosavePatches() : [];
-        const saved = await saveDocument({
-          projectId,
-          document: snapshot,
-          baseRevision: baseRevisionRef.current,
-          patches,
-        });
-        baseRevisionRef.current = saved.revision;
-        needsSaveRef.current = false;
-        const current = useEditorStore.getState();
-        if (current.document === snapshot) {
-          current.markSavedDocument(saved.document);
-          writeLocalSnapshot(projectId, saved.document, false);
-          setSaveStatus("saved");
-        } else {
-          // Edits landed while the request was in flight. Keep them, record the
-          // newly saved document as the patch base, and queue the next save.
-          current.markSavedBase(saved.document);
-          needsSaveRef.current = true;
-          writeLocalSnapshot(projectId, current.document ?? saved.document, true);
-          setSaveStatus(navigator.onLine ? "unsaved" : "offline");
-          if (navigator.onLine) current.requestSave();
+        savingRef.current = true;
+        const snapshot = state.document;
+        let savedOk = false;
+        setSaveStatus("saving");
+        const serverConfig = serverProductConfigRef.current;
+        const sizeChangedFromServer = Boolean(
+          serverConfig && snapshot.product.size !== serverConfig.size,
+        );
+        try {
+          assertDocumentSize(snapshot);
+          if (sizeChangedFromServer && serverConfig) {
+            // Undo/redo across a persisted size change must update the server
+            // product configuration through the validated size-change endpoint.
+            const result = await changeProjectSize(projectId, {
+              config: { ...serverConfig, size: snapshot.product.size },
+              document: snapshot,
+              baseRevision: baseRevisionRef.current,
+            });
+            baseRevisionRef.current = result.saved.revision;
+            needsSaveRef.current = false;
+            serverProductConfigRef.current = result.project.productConfig ?? {
+              ...serverConfig,
+              size: result.saved.document.product.size,
+            };
+            const current = useEditorStore.getState();
+            if (current.document === snapshot) {
+              current.markSavedDocument(result.saved.document);
+              current.setSizeChangeReview(null);
+              writeLocalSnapshot(projectId, result.saved.document, false);
+              setSaveStatus("saved");
+            } else {
+              current.markSavedBase(result.saved.document);
+              needsSaveRef.current = true;
+              writeLocalSnapshot(projectId, current.document ?? result.saved.document, true);
+              setSaveStatus(navigator.onLine ? "unsaved" : "offline");
+              if (navigator.onLine) current.requestSave();
+            }
+            queryClient.setQueryData(["document", projectId], result.saved);
+            queryClient.setQueryData(["project", projectId, "editor"], result.project);
+            void queryClient.invalidateQueries({ queryKey: ["projects"] });
+            void queryClient.invalidateQueries({ queryKey: ["project", projectId] });
+            void queryClient.invalidateQueries({ queryKey: ["project", projectId, "share"] });
+            void queryClient.invalidateQueries({ queryKey: ["project", projectId, "preview"] });
+            savedOk = true;
+          } else {
+            const patches =
+              !needsSaveRef.current && state.history?.isDirty
+                ? state.history.autosavePatches()
+                : [];
+            const saved = await saveDocument({
+              projectId,
+              document: snapshot,
+              baseRevision: baseRevisionRef.current,
+              patches,
+            });
+            baseRevisionRef.current = saved.revision;
+            needsSaveRef.current = false;
+            const current = useEditorStore.getState();
+            if (current.document === snapshot) {
+              current.markSavedDocument(saved.document);
+              writeLocalSnapshot(projectId, saved.document, false);
+              setSaveStatus("saved");
+            } else {
+              // Edits landed while the request was in flight. Keep them, record the
+              // newly saved document as the patch base, and queue the next save.
+              current.markSavedBase(saved.document);
+              needsSaveRef.current = true;
+              writeLocalSnapshot(projectId, current.document ?? saved.document, true);
+              setSaveStatus(navigator.onLine ? "unsaved" : "offline");
+              if (navigator.onLine) current.requestSave();
+            }
+            savedOk = true;
+          }
+        } catch (cause) {
+          if (cause instanceof DocumentConflictError || cause instanceof SizeChangeConflictError) {
+            setConflict({ remote: cause.remote, currentRevision: cause.currentRevision });
+            setSaveStatus("error", tRef.current("conflictMessage"));
+          } else {
+            needsSaveRef.current = true;
+            writeLocalSnapshot(projectId, useEditorStore.getState().document ?? snapshot, true);
+            setSaveStatus(
+              "error",
+              cause instanceof Error ? cause.message : tRef.current("saveError"),
+            );
+          }
+        } finally {
+          savingRef.current = false;
         }
-      } catch (cause) {
-        if (cause instanceof DocumentConflictError) {
-          setConflict({ remote: cause.remote, currentRevision: cause.currentRevision });
-          setSaveStatus("error", tRef.current("conflictMessage"));
-        } else {
-          needsSaveRef.current = true;
-          writeLocalSnapshot(projectId, useEditorStore.getState().document ?? snapshot, true);
-          setSaveStatus(
-            "error",
-            cause instanceof Error ? cause.message : tRef.current("saveError"),
-          );
-        }
-      } finally {
-        savingRef.current = false;
-      }
+        return savedOk;
+      };
+      const promise = run();
+      savePromiseRef.current = promise;
+      void promise.finally(() => {
+        if (savePromiseRef.current === promise) savePromiseRef.current = null;
+      });
+      return promise;
     },
-    [projectId, setSaveStatus],
+    [projectId, queryClient, setSaveStatus],
+  );
+
+  const handleSizeApplied = useCallback(
+    (result: ProjectSizeChangeResult) => {
+      baseRevisionRef.current = result.saved.revision;
+      needsSaveRef.current = false;
+      serverProductConfigRef.current =
+        result.project.productConfig ?? serverProductConfigRef.current;
+      writeLocalSnapshot(projectId, result.saved.document, false);
+      queryClient.setQueryData(["document", projectId], result.saved);
+      queryClient.setQueryData(["project", projectId, "editor"], result.project);
+      setSaveStatus("saved");
+      void queryClient.invalidateQueries({ queryKey: ["projects"] });
+      void queryClient.invalidateQueries({ queryKey: ["project", projectId] });
+      void queryClient.invalidateQueries({ queryKey: ["project", projectId, "share"] });
+      void queryClient.invalidateQueries({ queryKey: ["project", projectId, "preview"] });
+    },
+    [projectId, queryClient, setSaveStatus],
   );
 
   useEffect(() => {
@@ -344,7 +432,6 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
 
   useEffect(() => {
     // The request counter is an event from the editor store; flushSave owns save status changes.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (saveRequest > 0) void flushSave(true);
   }, [flushSave, saveRequest]);
 
@@ -525,102 +612,138 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
   }
 
   if (!bookDocument) return <EditorLoading label={t("preparing")} />;
-  if (isPhone) return <EditorMobile project={projectQuery.data} />;
+  if (isPhone) {
+    return (
+      <>
+        <EditorMobile project={projectQuery.data} />
+        <EditorSizeChangeDialog
+          project={projectQuery.data}
+          open={sizeDialogOpen}
+          onOpenChange={setSizeDialogOpen}
+          flushSave={flushSave}
+          getBaseRevision={() => baseRevisionRef.current}
+          onApplied={handleSizeApplied}
+        />
+        <EditorSizeChangeNotice />
+      </>
+    );
+  }
 
   return (
-    <div
-      data-editor
-      className="fixed inset-0 z-[100] grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] bg-surface-warm text-ink-950"
-    >
-      <a
-        href="#editor-canvas-host"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[110] focus:rounded-md focus:bg-surface-raised focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-lift"
+    <>
+      <div
+        data-editor
+        className="fixed inset-0 z-[100] grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] bg-surface-warm text-ink-950"
       >
-        Skip to canvas
-      </a>
-      <EditorTopBar project={projectQuery.data} />
-      {projectQuery.data.staffLocked ||
-      projectQuery.data.staffMode ||
-      projectQuery.data.lastStaffEdit ? (
-        <div
-          role="status"
-          className="border-amber-200 bg-amber-50 text-amber-950 border-b px-4 py-2 text-center text-xs font-medium"
+        <a
+          href="#editor-canvas-host"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[110] focus:rounded-md focus:bg-surface-raised focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-lift"
         >
-          {projectQuery.data.staffLocked
-            ? t("lockedNotice")
-            : projectQuery.data.staffMode
-              ? t("designerModeNotice")
-              : t("staffEditNotice", {
-                  date: new Date(projectQuery.data.lastStaffEdit?.at ?? "").toLocaleDateString(),
-                })}
+          Skip to canvas
+        </a>
+        <EditorTopBar project={projectQuery.data} />
+        {projectQuery.data.staffLocked ||
+        projectQuery.data.staffMode ||
+        projectQuery.data.lastStaffEdit ? (
+          <div
+            role="status"
+            className="border-amber-200 bg-amber-50 text-amber-950 border-b px-4 py-2 text-center text-xs font-medium"
+          >
+            {projectQuery.data.staffLocked
+              ? t("lockedNotice")
+              : projectQuery.data.staffMode
+                ? t("designerModeNotice")
+                : t("staffEditNotice", {
+                    date: new Date(projectQuery.data.lastStaffEdit?.at ?? "").toLocaleDateString(),
+                  })}
+          </div>
+        ) : null}
+        <div className="grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)]">
+          <EditorLeftRail project={projectQuery.data} />
+          <main
+            id="editor-canvas-host"
+            className="relative min-h-0 min-w-0 overflow-hidden bg-[radial-gradient(circle_at_50%_0%,#fffaf4_0%,#f4ede3_45%,#e9ddce_100%)]"
+            tabIndex={-1}
+          >
+            <EditorTools />
+            <EditorCanvas project={projectQuery.data} />
+            <EditorInspector />
+            {notice ? (
+              <div
+                role="alert"
+                className="absolute left-1/2 top-3 z-30 max-w-md -translate-x-1/2 rounded-lg border border-danger/30 bg-surface-raised px-4 py-2 text-center text-xs font-medium text-danger shadow-lift"
+                aria-live="assertive"
+              >
+                {notice}
+              </div>
+            ) : null}
+          </main>
         </div>
-      ) : null}
-      <div className="grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)]">
-        <EditorLeftRail project={projectQuery.data} />
-        <main
-          id="editor-canvas-host"
-          className="relative min-h-0 min-w-0 overflow-hidden bg-[radial-gradient(circle_at_50%_0%,#fffaf4_0%,#f4ede3_45%,#e9ddce_100%)]"
-          tabIndex={-1}
-        >
-          <EditorTools />
-          <EditorCanvas project={projectQuery.data} />
-          <EditorInspector />
-          {notice ? (
-            <div
-              role="alert"
-              className="absolute left-1/2 top-3 z-30 max-w-md -translate-x-1/2 rounded-lg border border-danger/30 bg-surface-raised px-4 py-2 text-center text-xs font-medium text-danger shadow-lift"
-              aria-live="assertive"
-            >
-              {notice}
-            </div>
-          ) : null}
-        </main>
-      </div>
-      <EditorBottomBar project={projectQuery.data} />
-      <EditorShortcuts open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
-      <EditorTour enabled={Boolean(bookDocument)} />
-      <p className="sr-only" aria-live="polite">
-        {saveStatus === "saved" ? t("saved") : saveStatus === "saving" ? t("saving") : t("unsaved")}
-      </p>
+        <EditorBottomBar project={projectQuery.data} />
+        <EditorShortcuts open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+        <EditorTour enabled={Boolean(bookDocument)} />
+        <p className="sr-only" aria-live="polite">
+          {saveStatus === "saved"
+            ? t("saved")
+            : saveStatus === "saving"
+              ? t("saving")
+              : t("unsaved")}
+        </p>
 
-      <Dialog open={Boolean(conflict)} onOpenChange={(open) => !open && setConflict(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("conflictTitle")}</DialogTitle>
-            <DialogDescription>{t("conflictBody")}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={!conflict?.remote}
-              onClick={() => {
-                if (!conflict?.remote) return;
-                baseRevisionRef.current = conflict.remote.revision;
-                needsSaveRef.current = false;
-                useEditorStore.getState().replaceDocumentFromServer(conflict.remote.document);
-                writeLocalSnapshot(projectId, conflict.remote.document, false);
-                setConflict(null);
-                setSaveStatus("saved");
-              }}
-            >
-              {t("reloadRemote")}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                if (!conflict) return;
-                baseRevisionRef.current = conflict.currentRevision;
-                needsSaveRef.current = true;
-                setConflict(null);
-                void flushSave(true);
-              }}
-            >
-              {t("keepMine")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+        <Dialog open={Boolean(conflict)} onOpenChange={(open) => !open && setConflict(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t("conflictTitle")}</DialogTitle>
+              <DialogDescription>{t("conflictBody")}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={!conflict?.remote}
+                onClick={() => {
+                  if (!conflict?.remote) return;
+                  baseRevisionRef.current = conflict.remote.revision;
+                  needsSaveRef.current = false;
+                  serverProductConfigRef.current = {
+                    size: conflict.remote.document.product.size,
+                    binding: conflict.remote.document.product.binding,
+                    cover: conflict.remote.document.product.coverType,
+                    pageCount: conflict.remote.document.product.pageCount,
+                  };
+                  useEditorStore.getState().replaceDocumentFromServer(conflict.remote.document);
+                  writeLocalSnapshot(projectId, conflict.remote.document, false);
+                  setConflict(null);
+                  setSaveStatus("saved");
+                }}
+              >
+                {t("reloadRemote")}
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  if (!conflict) return;
+                  baseRevisionRef.current = conflict.currentRevision;
+                  needsSaveRef.current = true;
+                  setConflict(null);
+                  void flushSave(true);
+                }}
+              >
+                {t("keepMine")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+      <EditorSizeChangeDialog
+        project={projectQuery.data}
+        open={sizeDialogOpen}
+        onOpenChange={setSizeDialogOpen}
+        flushSave={flushSave}
+        getBaseRevision={() => baseRevisionRef.current}
+        onApplied={handleSizeApplied}
+      />
+      <EditorSizeChangeNotice />
+    </>
   );
 }

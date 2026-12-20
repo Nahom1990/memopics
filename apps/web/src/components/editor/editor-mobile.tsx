@@ -1,5 +1,6 @@
 "use client";
 
+import { getSize } from "@photobook/projects";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -22,6 +23,7 @@ import {
   PaletteIcon,
   PlusIcon,
   RedoIcon,
+  SettingsIcon,
   StickerIcon,
   TemplateIcon,
   TextIcon,
@@ -89,7 +91,9 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
-  const [preflightOpen, setPreflightOpen] = useState(false);
+  const preflightOpen = useEditorStore((state) => state.preflightOpen);
+  const setPreflightOpen = useEditorStore((state) => state.setPreflightOpen);
+  const setSizeDialogOpen = useEditorStore((state) => state.setSizeDialogOpen);
   const [shortcutsOpen, setShortcutsOpen] = useShortcutHelp();
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -199,6 +203,20 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
                   : t("unsaved")}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => setSizeDialogOpen(true)}
+          disabled={project.status !== "draft" || project.staffLocked}
+          aria-label="Change book size"
+          title="Change book size"
+          className="inline-flex h-9 max-w-20 shrink-0 items-center rounded-full border border-line bg-surface-muted px-2 text-[10px] font-semibold text-ink-800 disabled:opacity-60"
+        >
+          <span className="truncate">
+            {document
+              ? (document.product.sizeLabel ?? getSize(document.product.size).label)
+              : "Size"}
+          </span>
+        </button>
         <button
           type="button"
           onClick={undo}
@@ -492,6 +510,20 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
                     className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800"
                   >
                     <StickerIcon className="h-4 w-4" /> {t("stickers")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={project.status !== "draft" || project.staffLocked}
+                    onClick={() => {
+                      setSheet(null);
+                      setSizeDialogOpen(true);
+                    }}
+                    className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800 disabled:opacity-60"
+                  >
+                    <SettingsIcon className="h-4 w-4" /> Book size:{" "}
+                    {document
+                      ? (document.product.sizeLabel ?? getSize(document.product.size).label)
+                      : "—"}
                   </button>
                   <button
                     ref={overviewButtonRef}

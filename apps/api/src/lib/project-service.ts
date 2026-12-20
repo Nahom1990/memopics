@@ -1,4 +1,11 @@
-import { fillTemplateDocument, type PhotoBookDocument } from "@photobook/document";
+import {
+  documentSchema,
+  ensureTemplateOriginIds,
+  fillTemplateDocument,
+  templateVariantIsOffered,
+  templateVariantsSchema,
+  type TemplateVariants,
+} from "@photobook/document";
 import { defaultProductConfig, productConfigSchema, type ProductConfig } from "@photobook/projects";
 import type { Database, Photo, Project, ProjectProductConfig, Template } from "@photobook/db";
 import {
@@ -276,6 +283,8 @@ export async function createProject(
         id: string;
         version: number;
         document: Record<string, unknown>;
+        baseSizeId: string;
+        variants: Record<string, unknown>;
       }
     | undefined;
   if (input.templateSlug) {
@@ -290,6 +299,8 @@ export async function createProject(
         id: templateVersions.id,
         version: templateVersions.version,
         document: templateVersions.document,
+        baseSizeId: templateVersions.baseSizeId,
+        variants: templateVersions.variants,
       })
       .from(templateVersions)
       .where(
@@ -329,17 +340,32 @@ export async function createProject(
     });
 
     if (templateVersion) {
-      const started = fillTemplateDocument(
-        templateVersion.document as unknown as PhotoBookDocument,
-        {
-          projectId: project.id,
-          title,
-          config: parsed,
-          photos: [],
-          templateVersion: templateVersion.version,
-          mode: (input.autoFill ?? true) ? "auto" : "manual",
-        },
-      );
+      const baseDocument = ensureTemplateOriginIds(documentSchema.parse(templateVersion.document));
+      const parsedVariants = templateVariantsSchema.safeParse(templateVersion.variants ?? {});
+      const variants: TemplateVariants = parsedVariants.success ? parsedVariants.data : {};
+      const baseSizeId = templateVersion.baseSizeId ?? baseDocument.product.size;
+      let templateDocument = baseDocument;
+      if (parsed.size !== baseSizeId) {
+        const variant = variants[parsed.size];
+        if (
+          !variant ||
+          !templateVariantIsOffered(variant, template?.offerAutoAdaptedSizes ?? false)
+        ) {
+          throw new HttpError(
+            400,
+            "This template is not available in that size yet. Choose another offered size or template.",
+          );
+        }
+        templateDocument = ensureTemplateOriginIds(variant.document);
+      }
+      const started = fillTemplateDocument(templateDocument, {
+        projectId: project.id,
+        title,
+        config: parsed,
+        photos: [],
+        templateVersion: templateVersion.version,
+        mode: (input.autoFill ?? true) ? "auto" : "manual",
+      });
       const [document] = await tx
         .insert(documents)
         .values({

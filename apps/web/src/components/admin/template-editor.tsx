@@ -50,11 +50,15 @@ import {
   rollbackAdminTemplate,
   saveAdminTemplateDraft,
   submitAdminTemplate,
+  updateAdminTemplate,
   type AdminTemplateDetail,
+  type AdminTemplateVariants,
   type AdminTemplateVersion,
+  type AdminTemplateVersionDocument,
   type TemplateAsset,
 } from "@/lib/admin-template-api";
 import { TemplateSamplePanel } from "./template-sample-panel";
+import { TemplateVariantTools } from "./template-variant-tools";
 
 const tabs: Array<{ id: EditorPanel; label: string; Icon: typeof LayoutIcon }> = [
   { id: "images", label: "Images", Icon: ImagesIcon },
@@ -79,6 +83,33 @@ function initialDocument(template: AdminTemplateDetail): PhotoBookDocument | nul
   } catch {
     return null;
   }
+}
+
+function initialBaseDocument(template: AdminTemplateDetail): PhotoBookDocument | null {
+  const source = template.draft?.document ?? template.published?.document;
+  if (!source) return null;
+  try {
+    return migrateDocument(source);
+  } catch {
+    return null;
+  }
+}
+
+function initialVariants(template: AdminTemplateDetail): AdminTemplateVariants {
+  const source = template.draft?.variants ?? template.published?.variants ?? {};
+  const result: AdminTemplateVariants = {};
+  for (const [key, variant] of Object.entries(source)) {
+    try {
+      result[key] = {
+        ...variant,
+        document: migrateDocument(variant.document),
+        pages: { ...variant.pages },
+      };
+    } catch {
+      // A corrupt variant is ignored and can be regenerated.
+    }
+  }
+  return result;
 }
 
 function fakeProject(
@@ -228,18 +259,85 @@ export function TemplateEditor({
   const [publishedVersion, setPublishedVersion] = useState<AdminTemplateVersion | null>(
     template.publishedVersion,
   );
+  const baseDocRef = useRef<PhotoBookDocument | null>(null);
+  const variantsRef = useRef<AdminTemplateVariants>({});
+  const [baseDocumentView, setBaseDocumentView] = useState<PhotoBookDocument | null>(
+    () => initialBaseDocument(template) ?? initialDocument(template),
+  );
+  const [variantMap, setVariantMap] = useState<AdminTemplateVariants>({});
+  const [baseSizeId, setBaseSizeId] = useState("20x20");
+  const [activeSize, setActiveSize] = useState("20x20");
+  const activeSizeRef = useRef("20x20");
+  const baseSizeIdRef = useRef("20x20");
+  const [offerAutoAdaptedSizes, setOfferAutoAdaptedSizes] = useState(
+    template.offerAutoAdaptedSizes ?? false,
+  );
 
   useEffect(() => {
     if (initialized.current) return;
     const initial = initialDocument(template);
     if (!initial) return;
+    const base = initialBaseDocument(template) ?? initial;
+    const variants = initialVariants(template);
+    const sourceVersion = template.draft ?? template.published;
+    const initialBaseSize =
+      sourceVersion?.baseSizeId ??
+      base.product.size ??
+      template.draft?.document.product.size ??
+      "20x20";
     initialized.current = true;
+    baseDocRef.current = base;
+    variantsRef.current = variants;
+    activeSizeRef.current = initialBaseSize;
+    baseSizeIdRef.current = initialBaseSize;
     useEditorStore.getState().initialize(template.id, initial, template.name);
     useEditorStore.getState().setPanel("layouts");
     // The store is initialized once; this flips the local readiness gate.
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    setVariantMap(variants);
+    setBaseSizeId(initialBaseSize);
+    setActiveSize(initialBaseSize);
+    setOfferAutoAdaptedSizes(template.offerAutoAdaptedSizes ?? false);
     setReady(true);
   }, [template]);
+
+  function captureActiveDocument(): void {
+    const current = useEditorStore.getState().document;
+    if (!current) return;
+    if (activeSizeRef.current === baseSizeIdRef.current) {
+      baseDocRef.current = current;
+      setBaseDocumentView(current);
+    } else {
+      const existing = variantsRef.current[activeSizeRef.current];
+      if (existing) {
+        variantsRef.current = {
+          ...variantsRef.current,
+          [activeSizeRef.current]: { ...existing, document: current },
+        };
+      }
+    }
+  }
+
+  function applyServerDraft(
+    draft: AdminTemplateVersionDocument,
+    options: { applySize?: string } = {},
+  ): void {
+    baseDocRef.current = draft.document;
+    setBaseDocumentView(draft.document);
+    const nextVariants = initialVariants({
+      ...template,
+      draft,
+    });
+    variantsRef.current = nextVariants;
+    setVariantMap(nextVariants);
+    if (options.applySize && options.applySize !== baseSizeIdRef.current) {
+      const variant = nextVariants[options.applySize];
+      if (variant && activeSizeRef.current === options.applySize) {
+        useEditorStore.getState().replaceDocumentFromServer(variant.document);
+        setSaveStatus("saved");
+      }
+    }
+  }
 
   useEffect(() => {
     const root = globalThis.document.documentElement;
@@ -250,42 +348,96 @@ export function TemplateEditor({
   }, []);
 
   const saveNow = useCallback(
-    async (force = false) => {
+    async (force = false): Promise<boolean> => {
       const state = useEditorStore.getState();
-      if (!state.document || saving.current) return;
-      if (!force && state.saveStatus !== "unsaved") return;
+      if (!state.document || saving.current) return false;
+      if (!force && state.saveStatus !== "unsaved") return true;
       saving.current = true;
       const snapshot = state.document;
+      const snapshotSize = activeSizeRef.current;
+      const snapshotBase = baseDocRef.current ?? snapshot;
+      const snapshotVariants = { ...variantsRef.current };
+      if (snapshotSize === baseSizeIdRef.current) {
+        baseDocRef.current = snapshot;
+      } else if (snapshotVariants[snapshotSize]) {
+        snapshotVariants[snapshotSize] = {
+          ...snapshotVariants[snapshotSize]!,
+          document: snapshot,
+        };
+      }
       setSaveStatus("saving");
       try {
-        const saved = await saveAdminTemplateDraft(template.id, snapshot);
+        const saved = await saveAdminTemplateDraft(
+          template.id,
+          snapshotSize === baseSizeIdRef.current ? snapshot : snapshotBase,
+          {
+            baseSizeId: baseSizeIdRef.current,
+            variants: snapshotVariants,
+          },
+        );
+        baseDocRef.current = saved.document;
+        setBaseDocumentView(saved.document);
+        const nextVariants = initialVariants({ ...template, draft: saved });
+        variantsRef.current = nextVariants;
+        setVariantMap(nextVariants);
         const current = useEditorStore.getState();
+        const savedActive =
+          snapshotSize === baseSizeIdRef.current
+            ? saved.document
+            : (saved.variants?.[snapshotSize]?.document ?? snapshot);
         if (current.document === snapshot) {
-          current.markSavedDocument(saved.document);
+          current.markSavedDocument(savedActive);
           setSaveStatus("saved");
         } else {
           // Preserve edits made during the request and save them against the
           // version that just completed.
-          current.markSavedBase(saved.document);
+          current.markSavedBase(savedActive);
           setSaveStatus("unsaved");
         }
         setMessage(`Draft v${saved.version} saved`);
-        setVersions((current) =>
-          current.some((entry) => entry.id === saved.id)
-            ? current.map((entry) => (entry.id === saved.id ? saved : entry))
-            : [saved, ...current],
+        setVersions((currentVersions) =>
+          currentVersions.some((entry) => entry.id === saved.id)
+            ? currentVersions.map((entry) => (entry.id === saved.id ? saved : entry))
+            : [saved, ...currentVersions],
         );
+        return true;
       } catch (cause) {
         setSaveStatus(
           "error",
           cause instanceof Error ? cause.message : "Could not save the template draft.",
         );
         setMessage(cause instanceof Error ? cause.message : "Could not save the template draft.");
+        return false;
       } finally {
         saving.current = false;
       }
     },
-    [setSaveStatus, template.id],
+    [setSaveStatus, template],
+  );
+
+  const switchActiveSize = useCallback(
+    async (sizeKey: string) => {
+      if (sizeKey === activeSizeRef.current) return;
+      const state = useEditorStore.getState();
+      if (state.saveStatus === "unsaved") {
+        const saved = await saveNow(true);
+        if (!saved) return;
+      }
+      captureActiveDocument();
+      const target =
+        sizeKey === baseSizeIdRef.current
+          ? baseDocRef.current
+          : (variantsRef.current[sizeKey]?.document ?? null);
+      if (!target) {
+        setMessage(`Generate the ${sizeKey} variant before editing it.`);
+        return;
+      }
+      activeSizeRef.current = sizeKey;
+      setActiveSize(sizeKey);
+      useEditorStore.getState().replaceDocumentFromServer(target);
+      setSaveStatus("saved");
+    },
+    [saveNow, setSaveStatus],
   );
 
   useEffect(() => {
@@ -334,10 +486,14 @@ export function TemplateEditor({
     setBusy(true);
     setPublishError(null);
     try {
-      await saveNow(true);
+      const saved = await saveNow(true);
+      if (!saved) throw new Error("Save the draft before publishing.");
       const summary = changeSummary.trim();
       const result = await publishAdminTemplate(template.id, {
-        document: useEditorStore.getState().document ?? document,
+        document: baseDocRef.current ?? useEditorStore.getState().document ?? document,
+        baseSizeId: baseSizeIdRef.current,
+        variants: variantsRef.current,
+        offerAutoAdaptedSizes,
         ...(summary ? { changeSummary: summary } : {}),
         acknowledgeWarnings: acknowledge,
       });
@@ -513,6 +669,40 @@ export function TemplateEditor({
       </header>
 
       <div className="flex min-h-0 min-w-0 flex-col">
+        <TemplateVariantTools
+          templateId={template.id}
+          role={role}
+          baseSizeId={baseSizeId}
+          activeSize={activeSize}
+          baseDocument={baseDocumentView ?? document}
+          variants={variantMap}
+          offerAutoAdaptedSizes={offerAutoAdaptedSizes}
+          saveCurrent={async () => {
+            captureActiveDocument();
+            const ok = await saveNow(true);
+            if (!ok) throw new Error("Could not save the current draft before updating variants.");
+          }}
+          onDraft={applyServerDraft}
+          onSwitchSize={switchActiveSize}
+          onOfferAutoAdaptedSizesChange={async (value) => {
+            const previous = offerAutoAdaptedSizes;
+            setOfferAutoAdaptedSizes(value);
+            try {
+              const updated = await updateAdminTemplate(template.id, {
+                offerAutoAdaptedSizes: value,
+              });
+              setOfferAutoAdaptedSizes(updated.offerAutoAdaptedSizes ?? value);
+              setMessage(
+                value
+                  ? "Auto-adapted sizes will be offered to customers."
+                  : "Only reviewed and custom sizes are offered to customers.",
+              );
+            } catch (error) {
+              setOfferAutoAdaptedSizes(previous);
+              throw error;
+            }
+          }}
+        />
         <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-raised px-3 py-1.5">
           <span
             className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500"
@@ -712,7 +902,7 @@ export function TemplateEditor({
           >
             <EditorTools />
             <EditorCanvas project={project} />
-            <EditorInspector />
+            <EditorInspector templateMode />
             {message ? (
               <div
                 role="status"

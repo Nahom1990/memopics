@@ -1,4 +1,4 @@
-import { coverWrapMm } from "@photobook/projects";
+import { coverWrapMm, getBinding, getProductRules } from "@photobook/projects";
 
 import { createId, photoElement, textElement } from "./commands";
 import { createSpread } from "./create";
@@ -783,6 +783,60 @@ function weddingSpreads(document: PhotoBookDocument): Spread[] {
   return spreads;
 }
 
+const starterNotes = [
+  "Some places stay with you long after the road has turned home.",
+  "The smallest moments become the stories we tell most often.",
+  "Write the thing you never want to forget.",
+  "A pause between chapters, kept open for another memory.",
+  "The light changed, and for a second the whole day belonged to you.",
+  "There is always room for one more photograph and one more line.",
+];
+
+function padStarterSpreads(document: PhotoBookDocument, spreads: Spread[]): void {
+  const rules = getProductRules();
+  const bindingLimit =
+    document.product.bindingLimits?.[document.product.binding]?.minPages ??
+    getBinding(document.product.binding, rules).minPages;
+  let pages = spreads.reduce((total, spread) => total + spread.pages.length, 0);
+  let noteIndex = 0;
+  while (pages < bindingLimit) {
+    const spread = makeSpread(document, "quote");
+    const accent = document.theme.accentColors[0] ?? "#e6c47a";
+    spread.background = { type: "color", color: "#f6f0e6", opacity: 1 };
+    const left = regionsFor(document, 0).safe;
+    addText(
+      spread,
+      { ...left, y: 48, h: 82 },
+      starterNotes[noteIndex % starterNotes.length]!,
+      "Memory note",
+      {
+        fontFamily: document.theme.fontPairing.display,
+        fontSizePt: 20,
+        weight: 500,
+        color: document.theme.textStyles?.title?.color ?? "#2f2a27",
+        lineHeight: 1.2,
+      },
+    );
+    addText(
+      spread,
+      { x: left.x, y: left.y + 150, w: left.w, h: 12 },
+      "A note from your story",
+      "Memory note label",
+      {
+        fontFamily: document.theme.fontPairing.body,
+        fontSizePt: 8,
+        weight: 600,
+        color: accent,
+        letterSpacingPt: 1.2,
+      },
+    );
+    finishSpread(spread, { optional: true });
+    spreads.push(spread);
+    pages += spread.pages.length;
+    noteIndex += 1;
+  }
+}
+
 /**
  * Replaces the generated starter layout with a polished, varied book for the
  * three launch collections. Photos remain empty slots; the fill engine places
@@ -799,6 +853,7 @@ export function composeStarterTemplate(
       : kind === "baby"
         ? babySpreads(document)
         : weddingSpreads(document);
+  padStarterSpreads(document, document.spreads);
   document.product.pageCount = document.spreads.reduce(
     (total, spread) => total + spread.pages.length,
     0,

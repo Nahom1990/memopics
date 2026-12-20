@@ -717,7 +717,11 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
     (element: TextElement, heightMm: number) => {
       if (!element.style.autoFit) return;
       if (Math.abs(heightMm - element.h) <= 0.35) return;
-      updateText(element.id, { h: Math.max(4, Math.round(heightMm * 10) / 10) });
+      const nextHeight = Math.max(4, Math.round(heightMm * 10) / 10);
+      // Text boxes have a 4 mm minimum. Stop once the rounded target matches the
+      // current height so short lines cannot keep re-issuing the same update.
+      if (Math.abs(nextHeight - element.h) < 0.05) return;
+      updateText(element.id, { h: nextHeight });
     },
     [updateText],
   );

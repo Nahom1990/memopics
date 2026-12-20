@@ -56,10 +56,12 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
   const historyItems = useEditorStore((state) => state.historyItems);
   const jumpToHistory = useEditorStore((state) => state.jumpToHistory);
   const requestSave = useEditorStore((state) => state.requestSave);
+  const preflightOpen = useEditorStore((state) => state.preflightOpen);
+  const setPreflightOpen = useEditorStore((state) => state.setPreflightOpen);
+  const setSizeDialogOpen = useEditorStore((state) => state.setSizeDialogOpen);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [preflightOpen, setPreflightOpen] = useState(false);
 
   const price = useMemo(
     () =>
@@ -131,6 +133,30 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
       >
         <HistoryIcon className="h-4 w-4" />
       </Button>
+
+      <button
+        type="button"
+        onClick={() => setSizeDialogOpen(true)}
+        disabled={project.status !== "draft" || project.staffLocked}
+        aria-label="Change book size"
+        title={
+          project.status !== "draft"
+            ? "Archived books cannot change size."
+            : project.staffLocked
+              ? "A designer has locked this book while reviewing it."
+              : "Change book size"
+        }
+        className="inline-flex h-9 max-w-36 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface-muted px-2.5 text-[11px] font-semibold text-ink-800 hover:bg-surface-raised disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <span className="truncate">
+          {document
+            ? (document.product.sizeLabel ?? getSize(document.product.size).label)
+            : "Book size"}
+        </span>
+        <span aria-hidden className="text-ink-500">
+          ▾
+        </span>
+      </button>
 
       <div className="ml-1 hidden min-w-0 flex-1 lg:block">
         <p className="truncate font-serif text-base font-semibold text-ink-950">{project.title}</p>
@@ -410,7 +436,36 @@ function SettingsDialog({
         <dd className="font-medium text-ink-950">{project.template?.name ?? "Custom book"}</dd>
         <dt className="text-ink-500">{t("size")}</dt>
         <dd className="font-medium text-ink-950">
-          {product ? (product.sizeLabel ?? getSize(product.size).label) : "—"}
+          <span className="flex flex-wrap items-center gap-2">
+            <span>{product ? (product.sizeLabel ?? getSize(product.size).label) : "—"}</span>
+            <button
+              type="button"
+              disabled={project.status !== "draft" || project.staffLocked}
+              title={
+                project.status !== "draft"
+                  ? "Archived books cannot change size."
+                  : project.staffLocked
+                    ? "A designer has locked this book while reviewing it."
+                    : "Change book size"
+              }
+              onClick={() => {
+                onOpenChange(false);
+                useEditorStore.getState().setSizeDialogOpen(true);
+              }}
+              className="rounded-md border border-line bg-surface-raised px-2 py-1 text-[11px] font-semibold text-ink-800 hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Change book size
+            </button>
+          </span>
+          {project.status !== "draft" ? (
+            <span className="mt-1 block text-[10px] font-normal text-ink-500">
+              Archived books cannot change size.
+            </span>
+          ) : project.staffLocked ? (
+            <span className="mt-1 block text-[10px] font-normal text-ink-500">
+              A designer has locked this book while reviewing it.
+            </span>
+          ) : null}
         </dd>
         <dt className="text-ink-500">{t("binding")}</dt>
         <dd className="font-medium text-ink-950">

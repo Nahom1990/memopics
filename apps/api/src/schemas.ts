@@ -75,6 +75,7 @@ export const templateSummarySchema = z.object({
   currency: z.string(),
   priceFormatted: z.string(),
   isCustom: z.boolean(),
+  availableSizes: z.array(z.object({ key: z.string(), label: z.string() })).default([]),
   series: groupRefSchema,
   groups: z.array(groupRefSchema),
 });
@@ -319,6 +320,79 @@ export const documentResponseSchema = z.object({
   updatedAt: z.string(),
 });
 
+export const sizeChangePayloadSchema = z.object({
+  fromSize: z.string(),
+  toSize: z.string(),
+  fromLabel: z.string(),
+  toLabel: z.string(),
+  mode: z.enum(["template-variant", "geometric"]),
+  tier: z.string().nullable(),
+  mappedTemplateElements: z.number().int(),
+  mappedCustomerElements: z.number().int(),
+  flaggedPages: z.number().int(),
+  flaggedPageKeys: z.array(z.string()).default([]),
+  revision: z.number().int(),
+  adaptation: z.object({
+    status: z.enum(["adapted", "rejected"]),
+    tier: z.enum(["uniform", "constraint", "relayout"]).nullable(),
+    quality: z.object({
+      score: z.number(),
+      label: z.enum(["excellent", "good", "fair", "poor"]),
+      errors: z.number().int(),
+      warnings: z.number().int(),
+      info: z.number().int(),
+    }),
+    issueCount: z.number().int(),
+    issues: z.array(
+      z.object({
+        code: z.string(),
+        severity: z.string(),
+        message: z.string(),
+        path: z.string(),
+        elementId: z.string().optional(),
+        spreadId: z.string().optional(),
+      }),
+    ),
+  }),
+});
+
+export const sizeChangeResponseSchema = documentResponseSchema.extend({
+  project: projectDetailSchema,
+  sizeChange: sizeChangePayloadSchema,
+});
+
+export const projectSizeOptionSchema = z.object({
+  sizeKey: z.string(),
+  label: z.string(),
+  orientation: z.enum(["portrait", "landscape", "square"]),
+  trimWidthMm: z.number(),
+  trimHeightMm: z.number(),
+  current: z.boolean(),
+  available: z.boolean(),
+  offered: z.boolean(),
+  reason: z.string().nullable(),
+});
+
+export const projectSizeOptionsResponseSchema = z.object({
+  projectId: z.string(),
+  baseSizeId: z.string(),
+  currentSize: z.string(),
+  binding: z.string(),
+  coverType: z.string(),
+  pageCount: z.number().int(),
+  options: z.array(projectSizeOptionSchema),
+});
+
+export const projectSizeChangeContextResponseSchema = z.object({
+  projectId: z.string(),
+  targetSize: z.string(),
+  currentSize: z.string(),
+  baseSizeId: z.string(),
+  sourceVariantDocument: z.record(z.string(), z.unknown()).nullable(),
+  targetVariantDocument: z.record(z.string(), z.unknown()).nullable(),
+  targetVariantFlaggedPageKeys: z.array(z.string()),
+});
+
 export const documentConflictSchema = problemSchema.extend({
   currentRevision: z.number().int().min(0),
   document: z.record(z.string(), z.unknown()).nullable(),
@@ -423,6 +497,7 @@ export const productEventNameSchema = z.enum([
   "preflight_fixed",
   "adjustment_used",
   "share_link_created",
+  "size_changed",
 ]);
 
 export const productEventBodySchema = z.object({
@@ -437,6 +512,12 @@ export const productEventBodySchema = z.object({
       fixed: z.boolean().optional(),
       pageCount: z.number().int().min(1).max(500).optional(),
       durationMs: z.number().int().min(0).max(86_400_000).optional(),
+      fromSize: z.string().max(80).optional(),
+      toSize: z.string().max(80).optional(),
+      mode: z.enum(["template-variant", "geometric"]).optional(),
+      tier: z.string().max(40).nullable().optional(),
+      flaggedPages: z.number().int().min(0).max(500).optional(),
+      revision: z.number().int().min(0).optional(),
     })
     .strict()
     .default({}),

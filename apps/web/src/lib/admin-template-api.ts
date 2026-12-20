@@ -1,5 +1,86 @@
 import { migrateDocument, type PhotoBookDocument } from "@photobook/document";
 
+export type TemplateVariantStatus = "auto" | "reviewed" | "custom" | "unavailable";
+export type TemplateVariantAdaptation = "auto" | "locked";
+
+export interface TemplateVariantPageMeta {
+  sourcePageKey?: string;
+  adaptation?: TemplateVariantAdaptation;
+  tier?: "uniform" | "constraint" | "relayout";
+  needsReview?: boolean;
+  baseChanged?: boolean;
+  issueCount?: number;
+  report?: unknown;
+  [key: string]: unknown;
+}
+
+export interface TemplateSizeVariant {
+  sizeKey: string;
+  status: TemplateVariantStatus;
+  document: PhotoBookDocument;
+  pages: Record<string, TemplateVariantPageMeta>;
+  report?: unknown;
+  createdAt?: string;
+  updatedAt?: string;
+  [key: string]: unknown;
+}
+
+export type AdminTemplateVariants = Record<string, TemplateSizeVariant>;
+
+export interface TemplateVariantMatrixCell {
+  sizeKey: string;
+  status: "auto" | "reviewed" | "custom" | "unavailable" | "missing" | "locked" | "needs_review";
+  adaptation: TemplateVariantAdaptation | null;
+  needsReview: boolean;
+  baseChanged: boolean;
+  issueCount: number;
+  tier: "uniform" | "constraint" | "relayout" | null;
+}
+
+export interface TemplateVariantMatrixRow {
+  spreadId: string;
+  spreadLabel: string;
+  pageKey: string;
+  isCover: boolean;
+  cells: TemplateVariantMatrixCell[];
+}
+
+export interface TemplateVariantMatrixColumn {
+  sizeKey: string;
+  label: string;
+  enabled: boolean;
+  bindingAllowed: boolean;
+  printable: boolean;
+  inHouse: boolean;
+  readyToGenerate: boolean;
+  needsSetup: string[];
+  row: {
+    sizeKey: string;
+    status: TemplateVariantStatus | "missing";
+    hasVariant: boolean;
+    needsReviewCount: number;
+    lockedCount: number;
+    baseChangedCount: number;
+    issueCount: number;
+    pageCount: number;
+    outOfDatePageKeys: string[];
+    variantCriticalIssues: number;
+    variantWarningIssues: number;
+    offered: boolean;
+  };
+}
+
+export interface TemplateVariantMatrix {
+  templateId: string;
+  baseSizeId: string;
+  offerAutoAdaptedSizes: boolean;
+  binding: string;
+  cover: string;
+  pageCount: number;
+  columns: TemplateVariantMatrixColumn[];
+  rows: TemplateVariantMatrixRow[];
+}
+
 import { publicEnv } from "@/env.public";
 
 export interface AdminTemplateVersion {
@@ -13,6 +94,11 @@ export interface AdminTemplateVersion {
   createdBy: string | null;
   publishedBy: string | null;
   previewAssets?: Array<Record<string, unknown>>;
+  baseSizeId?: string;
+  variantSummary?: Record<
+    string,
+    { status: TemplateVariantStatus; pageCount: number; needsReview: number; locked: number }
+  >;
   diff?: AdminVersionDiff | null;
 }
 
@@ -32,6 +118,7 @@ export interface AdminVersionDiff {
 
 export interface AdminTemplateVersionDocument extends AdminTemplateVersion {
   document: PhotoBookDocument;
+  variants?: AdminTemplateVariants;
 }
 
 export interface TemplateGalleryAsset {
@@ -63,6 +150,7 @@ export interface AdminTemplateSummary {
   gallery: string[];
   availableSizes: string[];
   availableBindings: string[];
+  offerAutoAdaptedSizes?: boolean;
   minPages: number;
   maxPages: number;
   translationKey: string | null;
@@ -430,15 +518,53 @@ async function request<T>(
   return body as T;
 }
 
+function hydrateVariants(value: unknown): AdminTemplateVariants {
+  if (!value || typeof value !== "object") return {};
+  const result: AdminTemplateVariants = {};
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!raw || typeof raw !== "object") continue;
+    const entry = raw as Record<string, unknown>;
+    if (!entry.document || typeof entry.document !== "object") continue;
+    let document: PhotoBookDocument;
+    try {
+      document = migrateDocument(entry.document);
+    } catch {
+      continue;
+    }
+    const pages =
+      entry.pages && typeof entry.pages === "object"
+        ? (entry.pages as Record<string, TemplateVariantPageMeta>)
+        : {};
+    result[key] = {
+      ...entry,
+      sizeKey: typeof entry.sizeKey === "string" ? entry.sizeKey : key,
+      status:
+        entry.status === "reviewed" || entry.status === "custom" || entry.status === "unavailable"
+          ? entry.status
+          : "auto",
+      document,
+      pages,
+    };
+  }
+  return result;
+}
+
+function hydrateVersionDocument(
+  version: AdminTemplateVersionDocument | null | undefined,
+): AdminTemplateVersionDocument | null {
+  if (!version) return null;
+  return {
+    ...version,
+    document: migrateDocument(version.document),
+    variants: hydrateVariants(version.variants),
+  };
+}
+
 function hydrateTemplate(detail: AdminTemplateDetail): AdminTemplateDetail {
   return {
     ...detail,
-    draft: detail.draft
-      ? { ...detail.draft, document: migrateDocument(detail.draft.document) }
-      : null,
-    published: detail.published
-      ? { ...detail.published, document: migrateDocument(detail.published.document) }
-      : null,
+    draft: hydrateVersionDocument(detail.draft),
+    published: hydrateVersionDocument(detail.published),
   };
 }
 
@@ -519,6 +645,7 @@ export async function updateAdminTemplate(
     featured?: boolean;
     translationKey?: string | null;
     assetIds?: string[];
+    offerAutoAdaptedSizes?: boolean;
   },
 ): Promise<AdminTemplateDetail> {
   return hydrateTemplate(
@@ -532,12 +659,117 @@ export async function updateAdminTemplate(
 export async function saveAdminTemplateDraft(
   id: string,
   document: PhotoBookDocument,
+  options: { baseSizeId?: string; variants?: AdminTemplateVariants } = {},
 ): Promise<AdminTemplateVersionDocument> {
   const result = await request<{ draft: AdminTemplateVersionDocument }>(
     `/v1/admin/templates/${id}/draft`,
-    { method: "PUT", body: { document } },
+    {
+      method: "PUT",
+      body: {
+        document,
+        ...(options.baseSizeId ? { baseSizeId: options.baseSizeId } : {}),
+        ...(options.variants
+          ? {
+              variants: Object.fromEntries(
+                Object.entries(options.variants).map(([key, variant]) => [
+                  key,
+                  {
+                    ...variant,
+                    document: variant.document,
+                  },
+                ]),
+              ),
+            }
+          : {}),
+      },
+    },
   );
-  return { ...result.draft, document: migrateDocument(result.draft.document) };
+  return hydrateVersionDocument(result.draft)!;
+}
+
+export async function fetchTemplateVariantMatrix(id: string): Promise<TemplateVariantMatrix> {
+  return request<TemplateVariantMatrix>(`/v1/admin/templates/${id}/variant-matrix`);
+}
+
+export async function generateTemplateVariants(
+  id: string,
+  input: { sizes?: string[]; all?: boolean } = {},
+): Promise<{
+  draft: AdminTemplateVersionDocument;
+  generated: string[];
+  skipped: Array<{ sizeKey: string; reason: string }>;
+}> {
+  const result = await request<{
+    draft: AdminTemplateVersionDocument;
+    generated: string[];
+    skipped: Array<{ sizeKey: string; reason: string }>;
+  }>(`/v1/admin/templates/${id}/variants/generate`, {
+    method: "POST",
+    body: input,
+  });
+  return { ...result, draft: hydrateVersionDocument(result.draft)! };
+}
+
+export async function patchAdminTemplateVariant(
+  id: string,
+  size: string,
+  input: {
+    document?: PhotoBookDocument;
+    status?: TemplateVariantStatus;
+    pages?: Record<string, { adaptation?: TemplateVariantAdaptation }>;
+  },
+): Promise<{ draft: AdminTemplateVersionDocument; variant: TemplateSizeVariant }> {
+  const result = await request<{
+    draft: AdminTemplateVersionDocument;
+    variant: Record<string, unknown>;
+  }>(`/v1/admin/templates/${id}/variants/${encodeURIComponent(size)}`, {
+    method: "PATCH",
+    body: input,
+  });
+  const draft = hydrateVersionDocument(result.draft)!;
+  return {
+    draft,
+    variant: draft.variants?.[size] ?? hydrateVariants({ [size]: result.variant })[size]!,
+  };
+}
+
+export async function adaptAdminTemplateVariant(
+  id: string,
+  size: string,
+  pageKey?: string,
+): Promise<{ draft: AdminTemplateVersionDocument; variant: TemplateSizeVariant }> {
+  const result = await request<{
+    draft: AdminTemplateVersionDocument;
+    variant: Record<string, unknown>;
+  }>(`/v1/admin/templates/${id}/variants/${encodeURIComponent(size)}/adapt`, {
+    method: "POST",
+    body: pageKey ? { pageKey } : {},
+  });
+  const draft = hydrateVersionDocument(result.draft)!;
+  return {
+    draft,
+    variant: draft.variants?.[size] ?? hydrateVariants({ [size]: result.variant })[size]!,
+  };
+}
+
+export async function setAdminTemplateVariantPageLock(
+  id: string,
+  size: string,
+  pageKey: string,
+  adaptation: TemplateVariantAdaptation,
+): Promise<{ draft: AdminTemplateVersionDocument; variant: TemplateSizeVariant }> {
+  const result = await request<{
+    draft: AdminTemplateVersionDocument;
+    variant: Record<string, unknown>;
+  }>(
+    `/v1/admin/templates/${id}/variants/${encodeURIComponent(size)}/pages/${encodeURIComponent(pageKey)}`,
+    { method: "PATCH", body: { adaptation } },
+  );
+  const draft = hydrateVersionDocument(result.draft)!;
+  return {
+    draft,
+    variant: draft.variants?.[size] ?? hydrateVariants({ [size]: result.variant })[size]!,
+  };
 }
 
 export async function submitAdminTemplate(id: string, note?: string) {
@@ -551,6 +783,9 @@ export async function publishAdminTemplate(
   id: string,
   input: {
     document?: PhotoBookDocument;
+    baseSizeId?: string;
+    variants?: AdminTemplateVariants;
+    offerAutoAdaptedSizes?: boolean;
     changeSummary?: string;
     acknowledgeWarnings?: boolean;
   },

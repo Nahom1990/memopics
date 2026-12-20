@@ -23,6 +23,7 @@ import {
   type PhotoBookDocument,
   type PhotoFrameElement,
   type QrCodeElement,
+  type ResizeConstraints,
   type ShapeElement,
   type Spread,
   type StickerElement,
@@ -48,6 +49,25 @@ export type EditorPanel =
 export type EditorView = { kind: "cover" } | { kind: "interior"; index: number };
 export type SaveStatus = "saved" | "saving" | "unsaved" | "offline" | "error";
 export type LayoutTarget = PageTarget | CoverTarget | "all";
+
+export interface SizeChangeFlaggedPage {
+  pageKey: string;
+  label: string;
+  spreadId: string | null;
+  pageIndex?: number;
+}
+
+export interface SizeChangeReviewState {
+  summary: string;
+  fromSize: string;
+  toSize: string;
+  fromLabel: string;
+  toLabel: string;
+  mode: "template-variant" | "geometric";
+  tier: string | null;
+  flaggedPages: SizeChangeFlaggedPage[];
+  flaggedPageKeys: string[];
+}
 
 export interface PhotoAssetInput {
   id?: string;
@@ -96,6 +116,9 @@ interface EditorStore {
   previewLowQuality: boolean;
   adjustmentPreview: { elementIds: string[]; adjustments: Partial<PhotoAdjustments> } | null;
   cropDraft: { elementId: string; crop: Crop } | null;
+  preflightOpen: boolean;
+  sizeDialogOpen: boolean;
+  sizeChangeReview: SizeChangeReviewState | null;
   initialize(projectId: string, document: PhotoBookDocument, title?: string | null): void;
   execute(command: DocumentCommand, label?: string): boolean;
   replaceDocument(document: PhotoBookDocument, label: string): boolean;
@@ -160,6 +183,10 @@ interface EditorStore {
     patch: Partial<Pick<QrCodeElement, "url" | "foreground" | "background" | "opacity">>,
   ): void;
   setOpacity(elementIds: string[], opacity: number): void;
+  setElementResizeConstraints(
+    elementIds: string[],
+    constraints: Partial<ResizeConstraints> | null,
+  ): void;
   applyAdjustments(scope: "photo" | "page" | "all", adjustments: Partial<PhotoAdjustments>): void;
   applyCrop(scope: "photo" | "page" | "all", crop: Partial<Crop>): void;
   setAccentColors(colors: string[]): void;
@@ -198,6 +225,9 @@ interface EditorStore {
     preview: { elementIds: string[]; adjustments: Partial<PhotoAdjustments> } | null,
   ): void;
   setCropDraft(draft: { elementId: string; crop: Crop } | null): void;
+  setPreflightOpen(open: boolean): void;
+  setSizeDialogOpen(open: boolean): void;
+  setSizeChangeReview(review: SizeChangeReviewState | null): void;
 }
 
 function allElementIds(document: PhotoBookDocument | null): Set<string> {
@@ -415,6 +445,9 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   previewLowQuality: false,
   adjustmentPreview: null,
   cropDraft: null,
+  preflightOpen: false,
+  sizeDialogOpen: false,
+  sizeChangeReview: null,
 
   initialize(projectId, document, title = null) {
     set({
@@ -436,8 +469,22 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       saveMessage: null,
       notice: null,
       saveRequest: 0,
+      preflightOpen: false,
+      sizeDialogOpen: false,
+      sizeChangeReview: null,
+      adjustmentPreview: null,
+      cropDraft: null,
       mobile: get().mobile,
     });
+  },
+  setPreflightOpen(open) {
+    set({ preflightOpen: open });
+  },
+  setSizeDialogOpen(open) {
+    set({ sizeDialogOpen: open });
+  },
+  setSizeChangeReview(review) {
+    set({ sizeChangeReview: review });
   },
 
   execute(command, label) {
@@ -1035,6 +1082,12 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   setOpacity(elementIds, opacity) {
     get().execute({ type: "set-element-opacity", elementIds, opacity });
   },
+  setElementResizeConstraints(elementIds, constraints) {
+    const state = get();
+    if (!state.document || elementIds.length === 0) return;
+    state.execute({ type: "set-element-resize-constraints", elementIds, constraints });
+  },
+
   applyAdjustments(scope, adjustments) {
     const state = get();
     if (!state.document) return;

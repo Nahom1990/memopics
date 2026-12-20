@@ -261,6 +261,195 @@ export async function saveDocument(input: {
   return readDocumentResponse(response);
 }
 
+export interface ProjectSizeOption {
+  sizeKey: string;
+  label: string;
+  orientation: "portrait" | "landscape" | "square";
+  trimWidthMm: number;
+  trimHeightMm: number;
+  current: boolean;
+  available: boolean;
+  offered: boolean;
+  reason: string | null;
+}
+
+export interface ProjectSizeOptions {
+  projectId: string;
+  baseSizeId: string;
+  currentSize: string;
+  binding: string;
+  coverType: string;
+  pageCount: number;
+  options: ProjectSizeOption[];
+}
+
+export interface ProjectSizeChangeContext {
+  projectId: string;
+  targetSize: string;
+  currentSize: string;
+  baseSizeId: string;
+  sourceVariantDocument: PhotoBookDocument | null;
+  targetVariantDocument: PhotoBookDocument | null;
+  targetVariantFlaggedPageKeys: string[];
+}
+
+export interface SizeChangePayload {
+  fromSize: string;
+  toSize: string;
+  fromLabel: string;
+  toLabel: string;
+  mode: "template-variant" | "geometric";
+  tier: string | null;
+  mappedTemplateElements: number;
+  mappedCustomerElements: number;
+  flaggedPages: number;
+  flaggedPageKeys: string[];
+  revision: number;
+  adaptation: {
+    status: "adapted" | "rejected";
+    tier: "uniform" | "constraint" | "relayout" | null;
+    quality: {
+      score: number;
+      label: "excellent" | "good" | "fair" | "poor";
+      errors: number;
+      warnings: number;
+      info: number;
+    };
+    issueCount: number;
+    issues: Array<{
+      code: string;
+      severity: string;
+      message: string;
+      path: string;
+      elementId?: string;
+      spreadId?: string;
+    }>;
+  };
+}
+
+export interface ProjectSizeChangeResult {
+  saved: SavedDocument;
+  project: ProjectDetail;
+  sizeChange: SizeChangePayload;
+}
+
+export class SizeChangeConflictError extends Error {
+  readonly currentRevision: number;
+  readonly remote: SavedDocument | null;
+
+  constructor(currentRevision: number, remote: SavedDocument | null) {
+    super("The book changed in another tab or device. Reload before changing size.");
+    this.name = "SizeChangeConflictError";
+    this.currentRevision = currentRevision;
+    this.remote = remote;
+  }
+}
+
+export async function fetchProjectSizeOptions(projectId: string): Promise<ProjectSizeOptions> {
+  const response = await fetch(apiUrl(`/v1/projects/${projectId}/size-change/options`), {
+    credentials: "include",
+    headers: { accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => null)) as Problem | null;
+    throw new Error(problemMessage(problem, "We could not load the available book sizes."));
+  }
+  return (await response.json()) as ProjectSizeOptions;
+}
+
+export async function fetchProjectSizeChangeContext(
+  projectId: string,
+  size: string,
+): Promise<ProjectSizeChangeContext> {
+  const response = await fetch(
+    apiUrl(`/v1/projects/${projectId}/size-change/context?size=${encodeURIComponent(size)}`),
+    {
+      credentials: "include",
+      headers: { accept: "application/json" },
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => null)) as Problem | null;
+    throw new Error(problemMessage(problem, "We could not prepare the size change."));
+  }
+  const body = (await response.json()) as ProjectSizeChangeContext & {
+    sourceVariantDocument?: unknown;
+    targetVariantDocument?: unknown;
+  };
+  return {
+    ...body,
+    sourceVariantDocument: body.sourceVariantDocument
+      ? migrateDocument(body.sourceVariantDocument)
+      : null,
+    targetVariantDocument: body.targetVariantDocument
+      ? migrateDocument(body.targetVariantDocument)
+      : null,
+  };
+}
+
+export async function changeProjectSize(
+  projectId: string,
+  input: {
+    config: ProductConfig;
+    document?: PhotoBookDocument;
+    baseRevision?: number;
+  },
+): Promise<ProjectSizeChangeResult> {
+  const response = await fetch(apiUrl(`/v1/projects/${projectId}/size-change`), {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      accept: "application/json",
+      "content-type": "application/json",
+      ...(input.baseRevision !== undefined ? { "if-match": String(input.baseRevision) } : {}),
+    },
+    body: JSON.stringify({
+      config: input.config,
+      ...(input.document ? { document: input.document } : {}),
+      ...(input.baseRevision !== undefined ? { baseRevision: input.baseRevision } : {}),
+    }),
+  });
+  if (response.status === 409) {
+    const body = (await response.json().catch(() => null)) as
+      (Problem & { currentRevision?: number; document?: unknown }) | null;
+    const remote = body?.document
+      ? {
+          document: migrateDocument(body.document),
+          revision: body.currentRevision ?? 0,
+          updatedAt: new Date().toISOString(),
+        }
+      : null;
+    if (body?.currentRevision !== undefined) {
+      throw new SizeChangeConflictError(body.currentRevision, remote);
+    }
+  }
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => null)) as Problem | null;
+    throw new Error(problemMessage(problem, "We could not change the book size."));
+  }
+  const body = (await response.json()) as {
+    document?: unknown;
+    revision?: number;
+    updatedAt?: string;
+    project?: ProjectDetail;
+    sizeChange?: SizeChangePayload;
+  };
+  if (!body.document || typeof body.revision !== "number" || !body.project || !body.sizeChange) {
+    throw new Error("The server returned an incomplete size change.");
+  }
+  return {
+    saved: {
+      document: migrateDocument(body.document),
+      revision: body.revision,
+      updatedAt: body.updatedAt ?? new Date().toISOString(),
+    },
+    project: body.project,
+    sizeChange: body.sizeChange,
+  };
+}
+
 export async function fetchProjectPhotos(projectId: string): Promise<ProjectPhoto[]> {
   const { data, error, response } = await browserApi.GET("/v1/projects/{id}/photos", {
     params: { path: { id: projectId } },
@@ -504,7 +693,8 @@ export type ProductEventName =
   | "preflight_shown"
   | "preflight_fixed"
   | "adjustment_used"
-  | "share_link_created";
+  | "share_link_created"
+  | "size_changed";
 
 export interface ProductEventProperties {
   rating?: "useful" | "not_useful";
@@ -515,6 +705,12 @@ export interface ProductEventProperties {
   fixed?: boolean;
   pageCount?: number;
   durationMs?: number;
+  fromSize?: string;
+  toSize?: string;
+  mode?: "template-variant" | "geometric";
+  tier?: string | null;
+  flaggedPages?: number;
+  revision?: number;
 }
 
 /** Fire-and-forget first-party event. Never blocks the editor. */

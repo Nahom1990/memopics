@@ -543,6 +543,7 @@ function TextNode({
   color: string;
 }) {
   const interactive = Boolean(handlers?.onPointerDown);
+  const onAutoGrow = handlers?.onAutoGrow;
   const selected = chrome?.selectedIds?.has(element.id) ?? false;
   const [hovered, setHovered] = useState(false);
   const [overflow, setOverflow] = useState(false);
@@ -567,11 +568,12 @@ function TextNode({
       const clipped = naturalHeightMm > element.h + 0.35;
       setOverflow(clipped && !element.style.autoFit);
       if (
+        clipped &&
         element.style.autoFit &&
-        handlers?.onAutoGrow &&
+        onAutoGrow &&
         Math.abs(naturalHeightMm - element.h) > 0.35
       ) {
-        handlers.onAutoGrow(element, naturalHeightMm);
+        onAutoGrow(element, naturalHeightMm);
       }
     };
     measure();
@@ -589,7 +591,7 @@ function TextNode({
     element.style.lineHeight,
     element.style.letterSpacingPt,
     element.style.weight,
-    handlers,
+    onAutoGrow,
     interactive,
     scale,
   ]);

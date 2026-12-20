@@ -344,6 +344,8 @@ export const templates = pgTable(
     gallery: jsonb("gallery").$type<unknown[]>().default([]).notNull(),
     availableSizes: jsonb("available_sizes").$type<unknown[]>().default([]).notNull(),
     availableBindings: jsonb("available_bindings").$type<unknown[]>().default([]).notNull(),
+    /** Offer auto-adapted size variants in the storefront; off by default. */
+    offerAutoAdaptedSizes: boolean("offer_auto_adapted_sizes").default(false).notNull(),
     minPages: integer("min_pages").default(4).notNull(),
     maxPages: integer("max_pages").default(400).notNull(),
     featured: boolean("featured").default(false).notNull(),
@@ -393,6 +395,10 @@ export const templateVersions = pgTable(
     version: integer("version").notNull(),
     status: templateVersionStatusEnum("status").default("draft").notNull(),
     document: jsonb("document").$type<Record<string, unknown>>().notNull(),
+    /** Base catalog size key whose document is stored in `document`. */
+    baseSizeId: text("base_size_id").default("20x20").notNull(),
+    /** Map of sizeKey -> validated TemplateSizeVariant (document + page metadata). */
+    variants: jsonb("variants").$type<Record<string, unknown>>().default({}).notNull(),
     changeSummary: text("change_summary"),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     publishedBy: uuid("published_by").references(() => users.id, { onDelete: "set null" }),

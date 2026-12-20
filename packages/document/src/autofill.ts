@@ -168,6 +168,7 @@ function syncProductPageCount(document: PhotoBookDocument): void {
 function repeatSpreadsForPhotos(
   document: PhotoBookDocument,
   photos: AutofillPhoto[],
+  minPages = 0,
 ): { duplicated: number; removed: number } {
   let slots = collectSlots(document).length;
   let duplicated = 0;
@@ -195,13 +196,18 @@ function repeatSpreadsForPhotos(
   let removed = 0;
   if (photos.length < slots) {
     const minInterior = 1;
+    const minPageCount = Math.max(0, minPages);
+    let pages = pageTotal(document);
     for (let index = document.spreads.length - 1; index >= 0; index -= 1) {
       if (document.spreads.length <= minInterior) break;
       const spread = document.spreads[index]!;
       if (!spread.optional) continue;
+      const removedPages = spread.pages.length;
+      if (pages - removedPages < minPageCount) continue;
       const removedSlots = collectSpreadSlots(spread);
       if (slots - removedSlots < photos.length) continue;
       document.spreads.splice(index, 1);
+      pages -= removedPages;
       slots -= removedSlots;
       removed += 1;
       if (slots <= photos.length) break;
@@ -334,7 +340,7 @@ export function autofillDocument(
     warnings.push({ code: "no-photos", message: "No ready photos are available to place." });
   }
 
-  const repeat = repeatSpreadsForPhotos(document, chronological);
+  const repeat = repeatSpreadsForPhotos(document, chronological, options.minPages);
   const slots = collectSlots(document);
   const used = new Set<string>();
   const assets: Record<string, Asset> = {};
