@@ -11,11 +11,11 @@ import {
 } from "@photobook/db/schema";
 import {
   changeDocumentSize,
-  documentSchema,
   ensureTemplateOriginIds,
+  migrateDocument,
+  migrateTemplateVariants,
   SizeChangeError,
   templateVariantIsOffered,
-  templateVariantsSchema,
   type AdaptationReport,
   type PhotoBookDocument,
   type SizeChangeMode,
@@ -112,8 +112,7 @@ export interface ChangeProjectSizeResult {
 }
 
 function parseVariants(value: unknown): Record<string, TemplateSizeVariant> {
-  const parsed = templateVariantsSchema.safeParse(value ?? {});
-  return parsed.success ? parsed.data : {};
+  return migrateTemplateVariants(value);
 }
 
 /** Phase 8 order hooks may tighten this check once books can be ordered. */
@@ -168,7 +167,7 @@ async function loadSizeResources(db: Database, projectId: string): Promise<Loade
     if (version && template) {
       hasTemplateVersion = true;
       templateOfferAutoAdaptedSizes = template.offerAutoAdaptedSizes;
-      baseDocument = ensureTemplateOriginIds(documentSchema.parse(version.document));
+      baseDocument = ensureTemplateOriginIds(migrateDocument(version.document));
       baseSizeId = version.baseSizeId ?? baseDocument.product.size;
       variants = parseVariants(version.variants);
     }
@@ -424,7 +423,7 @@ export async function changeProjectSize(
       .limit(1);
     if (version && template) {
       templateId = template.id;
-      const baseDocument = ensureTemplateOriginIds(documentSchema.parse(version.document));
+      const baseDocument = ensureTemplateOriginIds(migrateDocument(version.document));
       templateBaseSizeId = version.baseSizeId ?? baseDocument.product.size;
       const variants = parseVariants(version.variants);
       const hasVariantCatalog = Object.keys(variants).length > 0;

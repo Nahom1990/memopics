@@ -110,7 +110,7 @@ function ShareLinks({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="z-[60] max-h-[86vh] w-[min(94vw,560px)] overflow-y-auto">
+      <DialogContent className="max-h-[86vh] w-[min(94vw,560px)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("shareTitle")}</DialogTitle>
           <DialogDescription>{t("shareBody")}</DialogDescription>

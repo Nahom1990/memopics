@@ -1,8 +1,8 @@
 import {
   computePrintabilityMatrix,
   matrixKey,
+  migrateTemplateVariants,
   templateVariantIsOffered,
-  templateVariantsSchema,
 } from "@photobook/document";
 import { formatMoney } from "@photobook/pricing";
 import type { Database } from "@photobook/db";
@@ -98,8 +98,7 @@ function offeredSizesForVersion(
   const baseSizeId = version.baseSizeId ?? document.product?.size ?? "20x20";
   const binding = document.product?.binding ?? "";
   const cover = document.product?.coverType ?? "";
-  const parsedVariants = templateVariantsSchema.safeParse(version.variants ?? {});
-  const variants = parsedVariants.success ? parsedVariants.data : {};
+  const variants = migrateTemplateVariants(version.variants);
   const matrix = computePrintabilityMatrix(offerState.rules);
   const keys = [baseSizeId];
   for (const [sizeKey, variant] of Object.entries(variants)) {

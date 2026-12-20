@@ -1,7 +1,37 @@
-import { photos } from "@photobook/db/schema";
+import {
+  documentSchema,
+  migrateTemplateVariants,
+  type PhotoBookDocument,
+} from "@photobook/document";
+import { photos, templates, templateVersions } from "@photobook/db/schema";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { createTestApp, signInUser, type TestApp } from "./test-helpers";
+
+function downgradeTemplateDocumentToV3(document: Record<string, unknown>): Record<string, unknown> {
+  const legacy = structuredClone(document);
+  legacy.schemaVersion = 3;
+  const cover = legacy.cover as { elements?: Array<Record<string, unknown>> } | undefined;
+  const spreads = Array.isArray(legacy.spreads)
+    ? (legacy.spreads as Array<{ elements?: Array<Record<string, unknown>> }>)
+    : [];
+  for (const spread of [cover, ...spreads]) {
+    for (const element of spread?.elements ?? []) {
+      delete element.resizeConstraints;
+    }
+  }
+  return legacy;
+}
+
+function legacyConfig(document: PhotoBookDocument["product"]) {
+  return {
+    size: document.size,
+    binding: document.binding,
+    cover: document.coverType,
+    pageCount: document.pageCount,
+  };
+}
 
 function guestToken(response: { headers: Record<string, unknown> }): string {
   const header = response.headers["set-cookie"];
@@ -201,6 +231,84 @@ describe("projects and uploads authorization", () => {
         headers: { cookie: user.cookie },
       });
       expect(detail.statusCode).toBe(200);
+    } finally {
+      await test.close();
+    }
+  });
+
+  it("creates projects from template documents persisted under an older schema version", async () => {
+    const test = await createTestApp();
+    try {
+      const [template] = await test.database.db
+        .select()
+        .from(templates)
+        .where(eq(templates.slug, "wanderlight-travel"))
+        .limit(1);
+      if (!template) throw new Error("Missing wanderlight-travel template");
+      const [version] = await test.database.db
+        .select()
+        .from(templateVersions)
+        .where(eq(templateVersions.templateId, template.id))
+        .limit(1);
+      if (!version) throw new Error("Missing template version");
+      const baseDocument = documentSchema.parse(version.document);
+      const variants = migrateTemplateVariants(version.variants);
+      const reviewedSize = ["a5-landscape", "8x10", "a4"].find(
+        (sizeKey) => variants[sizeKey]?.status === "reviewed",
+      );
+      if (!reviewedSize) throw new Error("Missing reviewed size variant");
+      const targetVariant = variants[reviewedSize]!;
+      const legacyVariants = structuredClone(version.variants) as Record<
+        string,
+        Record<string, unknown>
+      >;
+      const legacyVariant = legacyVariants[reviewedSize];
+      if (!legacyVariant) throw new Error("Missing stored reviewed variant");
+      legacyVariants[reviewedSize] = {
+        ...legacyVariant,
+        document: downgradeTemplateDocumentToV3(
+          targetVariant.document as unknown as Record<string, unknown>,
+        ),
+      };
+      await test.database.db
+        .update(templateVersions)
+        .set({
+          document: downgradeTemplateDocumentToV3(version.document),
+          variants: legacyVariants,
+        })
+        .where(eq(templateVersions.id, version.id));
+
+      const baseResponse = await test.app.inject({
+        method: "POST",
+        url: "/v1/projects",
+        headers: { "idempotency-key": `legacy-base-${crypto.randomUUID()}` },
+        payload: {
+          templateSlug: template.slug,
+          title: template.name,
+          config: legacyConfig(baseDocument.product),
+        },
+      });
+      expect(baseResponse.statusCode).toBe(201);
+
+      const variantResponse = await test.app.inject({
+        method: "POST",
+        url: "/v1/projects",
+        headers: { "idempotency-key": `legacy-variant-${crypto.randomUUID()}` },
+        payload: {
+          templateSlug: template.slug,
+          title: template.name,
+          config: legacyConfig(targetVariant.document.product),
+        },
+      });
+      expect(variantResponse.statusCode).toBe(201);
+
+      const saved = await test.app.inject({
+        method: "GET",
+        url: `/v1/projects/${variantResponse.json<{ id: string }>().id}/document`,
+        headers: { cookie: `luma_guest=${guestToken(variantResponse)}` },
+      });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json<{ document: { schemaVersion: number } }>().document.schemaVersion).toBe(4);
     } finally {
       await test.close();
     }

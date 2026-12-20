@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { AdaptationReport } from "./adaptation";
 import { adaptDocumentToConfig } from "./adaptation";
 import { validateTemplateDocument, type TemplateValidationIssue } from "./template";
+import { migrateDocument } from "./migrations";
 import {
   documentSchema,
   type DocumentElement,
@@ -117,6 +118,30 @@ export type TemplateSizeVariant = z.infer<typeof templateSizeVariantSchema>;
 
 export const templateVariantsSchema = z.record(z.string(), templateSizeVariantSchema);
 export type TemplateVariants = z.infer<typeof templateVariantsSchema>;
+
+/**
+ * Validate persisted template variants after migrating any legacy document
+ * schema versions. Returns an empty map when the stored value is malformed,
+ * matching the tolerant behaviour used by catalog and project creation.
+ */
+export function migrateTemplateVariants(value: unknown): TemplateVariants {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const variants: TemplateVariants = {};
+  for (const [sizeKey, entry] of Object.entries(value)) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return {};
+    const variant = entry as Record<string, unknown>;
+    let document: PhotoBookDocument;
+    try {
+      document = migrateDocument(variant.document);
+    } catch {
+      return {};
+    }
+    const parsed = templateSizeVariantSchema.safeParse({ ...variant, document });
+    if (!parsed.success) return {};
+    variants[sizeKey] = parsed.data;
+  }
+  return variants;
+}
 
 export interface TemplateVariantMatrixRow {
   sizeKey: string;

@@ -1,8 +1,8 @@
 import type { Database } from "@photobook/db";
 import {
   basePageFingerprints,
-  documentSchema,
   ensureTemplateOriginIds,
+  migrateDocument,
   templateVariantsSchema,
   validateTemplateSizeVariant,
   type PhotoBookDocument,
@@ -844,9 +844,9 @@ export async function importTemplatePackage(
       };
       if (documentRecord.template) documentRecord.template.id = created.id;
       documentRecord.projectId = `template:${created.id}`;
-      const parsedBaseDocument = ensureTemplateOriginIds(documentSchema.parse(document));
+      const parsedBaseDocument = ensureTemplateOriginIds(migrateDocument(document));
       const importedBaseDocument = parsedBaseDocument as unknown as Record<string, unknown>;
-      const oldBaseFingerprints = basePageFingerprints(documentSchema.parse(payload.document));
+      const oldBaseFingerprints = basePageFingerprints(migrateDocument(payload.document));
       const newBaseFingerprints = basePageFingerprints(parsedBaseDocument);
       const parsedVariants = templateVariantsSchema.safeParse(payload.variants ?? {});
       if (!parsedVariants.success) {
@@ -876,7 +876,7 @@ export async function importTemplatePackage(
         }
         variantRecord.projectId = `template:${created.id}`;
         const mappedDocument = ensureTemplateOriginIds(
-          documentSchema.parse(remappedVariant) as PhotoBookDocument,
+          migrateDocument(remappedVariant) as PhotoBookDocument,
         );
         const mappedPages = Object.fromEntries(
           Object.entries(variant.pages).map(([pageKey, meta]) => {

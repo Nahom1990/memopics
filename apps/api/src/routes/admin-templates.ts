@@ -23,6 +23,8 @@ import {
   lockTemplateVariantPage,
   markTemplateVariantReviewed,
   matrixKey,
+  migrateDocument,
+  migrateTemplateVariants,
   readaptTemplateVariantPage,
   regenerateTemplateSizeVariant,
   setTemplateVariantStatus,
@@ -259,8 +261,7 @@ function iso(value: Date | null): string | null {
 }
 
 function parseStoredVariants(value: unknown): TemplateVariants {
-  const parsed = templateVariantsSchema.safeParse(value ?? {});
-  return parsed.success ? parsed.data : {};
+  return migrateTemplateVariants(value);
 }
 
 function variantSummaryMap(variants: TemplateVariants) {
@@ -306,10 +307,11 @@ function versionSummary(row: typeof templateVersions.$inferSelect) {
 }
 
 function parsedStoredDocument(document: Record<string, unknown>): Record<string, unknown> {
-  const parsed = documentSchema.safeParse(document);
-  return parsed.success
-    ? (ensureTemplateOriginIds(parsed.data) as unknown as Record<string, unknown>)
-    : document;
+  try {
+    return ensureTemplateOriginIds(migrateDocument(document)) as unknown as Record<string, unknown>;
+  } catch {
+    return document;
+  }
 }
 
 function versionWithDocument(row: typeof templateVersions.$inferSelect) {
@@ -2247,7 +2249,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       const document = request.body.document
         ? await assertTemplateDocument(request.body.document, source.template.id)
-        : documentSchema.parse(version!.document);
+        : migrateDocument(version!.document);
       const photos = Array.from({ length: request.body.photoCount }, (_, index) => {
         const landscape =
           request.body.orientation === "landscape" ||
@@ -2552,7 +2554,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       const version = draft ?? loaded.versions.find((entry) => entry.status === "published");
       if (!version)
         throw new HttpError(404, "Template has no version to build a variant matrix from.");
-      const baseDocument = ensureTemplateOriginIds(documentSchema.parse(version.document));
+      const baseDocument = ensureTemplateOriginIds(migrateDocument(version.document));
       const variants = parseStoredVariants(version.variants);
       const state = await loadPrintOfferState(db);
       const matrix = computePrintabilityMatrix(state.rules);
@@ -2727,7 +2729,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       const session = await resolvePrivilegedSession(request, db);
       const { draft } = await loadVariantDraft(db, request.params.id);
       const state = await loadPrintOfferState(db);
-      const baseDocument = ensureTemplateOriginIds(documentSchema.parse(draft!.document));
+      const baseDocument = ensureTemplateOriginIds(migrateDocument(draft!.document));
       const existingVariants = parseStoredVariants(draft!.variants);
       const binding = baseDocument.product.binding;
       const cover = baseDocument.product.coverType;
@@ -2826,7 +2828,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       assertSameOrigin(request);
       const session = await resolvePrivilegedSession(request, db);
       const { draft } = await loadVariantDraft(db, request.params.id);
-      const baseDocument = ensureTemplateOriginIds(documentSchema.parse(draft!.document));
+      const baseDocument = ensureTemplateOriginIds(migrateDocument(draft!.document));
       const state = await loadPrintOfferState(db);
       const variants = parseStoredVariants(draft!.variants);
       let variant = variants[request.params.size];
@@ -2915,7 +2917,7 @@ export const adminTemplateRoutes: FastifyPluginAsyncZod = async (app) => {
       assertSameOrigin(request);
       const session = await resolvePrivilegedSession(request, db);
       const { draft } = await loadVariantDraft(db, request.params.id);
-      const baseDocument = ensureTemplateOriginIds(documentSchema.parse(draft!.document));
+      const baseDocument = ensureTemplateOriginIds(migrateDocument(draft!.document));
       const state = await loadPrintOfferState(db);
       if (request.params.size === baseDocument.product.size) {
         throw new HttpError(400, "The base size is edited directly in the base template document.");

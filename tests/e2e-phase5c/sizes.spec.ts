@@ -197,6 +197,17 @@ test("customer changes a starter size with offline guard, undo, redo, refresh an
   await page.getByRole("button", { name: "Change book size" }).click();
   const dialog = page.getByRole("dialog", { name: "Change book size" });
   await expect(dialog).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const candidate = document.querySelector('[role="dialog"]');
+        if (!candidate) return false;
+        const rect = candidate.getBoundingClientRect();
+        const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + 16);
+        return Boolean(top && candidate.contains(top));
+      }),
+    )
+    .toBe(true);
   await dialog.getByRole("radio", { name: /A5 landscape/ }).check();
   await expect(dialog.getByText(/Template variant/)).toBeVisible({ timeout: 30_000 });
   await expect(dialog.getByRole("heading", { name: "Photo DPI preview" })).toBeVisible();

@@ -1,9 +1,9 @@
 import {
-  documentSchema,
   ensureTemplateOriginIds,
   fillTemplateDocument,
+  migrateDocument,
+  migrateTemplateVariants,
   templateVariantIsOffered,
-  templateVariantsSchema,
   type TemplateVariants,
 } from "@photobook/document";
 import { defaultProductConfig, productConfigSchema, type ProductConfig } from "@photobook/projects";
@@ -340,9 +340,8 @@ export async function createProject(
     });
 
     if (templateVersion) {
-      const baseDocument = ensureTemplateOriginIds(documentSchema.parse(templateVersion.document));
-      const parsedVariants = templateVariantsSchema.safeParse(templateVersion.variants ?? {});
-      const variants: TemplateVariants = parsedVariants.success ? parsedVariants.data : {};
+      const baseDocument = ensureTemplateOriginIds(migrateDocument(templateVersion.document));
+      const variants: TemplateVariants = migrateTemplateVariants(templateVersion.variants);
       const baseSizeId = templateVersion.baseSizeId ?? baseDocument.product.size;
       let templateDocument = baseDocument;
       if (parsed.size !== baseSizeId) {
