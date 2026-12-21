@@ -103,6 +103,8 @@ interface EditorStore {
   editingTextId: string | null;
   textEditCaret: { clientX: number; clientY: number } | null;
   zoom: number;
+  panTool: boolean;
+  panReset: number;
   panel: EditorPanel;
   selectedIds: string[];
   clipboard: DocumentElement[];
@@ -136,6 +138,10 @@ interface EditorStore {
   goNext(): void;
   goPrevious(): void;
   setZoom(zoom: number): void;
+  setPanTool(enabled: boolean): void;
+  togglePanTool(): void;
+  resetPan(): void;
+  fitToScreen(): void;
   toggleGuides(): void;
   select(elementId: string, additive?: boolean): void;
   setSelection(ids: string[]): void;
@@ -432,6 +438,8 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   editingTextId: null,
   textEditCaret: null,
   zoom: 1,
+  panTool: false,
+  panReset: 0,
   panel: "images",
   selectedIds: [],
   clipboard: [],
@@ -463,6 +471,8 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       editingTextId: null,
       textEditCaret: null,
       zoom: 1,
+      panTool: false,
+      panReset: 0,
       selectedIds: [],
       clipboard: [],
       saveStatus: "saved",
@@ -682,6 +692,28 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   setZoom(zoom) {
     set({ zoom: Math.max(0.25, Math.min(3, zoom)) });
   },
+  setPanTool(enabled) {
+    set({ panTool: enabled });
+  },
+  togglePanTool() {
+    set((state) => {
+      const next = !state.panTool;
+      return next
+        ? {
+            panTool: true,
+            selectedIds: [],
+            editingTextId: null,
+            textEditCaret: null,
+          }
+        : { panTool: false };
+    });
+  },
+  resetPan() {
+    set((state) => ({ panReset: state.panReset + 1 }));
+  },
+  fitToScreen() {
+    set((state) => ({ zoom: 1, panReset: state.panReset + 1 }));
+  },
   toggleGuides() {
     set((state) => ({ guidesVisible: !state.guidesVisible }));
   },
@@ -695,10 +727,10 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
           ? elementPageIndex(state.document, state.view, element)
           : null;
       const pageState = page === null ? {} : { activePage: page, lastClickedPage: page };
-      if (!additive) return { selectedIds: [elementId], ...pageState };
+      if (!additive) return { selectedIds: [elementId], panTool: false, ...pageState };
       return state.selectedIds.includes(elementId)
-        ? { selectedIds: state.selectedIds.filter((id) => id !== elementId) }
-        : { selectedIds: [...state.selectedIds, elementId], ...pageState };
+        ? { selectedIds: state.selectedIds.filter((id) => id !== elementId), panTool: false }
+        : { selectedIds: [...state.selectedIds, elementId], panTool: false, ...pageState };
     });
   },
   setSelection(ids) {
@@ -736,7 +768,12 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
         : {}),
     });
     if (state.execute({ type: "add-element", spreadId, element })) {
-      set({ selectedIds: [element.id], editingTextId: element.id, textEditCaret: null });
+      set({
+        selectedIds: [element.id],
+        editingTextId: element.id,
+        textEditCaret: null,
+        panTool: false,
+      });
     }
   },
   addPhoto(photoId, asset) {
@@ -775,7 +812,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
         asset: photoAsset,
       })
     ) {
-      set({ selectedIds: [element.id] });
+      set({ selectedIds: [element.id], panTool: false });
     }
   },
   addPhotoAt(photoId, xMm, yMm, asset) {
@@ -806,7 +843,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
         asset: photoAsset,
       })
     ) {
-      set({ selectedIds: [element.id] });
+      set({ selectedIds: [element.id], panTool: false });
     }
   },
   showFullPhoto(elementId) {
@@ -848,7 +885,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       },
     });
     if (state.execute({ type: "add-element", spreadId: state.document.cover.id, element })) {
-      set({ selectedIds: [element.id] });
+      set({ selectedIds: [element.id], panTool: false });
       return true;
     }
     return false;
@@ -894,7 +931,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     }
     const element = shapeElement(shape, { ...geometry, w: 60, h: 40 });
     if (state.execute({ type: "add-element", spreadId, element })) {
-      set({ selectedIds: [element.id] });
+      set({ selectedIds: [element.id], panTool: false });
     }
   },
   addSticker(assetId, tint = null) {
@@ -917,7 +954,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     }
     const element = stickerElement(assetId, { ...geometry, w: 40, h: 40, tint });
     if (state.execute({ type: "add-element", spreadId, element })) {
-      set({ selectedIds: [element.id] });
+      set({ selectedIds: [element.id], panTool: false });
     }
   },
   addStickerAt(assetId, xMm, yMm, tint = null) {
@@ -933,7 +970,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
       tint,
     });
     if (state.execute({ type: "add-element", spreadId, element })) {
-      set({ selectedIds: [element.id] });
+      set({ selectedIds: [element.id], panTool: false });
     }
   },
   addQr(url = "https://luma.com.et") {
@@ -956,7 +993,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     }
     const element = qrCodeElement(url, { ...geometry, w: 40, h: 40 });
     if (state.execute({ type: "add-element", spreadId, element })) {
-      set({ selectedIds: [element.id] });
+      set({ selectedIds: [element.id], panTool: false });
     }
   },
   addQrAt(url, xMm, yMm) {
@@ -966,7 +1003,7 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     if (!spreadId) return;
     const element = qrCodeElement(url, { x: xMm - 20, y: yMm - 20, w: 40, h: 40 });
     if (state.execute({ type: "add-element", spreadId, element })) {
-      set({ selectedIds: [element.id] });
+      set({ selectedIds: [element.id], panTool: false });
     }
   },
   updateText(elementId, patch) {

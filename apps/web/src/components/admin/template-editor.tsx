@@ -34,6 +34,7 @@ import {
   useHistoryShortcuts,
 } from "@/components/editor/editor-history-controls";
 import { EditorTools } from "@/components/editor/editor-tools";
+import { useEditorPanShortcuts } from "@/components/editor/editor-pan-shortcuts";
 import {
   ImagesIcon,
   LayoutIcon,
@@ -229,6 +230,7 @@ export function TemplateEditor({
   const [helpOpen, setHelpOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   useHistoryShortcuts();
+  useEditorPanShortcuts();
   const [layoutsOpen, setLayoutsOpen] = useState(false);
   const [savedLayouts, setSavedLayouts] = useState<
     Array<{ name: string; elements: DocumentElement[] }>

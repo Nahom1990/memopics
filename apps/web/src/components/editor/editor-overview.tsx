@@ -18,6 +18,7 @@ import {
   ChevronLeftIcon,
   CopyIcon,
   GridIcon,
+  HandIcon,
   PlusIcon,
   TrashIcon,
   ZoomInIcon,
@@ -118,6 +119,8 @@ export function EditorOverview({
   const document = useEditorStore((state) => state.document);
   const view = useEditorStore((state) => state.view);
   const setView = useEditorStore((state) => state.setView);
+  const panTool = useEditorStore((state) => state.panTool);
+  const togglePanTool = useEditorStore((state) => state.togglePanTool);
   const addSpread = useEditorStore((state) => state.addSpread);
   const duplicateSpread = useEditorStore((state) => state.duplicateSpread);
   const removeSpread = useEditorStore((state) => state.removeSpread);
@@ -313,7 +316,7 @@ export function EditorOverview({
   }
 
   function startPan(event: React.PointerEvent<HTMLDivElement>) {
-    if (!(spaceDown || event.button === 1)) return;
+    if (!(panTool || spaceDown || event.button === 1)) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     panRef.current = {
@@ -437,6 +440,8 @@ export function EditorOverview({
     { length: Math.max(0, endRow - startRow + 1) },
     (_, offset) => startRow + offset,
   );
+  const selectedRow = Math.floor(selected / columns);
+  const selectedVisible = Boolean(entries[selected]) && visibleRows.includes(selectedRow);
 
   return createPortal(
     <div
@@ -486,6 +491,20 @@ export function EditorOverview({
           >
             <ZoomInIcon className="h-4 w-4" aria-hidden />
           </button>
+          <button
+            type="button"
+            onClick={togglePanTool}
+            aria-pressed={panTool}
+            aria-label={t("panToolHint")}
+            title={t("panToolHint")}
+            className={`rounded-full border p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cream ${
+              panTool
+                ? "border-brand-300 bg-brand-600 text-white"
+                : "border-white/20 text-cream hover:bg-white/10"
+            }`}
+          >
+            <HandIcon className="h-4 w-4" aria-hidden />
+          </button>
         </div>
       </header>
 
@@ -494,7 +513,9 @@ export function EditorOverview({
         role="grid"
         aria-label={t("overviewGrid")}
         aria-activedescendant={
-          entries[selected] ? `overview-card-${entries[selected].key}` : undefined
+          selectedVisible && entries[selected]
+            ? `overview-card-${entries[selected].key}`
+            : undefined
         }
         tabIndex={0}
         onKeyDown={handleKeyDown}
@@ -519,7 +540,7 @@ export function EditorOverview({
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchEnd}
         className={`relative flex-1 overflow-y-auto overflow-x-hidden outline-none [scrollbar-color:rgba(255,250,244,0.4)_transparent] [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cream/60 ${
-          spaceDown ? "cursor-grab" : ""
+          panTool || spaceDown ? "cursor-grab active:cursor-grabbing" : ""
         }`}
       >
         <div
@@ -558,9 +579,9 @@ export function EditorOverview({
                       role="gridcell"
                       aria-selected={isSelected}
                       tabIndex={-1}
-                      draggable={entry.kind === "interior"}
+                      draggable={!panTool && entry.kind === "interior"}
                       onDragStart={(event) => {
-                        if (entry.kind !== "interior") {
+                        if (panTool || entry.kind !== "interior") {
                           event.preventDefault();
                           return;
                         }
@@ -570,11 +591,13 @@ export function EditorOverview({
                       onDrop={(event) => dropOn(event, index)}
                       onDragEnd={endDrag}
                       onClick={() => {
-                        if (dragRef.current?.suppressed) return;
+                        if (panTool || dragRef.current?.suppressed) return;
                         setSelected(index);
                         openEntry(entry);
                       }}
-                      onDoubleClick={() => openEntry(entry)}
+                      onDoubleClick={() => {
+                        if (!panTool) openEntry(entry);
+                      }}
                       onKeyDown={(event) => {
                         if (event.key === "Enter" || event.key === " ") {
                           event.preventDefault();

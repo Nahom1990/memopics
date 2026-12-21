@@ -16,6 +16,7 @@ import {
   CopyIcon,
   EyeIcon,
   GridIcon,
+  HandIcon,
   HistoryIcon,
   ImagesIcon,
   LayoutIcon,
@@ -29,8 +30,10 @@ import {
   TextIcon,
   TrashIcon,
   UndoIcon,
+  ZoomInIcon,
 } from "./editor-icons";
 import { EditorInspector } from "./editor-inspector";
+import { useEditorPanShortcuts } from "./editor-pan-shortcuts";
 import { EditorOverview } from "./editor-overview";
 import { EditorPreflight } from "./editor-preflight";
 import { EditorPreview } from "./editor-preview";
@@ -87,6 +90,9 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
   const addText = useEditorStore((state) => state.addText);
   const duplicateSpread = useEditorStore((state) => state.duplicateSpread);
   const removeSpread = useEditorStore((state) => state.removeSpread);
+  const panTool = useEditorStore((state) => state.panTool);
+  const togglePanTool = useEditorStore((state) => state.togglePanTool);
+  const fitToScreen = useEditorStore((state) => state.fitToScreen);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -95,6 +101,7 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
   const setPreflightOpen = useEditorStore((state) => state.setPreflightOpen);
   const setSizeDialogOpen = useEditorStore((state) => state.setSizeDialogOpen);
   const [shortcutsOpen, setShortcutsOpen] = useShortcutHelp();
+  useEditorPanShortcuts();
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const overviewButtonRef = useRef<HTMLButtonElement>(null);
@@ -207,7 +214,9 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
           type="button"
           onClick={() => setSizeDialogOpen(true)}
           disabled={project.status !== "draft" || project.staffLocked}
-          aria-label="Change book size"
+          aria-label={`Change book size, ${
+            document ? (document.product.sizeLabel ?? getSize(document.product.size).label) : "Size"
+          }`}
           title="Change book size"
           className="inline-flex h-9 max-w-20 shrink-0 items-center rounded-full border border-line bg-surface-muted px-2 text-[10px] font-semibold text-ink-800 disabled:opacity-60"
         >
@@ -375,6 +384,20 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
           >
             <PlusIcon className="h-5 w-5" />
           </button>
+          <button
+            type="button"
+            onClick={togglePanTool}
+            aria-pressed={panTool}
+            aria-label={t("panToolHint")}
+            title={t("panToolHint")}
+            className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border ${
+              panTool
+                ? "border-brand-700 bg-brand-700 text-white"
+                : "border-line bg-surface-raised text-ink-700"
+            }`}
+          >
+            <HandIcon className="h-5 w-5" />
+          </button>
         </div>
 
         <div
@@ -476,6 +499,16 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
                     className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800"
                   >
                     <PlusIcon className="h-4 w-4" /> {t("addPage")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fitToScreen();
+                      setSheet(null);
+                    }}
+                    className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800"
+                  >
+                    <ZoomInIcon className="h-4 w-4" /> {t("zoomFit")}
                   </button>
                   <button
                     type="button"

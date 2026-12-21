@@ -38,6 +38,7 @@ import {
 
 import { EditorBottomBar } from "./editor-bottom-bar";
 import { EditorCanvas } from "./editor-canvas";
+import { useEditorPanShortcuts } from "./editor-pan-shortcuts";
 import { EditorInspector } from "./editor-inspector";
 import { EditorLeftRail } from "./editor-left-rail";
 import { EditorLoading } from "./editor-loading";
@@ -165,6 +166,7 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
   const serverProductConfigRef = useRef<ProductConfig | null>(null);
   const isPhone = useMediaQuery("(max-width: 767px)");
   const [shortcutsOpen, setShortcutsOpen] = useShortcutHelp();
+  useEditorPanShortcuts();
   const bookDocument = useEditorStore((state) => state.document);
   const saveStatus = useEditorStore((state) => state.saveStatus);
   const notice = useEditorStore((state) => state.notice);

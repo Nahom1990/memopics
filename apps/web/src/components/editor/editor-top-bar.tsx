@@ -138,7 +138,11 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
         type="button"
         onClick={() => setSizeDialogOpen(true)}
         disabled={project.status !== "draft" || project.staffLocked}
-        aria-label="Change book size"
+        aria-label={`Change book size, ${
+          document
+            ? (document.product.sizeLabel ?? getSize(document.product.size).label)
+            : "Book size"
+        }`}
         title={
           project.status !== "draft"
             ? "Archived books cannot change size."
