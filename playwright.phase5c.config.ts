@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
+const webPort = new URL(baseURL).port || "3000";
 const apiURL = process.env.PLAYWRIGHT_API_URL ?? "http://localhost:4000";
 const databaseURL = process.env.DATABASE_URL ?? "postgresql://luma:luma_dev@localhost:5432/luma";
 
@@ -42,7 +43,7 @@ export default defineConfig({
       env,
     },
     {
-      command: "pnpm --filter @photobook/web dev",
+      command: `pnpm --filter @photobook/web exec dotenv -e ../../.env -- next dev --hostname 0.0.0.0 --port ${webPort}`,
       url: `${baseURL}/api/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
