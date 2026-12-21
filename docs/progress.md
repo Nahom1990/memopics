@@ -2675,3 +2675,112 @@ project}`; 409 uses `documentConflictSchema` with current revision/document.
   test and isolated auto-grow/browser issues were fixed before this run.
 - `pnpm build` and `pnpm api:check` pass after the final docs/format pass;
   split covers remain backlog-only; Phase 6 not started, branch not pushed.
+
+## Hover preview and pan tool (2026-12-21)
+
+### Audit findings
+
+- There was no shared photo card: Images panel and template sample mode each
+  owned separate thumbnail buttons, and preview data would have leaked EXIF
+  fields if the raw project photo type were passed through.
+- Panning logic was local to `EditorCanvas` (wheel/Ctrl-wheel, Space+drag,
+  middle mouse, Stage touch drag, two-finger pinch) with no shared bounds,
+  zoom-anchor helper, session pan tool or keyboard toggle. Fit/zoom reset zoom
+  only, and Overview had vertical drag only.
+- Upload-time resolution warnings (`low_resolution*`, `low_dpi*`) become stale
+  after a book-size change. Current quality therefore recomputes DPI for the
+  current book size on both axes; stored resolution warnings are only a
+  fallback when no current-size DPI entry exists.
+
+### Implementation
+
+- **Reusable preview:** `photo-preview.tsx` provides one
+  `PhotoPreviewProvider` / `PhotoPreviewButton` used by the Images panel,
+  photo trays, swap-photo picker, customer editor and
+  `TemplateSamplePanel`. It uses only sanitized names and the preview
+  derivative (`previewUrl`) for the final image; the thumbnail is a blurred
+  placeholder (`blur-sm`), never the full image. EXIF/location is excluded
+  from `PhotoPreviewItem`.
+- **Quality and metadata:** `photo-quality.ts` derives `Outstanding`, `Good`,
+  `Fair`, `Low` with icons and text from blur score, resolution relative to
+  the current book size and warnings. Thresholds are in
+  `PHOTO_QUALITY_CONFIG`: `outstandingDpiMultiplier: 1.35`,
+  `outstandingBlurScore: 70`, `goodBlurScore: 45`, `fairBlurScore: 30`,
+  `lowBlurScore: 20`, with `dpiGood: 200` / `dpiCaution: 150`; `Fair`/`Low`
+  tooltips name the main reason. The caption row shows sanitized filename
+  with ellipsis/title and the badge; the optional metadata row shows pixel
+  dimensions, date taken when known and "Used N times" when used.
+- **Interaction and placement:** hover opens after 250 ms with 120 ms
+  prefetch debounce; leaving hides and moving between thumbnails updates
+  without flicker. `photo-preview-layout.ts` places the card beside the panel,
+  aligned to the thumbnail, clamps it inside the viewport, flips sides on
+  narrow tablets and suppresses it if neither side fits. The card uses a
+  constant `translate3d` transform and layout containment so sweeps do not
+  relayout the editor. Preview image mounts only after the 60 ms debounce
+  loader starts, so crossed items do not issue preview requests; stale/in-flight
+  results are ignored and bitmap cache is bounded to 12 entries. Expired
+  signed URLs refresh through `refreshItem` once; failed loads show an inline
+  error with Retry.
+- **Accessibility and touch:** focus shows the same non-modal card and the
+  active trigger receives `aria-describedby` imperatively through a
+  subscription (avoiding re-rendering hundreds of thumbnails on each hover).
+  Escape closes; card `role="tooltip"` / overlay `role="dialog"` expose
+  filename and quality; `prefers-reduced-motion` disables motion. Touch
+  long-press (~400 ms) opens a dismissible full-width overlay on phone while
+  taps stay unchanged and drag/context-menu are suppressed. External dialogs,
+  dragging, panel scroll and panel close suppress the preview.
+- **Pan tool:** `canvas-pan.ts` provides pure pan bounds (`48 px` edge margin),
+  clamping and cursor/finger zoom anchoring. `EditorCanvas` reuses the existing
+  Stage drag, wheel, middle-mouse, touch and pinch paths with those helpers;
+  two-finger pinch defensively cancels in-progress drags and preserves the
+  current pan position, and touch events bubble from scene elements to the
+  shared Stage handler. `editor-store.ts` adds session-only `panTool` /
+  `panReset` state (no history, dirty flag or autosave); Fit to screen resets
+  zoom and position. Hand buttons appear beside zoom controls / in the floating
+  column and phone bottom bar with `aria-pressed`, tooltip `Pan (H)` and
+  grab/grabbing cursors. `H` toggles pan, Space temporarily activates pan and
+  restores the prior state, Escape or choosing another tool exits pan, and
+  shortcuts ignore typing targets/dialogs. Overview uses the same pan helpers;
+  template sample mode uses the shared preview and pan tools. This also fixes
+  axe findings on size buttons (visible size in accessible name) and icon-only
+  tablet rail tabs (accessible labels).
+- **i18n and evidence:** all new copy is in `apps/web/messages/en.json`.
+  Screenshots: `docs/screenshots/hover-and-pan/preview-1280.png`,
+  `preview-768.png`, `preview-clamped-1280.png`, `phone-long-press-390.png`,
+  `pan-before-1280.png`, `pan-after-1280.png`, `pan-before-768.png`,
+  `pan-after-768.png`, `pan-before-390.png`, `phone-pan-after-390.png`.
+
+### Verification
+
+- Web unit tests: 30 files / 128 tests pass, including table-driven
+  `photo-quality.test.ts` (17 tests for levels, size changes, DPI and warning
+  precedence among them), preview hover/cache/layout/debounce tests, canvas pan
+  bounds/zoom-anchor tests and pan shortcut state-machine tests. Full
+  `pnpm test` and root `pnpm typecheck` pass (API 15 files / 88 tests, 3
+  Postgres integration tests skipped).
+- Feature Playwright (`hover-pan` / `hover-pan-template`, desktop, tablet,
+  phone, template): 5/5 pass. Coverage includes filename/badge/metadata,
+  sweeps, side flip/clamping, drag/dialog hide, keyboard/Escape, expired URL
+  refresh/retry, template sample mode, no-GPS privacy, pan toggles, all four
+  directions with bounds, no selection/edit/undo/autosave, Space temporary pan,
+  Fit, touch pan/pinch, cursor states and axe checks.
+- 221-photo performance spec: 30-frame warm-up then 360 measured preview
+  switches; observed ~`17 ms` average (`58–60 fps`), p90/p95 ~`16.7–16.8 ms`
+  (60 Hz budget), 0 preview requests during the sweep; occasional `33 ms`
+  frames from browser/GC scheduling are tolerated by the p90/avg gate.
+- `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build` and
+  `pnpm api:check` pass. Known environment caveat: the older
+  `tests/e2e-phase5c/sizes.spec.ts` admin/customer tests require the fresh
+  isolated Stage C DB (shared `luma` contains pre-variant starter rows); its
+  worker test passes, and no size-change/preview-renderer code was removed.
+
+### Known issues / deviations
+
+- Optional pan momentum was not added (allowed by scope); panning keeps exact
+  zoom and remains view-only/session-only.
+- Browser `<img>` preloads cannot be aborted mid-request; debouncing plus the
+  in-flight cache prevents new requests while sweeping, and stale responses are
+  ignored, but an already-started request is not cancelled with AbortController.
+- Multi-touch pinch cleanup inspects Konva's private `DD` drag registry
+  defensively to release an in-progress element drag before starting pinch; this
+  should be revisited on major Konva upgrades.
