@@ -860,6 +860,27 @@
     "versionRestoring": "Restoring…",
     "versionRestoreConfirm": "Restore revision {revision}? The current version stays in history and the book will reopen at the restored snapshot.",
     "versionRestored": "Restored as revision {revision}.",
-    "versionRestoreError": "We could not restore that version."
+    "versionRestoreError": "We could not restore that version.",
+    "photoPreview": "Photo preview",
+    "photoPreviewFor": "Photo preview: {name}",
+    "photoPreviewLoading": "Loading larger preview…",
+    "photoPreviewError": "The larger preview could not be loaded.",
+    "photoPreviewRetry": "Retry preview",
+    "qualityOutstanding": "Outstanding",
+    "qualityGood": "Good",
+    "qualityFair": "Fair",
+    "qualityLow": "Low",
+    "qualityReasonLowResolution": "Low resolution for {size}",
+    "qualityReasonResolutionCaution": "Resolution is a little low for {size}",
+    "qualityReasonBlurry": "Looks blurry",
+    "qualityReasonNearDuplicate": "Looks like a near duplicate",
+    "qualityReasonExposure": "Exposure may need attention",
+    "qualityReasonTooSmall": "Too small to print well",
+    "qualityDimensions": "{width} × {height} px",
+    "qualityTaken": "Taken {date}",
+    "panTool": "Pan tool",
+    "panToolHint": "Pan (H)",
+    "panToolActive": "Pan tool active. Drag to move the book.",
+    "fitToScreenHint": "Fit to screen (0)"
   }
 }
