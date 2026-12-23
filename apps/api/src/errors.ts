@@ -1,6 +1,7 @@
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { ZodError } from "zod";
 
+import { HttpError } from "./lib/http";
 import { captureException } from "./observability";
 
 export interface ProblemDetails {
@@ -34,7 +35,7 @@ function titleFor(status: number): string {
 function sendProblem(
   reply: FastifyReply,
   request: FastifyRequest,
-  problem: Omit<ProblemDetails, "instance" | "requestId">,
+  problem: Omit<ProblemDetails, "instance" | "requestId"> & Record<string, unknown>,
 ): void {
   const body: ProblemDetails = {
     ...problem,
@@ -104,6 +105,7 @@ export function registerErrorHandler(app: FastifyInstance): void {
         status >= 500
           ? "An unexpected error occurred. The request id can be used to trace it."
           : error.message,
+      ...(error instanceof HttpError && error.details ? error.details : {}),
     });
   });
 }

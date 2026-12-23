@@ -10,6 +10,7 @@ import {
 import { coverWrapMm, getBinding } from "@photobook/projects";
 
 import { clampAdjustments } from "./adjustments";
+import { rotatedElementBox } from "./clipping";
 import { clampCrop } from "./crop";
 import { normaliseDocument } from "./normalise";
 import type {
@@ -23,6 +24,7 @@ import type {
   PhotoFrameElement,
   Product,
   QrCodeElement,
+  ResizeConstraints,
   ShapeElement,
   Spread,
   StickerElement,
@@ -30,7 +32,7 @@ import type {
   TextStyle,
   Theme,
 } from "./types";
-import { documentSchema } from "./types";
+import { documentSchema, resizeConstraintsSchema } from "./types";
 
 enablePatches();
 
@@ -57,6 +59,12 @@ export type DocumentCommand =
     }
   | { type: "rotate-element"; elementId: string; rotation: number }
   | {
+      type: "set-text-reading-direction";
+      elementId: string;
+      direction: "horizontal" | "top-to-bottom" | "bottom-to-top";
+    }
+  | { type: "show-full-photo"; elementId: string }
+  | {
       type: "set-elements-rect";
       elements: Array<{
         elementId: string;
@@ -70,6 +78,31 @@ export type DocumentCommand =
       }>;
     }
   | { type: "set-element-locked"; elementIds: string[]; locked: boolean }
+  | {
+      type: "set-element-resize-constraints";
+      elementIds: string[];
+      constraints: Partial<ResizeConstraints> | null;
+    }
+  | {
+      type: "set-template-slot";
+      elementIds: string[];
+      slot: "photo" | "text" | null;
+      label?: string | null;
+      photo?: Partial<NonNullable<PhotoFrameElement["templatePhotoSlot"]>>;
+      text?: Partial<NonNullable<TextElement["templateTextSlot"]>>;
+    }
+  | {
+      type: "set-customer-editable";
+      elementIds: string[];
+      customerEditable: boolean;
+    }
+  | {
+      type: "set-spread-template";
+      spreadId: string;
+      patch: Partial<
+        Pick<Spread, "templateType" | "repeatable" | "minRepeats" | "maxRepeats" | "optional">
+      >;
+    }
   | { type: "reorder-elements"; elementIds: string[]; direction: ZDirection }
   | { type: "remove-elements"; elementIds: string[] }
   | {
@@ -78,7 +111,13 @@ export type DocumentCommand =
       newIds: Record<string, string>;
       offsetMm?: number;
     }
-  | { type: "set-spread-background"; spreadId: string; background: Background }
+  | {
+      type: "set-spread-background";
+      spreadId: string;
+      background: Background;
+      /** Cover only. “whole” writes the shared wrap background. */
+      target?: "whole" | "back" | "spine" | "front";
+    }
   | { type: "set-spread-locked"; spreadId: string; locked: boolean }
   | { type: "add-spread"; spread: Spread; afterSpreadId?: string }
   | {
@@ -103,6 +142,12 @@ export type DocumentCommand =
       type: "update-text-style";
       elementIds: string[];
       style: Partial<TextStyle>;
+    }
+  | {
+      type: "place-slot-sample";
+      elementId: string;
+      assetId: string;
+      asset?: Asset;
     }
   | {
       type: "update-photo";
@@ -340,6 +385,57 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
       element.rotation = cleanNumber(command.rotation);
       return;
     }
+    case "set-text-reading-direction": {
+      const { element } = findElement(document, command.elementId);
+      if (element.type !== "text") throw new CommandError("That element is not text.");
+      if (element.locked) throw new CommandError("This element is locked.");
+      const rotation =
+        command.direction === "top-to-bottom"
+          ? 90
+          : command.direction === "bottom-to-top"
+            ? -90
+            : 0;
+      // Rotation happens around the top-left corner. Recompute the position so
+      // changing reading direction keeps the text box's centre fixed.
+      const currentBox = rotatedElementBox(element);
+      const centerX = currentBox.x + currentBox.width / 2;
+      const centerY = currentBox.y + currentBox.height / 2;
+      const radians = (rotation * Math.PI) / 180;
+      element.x = centerX - (element.w * Math.cos(radians) - element.h * Math.sin(radians)) / 2;
+      element.y = centerY - (element.w * Math.sin(radians) + element.h * Math.cos(radians)) / 2;
+      element.rotation = rotation;
+      return;
+    }
+    case "show-full-photo": {
+      const { element } = findElement(document, command.elementId);
+      if (element.type !== "photo-frame") throw new CommandError("That element is not a photo.");
+      if (element.locked) throw new CommandError("This element is locked.");
+      const asset = element.photoId ? document.assets[element.photoId] : undefined;
+      const aspect =
+        asset && asset.heightPx > 0 ? Math.max(0.05, asset.widthPx / asset.heightPx) : 4 / 3;
+      const largest = Math.max(element.w, element.h);
+      const width = aspect >= 1 ? largest : largest * aspect;
+      const height = aspect >= 1 ? largest / aspect : largest;
+      const centerX = element.x + element.w / 2;
+      const centerY = element.y + element.h / 2;
+      element.x = centerX - width / 2;
+      element.y = centerY - height / 2;
+      element.w = width;
+      element.h = height;
+      element.crop = {
+        x: 0,
+        y: 0,
+        w: 1,
+        h: 1,
+        zoom: 1,
+        panX: 0.5,
+        panY: 0.5,
+        straighten: 0,
+        flipX: false,
+        flipY: false,
+      };
+      return;
+    }
     case "set-elements-rect": {
       for (const entry of command.elements) {
         const { element } = findElement(document, entry.elementId);
@@ -367,6 +463,92 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
         const { element } = findElement(document, elementId);
         element.locked = command.locked;
       }
+      return;
+    }
+    case "set-template-slot": {
+      const label =
+        command.label === undefined
+          ? undefined
+          : command.label === null
+            ? null
+            : command.label.trim().slice(0, 80) || null;
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        if (command.slot === "photo" && element.type !== "photo-frame") {
+          throw new CommandError("Only photo frames can be photo slots.");
+        }
+        if (command.slot === "text" && element.type !== "text") {
+          throw new CommandError("Only text elements can be text slots.");
+        }
+        element.templateSlot = command.slot;
+        if (label !== undefined) element.templateSlotLabel = label;
+        if (command.slot === "photo" && element.type === "photo-frame") {
+          element.templatePhotoSlot = {
+            orientation: "any",
+            role: "standard",
+            priority: 0,
+            mayBeEmpty: true,
+            samplePhotoId: null,
+            sampleAssetId: null,
+            ...(element.templatePhotoSlot ?? {}),
+            ...(command.photo ?? {}),
+          };
+          element.templateTextSlot = null;
+        } else if (command.slot === "text" && element.type === "text") {
+          element.templateTextSlot = {
+            prompt: "Add your text",
+            maxChars: 120,
+            field: "custom",
+            autoFit: element.style.autoFit,
+            ...(element.templateTextSlot ?? {}),
+            ...(command.text ?? {}),
+          };
+          element.templatePhotoSlot = null;
+        } else if (command.slot === null) {
+          element.templatePhotoSlot = null;
+          element.templateTextSlot = null;
+        }
+      }
+      return;
+    }
+    case "set-element-resize-constraints": {
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        if (element.locked) continue;
+        if (command.constraints === null) {
+          delete element.resizeConstraints;
+        } else {
+          element.resizeConstraints = resizeConstraintsSchema.parse({
+            ...(element.resizeConstraints ?? {}),
+            ...structuredClone(command.constraints),
+          });
+        }
+      }
+      return;
+    }
+    case "set-customer-editable": {
+      for (const elementId of command.elementIds) {
+        const { element } = findElement(document, elementId);
+        element.customerEditable = command.customerEditable;
+        if (!command.customerEditable) element.locked = true;
+      }
+      return;
+    }
+    case "set-spread-template": {
+      const { spread } = findSpread(document, command.spreadId);
+      if (command.patch.templateType !== undefined) {
+        spread.templateType = command.patch.templateType;
+      }
+      if (command.patch.repeatable !== undefined) spread.repeatable = command.patch.repeatable;
+      if (command.patch.optional !== undefined) spread.optional = command.patch.optional;
+      if (command.patch.minRepeats !== undefined) {
+        spread.minRepeats = Math.max(0, Math.min(20, Math.trunc(command.patch.minRepeats)));
+      }
+      if (command.patch.maxRepeats !== undefined) {
+        spread.maxRepeats = Math.max(1, Math.min(20, Math.trunc(command.patch.maxRepeats)));
+      }
+      if (spread.minRepeats > spread.maxRepeats) spread.minRepeats = spread.maxRepeats;
+      if (!spread.repeatable) spread.minRepeats = 0;
       return;
     }
     case "reorder-elements": {
@@ -419,7 +601,24 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
     }
     case "set-spread-background": {
       const { spread } = findSpread(document, command.spreadId);
-      spread.background = structuredClone(command.background);
+      const target = command.target ?? "whole";
+      if (spread.kind !== "cover" || target === "whole") {
+        spread.background = structuredClone(command.background);
+        if (spread.kind === "cover") {
+          spread.coverBackgrounds = { target: "whole" };
+        }
+        return;
+      }
+      const zones = {
+        ...(spread.coverBackgrounds ?? { target }),
+        target,
+      };
+      if (command.background.type === "none") {
+        delete zones[target];
+      } else {
+        zones[target] = structuredClone(command.background);
+      }
+      spread.coverBackgrounds = zones;
       return;
     }
     case "set-spread-locked": {
@@ -504,6 +703,24 @@ function applyCommandToDraft(document: MutableDocument, command: DocumentCommand
         if (element.type !== "text" || element.locked) continue;
         element.style = { ...element.style, ...structuredClone(command.style) };
       }
+      return;
+    }
+    case "place-slot-sample": {
+      const { element } = findElement(document, command.elementId);
+      if (element.type !== "photo-frame" || element.templateSlot !== "photo") {
+        throw new CommandError("Choose a photo slot first.");
+      }
+      element.photoId = command.assetId;
+      ensurePhotoAsset(document, command.assetId, command.asset);
+      element.templatePhotoSlot = {
+        orientation: "any",
+        role: "standard",
+        priority: 0,
+        mayBeEmpty: true,
+        samplePhotoId: null,
+        ...(element.templatePhotoSlot ?? {}),
+        sampleAssetId: command.assetId,
+      };
       return;
     }
     case "update-photo": {
@@ -738,11 +955,18 @@ export function applyPatches(document: PhotoBookDocument, patches: Patch[]): Pho
 export const commandLabels: Record<DocumentCommand["type"], string> = {
   "add-element": "Add element",
   "add-elements": "Add elements",
+  "place-slot-sample": "Place sample photo",
   "move-elements": "Move",
   "set-element-rect": "Transform",
   "rotate-element": "Rotate",
+  "set-text-reading-direction": "Text direction",
+  "show-full-photo": "Show full photo",
   "set-elements-rect": "Transform",
   "set-element-locked": "Lock",
+  "set-template-slot": "Template slot",
+  "set-customer-editable": "Customer editability",
+  "set-element-resize-constraints": "Resize behaviour",
+  "set-spread-template": "Spread behaviour",
   "reorder-elements": "Reorder",
   "remove-elements": "Delete",
   "duplicate-elements": "Duplicate",
@@ -797,6 +1021,11 @@ export function textElement(
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
     accentSlot: input.accentSlot ?? null,
+    templateSlot: input.templateSlot ?? null,
+    templateSlotLabel: input.templateSlotLabel ?? null,
+    customerEditable: input.customerEditable ?? true,
+    templatePhotoSlot: input.templatePhotoSlot ?? null,
+    templateTextSlot: input.templateTextSlot ?? null,
     content: sanitiseTextContent(input.content ?? "Your words"),
     style: {
       fontFamily: "Manrope",
@@ -832,6 +1061,11 @@ export function photoElement(
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
     accentSlot: input.accentSlot ?? null,
+    templateSlot: input.templateSlot ?? null,
+    templateSlotLabel: input.templateSlotLabel ?? null,
+    customerEditable: input.customerEditable ?? true,
+    templatePhotoSlot: input.templatePhotoSlot ?? null,
+    templateTextSlot: input.templateTextSlot ?? null,
     photoId: input.photoId ?? null,
     crop: {
       x: 0,
@@ -882,6 +1116,11 @@ export function shapeElement(
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
     accentSlot: input.accentSlot ?? null,
+    templateSlot: input.templateSlot ?? null,
+    templateSlotLabel: input.templateSlotLabel ?? null,
+    customerEditable: input.customerEditable ?? true,
+    templatePhotoSlot: input.templatePhotoSlot ?? null,
+    templateTextSlot: input.templateTextSlot ?? null,
     fill: input.fill ?? "#e7d8c9",
     stroke: input.stroke ?? "#4b4038",
     strokeWidthMm: input.strokeWidthMm ?? (shape === "line" ? 1 : 0),
@@ -907,6 +1146,11 @@ export function stickerElement(
     z: input.z ?? 0,
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
+    templateSlot: input.templateSlot ?? null,
+    templateSlotLabel: input.templateSlotLabel ?? null,
+    customerEditable: input.customerEditable ?? true,
+    templatePhotoSlot: input.templatePhotoSlot ?? null,
+    templateTextSlot: input.templateTextSlot ?? null,
   };
 }
 
@@ -929,5 +1173,10 @@ export function qrCodeElement(
     z: input.z ?? 0,
     locked: input.locked ?? false,
     opacity: input.opacity ?? 1,
+    templateSlot: input.templateSlot ?? null,
+    templateSlotLabel: input.templateSlotLabel ?? null,
+    customerEditable: input.customerEditable ?? true,
+    templatePhotoSlot: input.templatePhotoSlot ?? null,
+    templateTextSlot: input.templateTextSlot ?? null,
   };
 }

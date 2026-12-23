@@ -20,7 +20,7 @@
     "lint:py": "pnpm --filter @photobook/ai lint",
     "typecheck": "turbo run typecheck",
     "typecheck:py": "pnpm --filter @photobook/ai typecheck",
-    "test": "turbo run test",
+    "test": "turbo run test --concurrency=4",
     "test:coverage": "turbo run test:coverage",
     "test:e2e": "playwright test",
     "test:e2e:phase3": "playwright test -c playwright.phase3.config.ts",
@@ -37,13 +37,18 @@
     "db:migrate": "pnpm --filter @photobook/db db:migrate",
     "db:rollback": "pnpm --filter @photobook/db db:rollback",
     "db:seed": "pnpm --filter @photobook/db db:seed",
+    "admin:create": "dotenv -e .env -- tsx apps/api/scripts/admin-create.mts",
     "api:openapi": "pnpm --filter @photobook/api-client generate",
     "api:check": "pnpm api:openapi && git diff --exit-code -- apps/api/openapi.json packages/api-client/src/schema.d.ts",
     "test:postgres": "RUN_POSTGRES_INTEGRATION=true pnpm --filter @photobook/db test:postgres && RUN_POSTGRES_INTEGRATION=true pnpm --filter @photobook/api test:postgres",
     "images:optimize": "node scripts/optimize-images.mjs",
     "lighthouse": "node scripts/lighthouse.mjs",
     "test:e2e:phase5": "playwright test -c playwright.phase5.config.ts",
-    "audit:geometry": "dotenv -e .env -- tsx apps/api/scripts/audit-element-geometry.mts"
+    "test:e2e:phase5b": "playwright test -c playwright.phase5b.config.ts",
+    "audit:geometry": "dotenv -e .env -- tsx apps/api/scripts/audit-element-geometry.mts",
+    "templates:export": "dotenv -e .env -- tsx apps/api/src/template-cli.ts export",
+    "templates:import": "dotenv -e .env -- tsx apps/api/src/template-cli.ts import",
+    "adapt:contact-sheet": "tsx scripts/adapt-contact-sheet.mts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

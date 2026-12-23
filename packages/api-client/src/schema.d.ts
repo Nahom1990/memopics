@@ -532,6 +532,11 @@ export interface paths {
                 currency: string;
                 priceFormatted: string;
                 isCustom: boolean;
+                /** @default [] */
+                availableSizes: {
+                  key: string;
+                  label: string;
+                }[];
                 series: {
                   key: string;
                   slug: string;
@@ -754,6 +759,11 @@ export interface paths {
               currency: string;
               priceFormatted: string;
               isCustom: boolean;
+              /** @default [] */
+              availableSizes: {
+                key: string;
+                label: string;
+              }[];
               series: {
                 key: string;
                 slug: string;
@@ -767,6 +777,21 @@ export interface paths {
               metadata: {
                 [key: string]: unknown;
               };
+              publishedVersion: {
+                version: number;
+                publishedAt: string | null;
+              } | null;
+              preview: {
+                version: number;
+                publishedAt: string | null;
+                document: {
+                  [key: string]: unknown;
+                };
+                /** @default {} */
+                photos: {
+                  [key: string]: string;
+                };
+              } | null;
             };
           };
         };
@@ -1781,6 +1806,9 @@ export interface paths {
               features: {
                 [key: string]: boolean;
               };
+              availability?: {
+                [key: string]: boolean;
+              };
             };
           };
         };
@@ -1990,8 +2018,7 @@ export interface paths {
                   coverImageUrl: string;
                 } | null;
                 productConfig: {
-                  /** @enum {string} */
-                  size: "20x20" | "8x10" | "a5" | "a4";
+                  size: string;
                   /** @enum {string} */
                   binding: "layflat" | "hardcover" | "wireo";
                   /** @enum {string} */
@@ -2005,6 +2032,12 @@ export interface paths {
                 lastEditedAt: string;
                 createdAt: string;
                 thumbnailUrl: string | null;
+                /** @default true */
+                autoFill: boolean;
+                /** @default null */
+                ownerEmail: string | null;
+                /** @default false */
+                staffLocked: boolean;
               }[];
             };
           };
@@ -2189,14 +2222,15 @@ export interface paths {
             templateSlug?: string;
             title?: string;
             config: {
-              /** @enum {string} */
-              size: "20x20" | "8x10" | "a5" | "a4";
+              size: string;
               /** @enum {string} */
               binding: "layflat" | "hardcover" | "wireo";
               /** @enum {string} */
               cover: "softcover" | "photo-wrap" | "linen";
               pageCount: number;
             };
+            /** @default true */
+            autoFill?: boolean;
           };
         };
       };
@@ -2219,8 +2253,7 @@ export interface paths {
                 coverImageUrl: string;
               } | null;
               productConfig: {
-                /** @enum {string} */
-                size: "20x20" | "8x10" | "a5" | "a4";
+                size: string;
                 /** @enum {string} */
                 binding: "layflat" | "hardcover" | "wireo";
                 /** @enum {string} */
@@ -2234,6 +2267,12 @@ export interface paths {
               lastEditedAt: string;
               createdAt: string;
               thumbnailUrl: string | null;
+              /** @default true */
+              autoFill: boolean;
+              /** @default null */
+              ownerEmail: string | null;
+              /** @default false */
+              staffLocked: boolean;
               photos: {
                 id: string;
                 /** @enum {string} */
@@ -2250,9 +2289,29 @@ export interface paths {
                 previewUrl: string | null;
                 createdAt: string;
                 capturedAt: string | null;
+                /** @default null */
+                blurScore: number | null;
                 dpi: {
                   [key: string]: unknown;
                 };
+              }[];
+              /** @default false */
+              staffMode: boolean;
+              /** @default null */
+              lastStaffEdit: {
+                email: string;
+                role: string;
+                at: string;
+                summary: string;
+              } | null;
+              /** @default [] */
+              activity: {
+                id: string;
+                type: string;
+                summary: string;
+                actorEmail: string | null;
+                actorRole: string | null;
+                createdAt: string;
               }[];
             };
           };
@@ -2462,8 +2521,7 @@ export interface paths {
                 coverImageUrl: string;
               } | null;
               productConfig: {
-                /** @enum {string} */
-                size: "20x20" | "8x10" | "a5" | "a4";
+                size: string;
                 /** @enum {string} */
                 binding: "layflat" | "hardcover" | "wireo";
                 /** @enum {string} */
@@ -2477,6 +2535,12 @@ export interface paths {
               lastEditedAt: string;
               createdAt: string;
               thumbnailUrl: string | null;
+              /** @default true */
+              autoFill: boolean;
+              /** @default null */
+              ownerEmail: string | null;
+              /** @default false */
+              staffLocked: boolean;
               photos: {
                 id: string;
                 /** @enum {string} */
@@ -2493,9 +2557,29 @@ export interface paths {
                 previewUrl: string | null;
                 createdAt: string;
                 capturedAt: string | null;
+                /** @default null */
+                blurScore: number | null;
                 dpi: {
                   [key: string]: unknown;
                 };
+              }[];
+              /** @default false */
+              staffMode: boolean;
+              /** @default null */
+              lastStaffEdit: {
+                email: string;
+                role: string;
+                at: string;
+                summary: string;
+              } | null;
+              /** @default [] */
+              activity: {
+                id: string;
+                type: string;
+                summary: string;
+                actorEmail: string | null;
+                actorRole: string | null;
+                createdAt: string;
               }[];
             };
           };
@@ -2869,14 +2953,14 @@ export interface paths {
           "application/json": {
             title?: string;
             config?: {
-              /** @enum {string} */
-              size: "20x20" | "8x10" | "a5" | "a4";
+              size: string;
               /** @enum {string} */
               binding: "layflat" | "hardcover" | "wireo";
               /** @enum {string} */
               cover: "softcover" | "photo-wrap" | "linen";
               pageCount: number;
             };
+            autoFill?: boolean;
           };
         };
       };
@@ -2899,8 +2983,7 @@ export interface paths {
                 coverImageUrl: string;
               } | null;
               productConfig: {
-                /** @enum {string} */
-                size: "20x20" | "8x10" | "a5" | "a4";
+                size: string;
                 /** @enum {string} */
                 binding: "layflat" | "hardcover" | "wireo";
                 /** @enum {string} */
@@ -2914,6 +2997,12 @@ export interface paths {
               lastEditedAt: string;
               createdAt: string;
               thumbnailUrl: string | null;
+              /** @default true */
+              autoFill: boolean;
+              /** @default null */
+              ownerEmail: string | null;
+              /** @default false */
+              staffLocked: boolean;
               photos: {
                 id: string;
                 /** @enum {string} */
@@ -2930,9 +3019,29 @@ export interface paths {
                 previewUrl: string | null;
                 createdAt: string;
                 capturedAt: string | null;
+                /** @default null */
+                blurScore: number | null;
                 dpi: {
                   [key: string]: unknown;
                 };
+              }[];
+              /** @default false */
+              staffMode: boolean;
+              /** @default null */
+              lastStaffEdit: {
+                email: string;
+                role: string;
+                at: string;
+                summary: string;
+              } | null;
+              /** @default [] */
+              activity: {
+                id: string;
+                type: string;
+                summary: string;
+                actorEmail: string | null;
+                actorRole: string | null;
+                createdAt: string;
               }[];
             };
           };
@@ -3101,6 +3210,771 @@ export interface paths {
     };
     trace?: never;
   };
+  "/v1/projects/{id}/size-change/options": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List allowed and disabled book sizes for a project with reasons */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              projectId: string;
+              baseSizeId: string;
+              currentSize: string;
+              binding: string;
+              coverType: string;
+              pageCount: number;
+              options: {
+                sizeKey: string;
+                label: string;
+                /** @enum {string} */
+                orientation: "portrait" | "landscape" | "square";
+                trimWidthMm: number;
+                trimHeightMm: number;
+                current: boolean;
+                available: boolean;
+                offered: boolean;
+                reason: string | null;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/projects/{id}/size-change/context": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Load the approved template variants needed to map one size change */
+    get: {
+      parameters: {
+        query: {
+          size: string;
+        };
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              projectId: string;
+              targetSize: string;
+              currentSize: string;
+              baseSizeId: string;
+              sourceVariantDocument: {
+                [key: string]: unknown;
+              } | null;
+              targetVariantDocument: {
+                [key: string]: unknown;
+              } | null;
+              targetVariantFlaggedPageKeys: string[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/projects/{id}/size-change": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Change the book size with validated geometric/template-variant mapping
+     * @description Never changes binding, cover type, page count or document content inventory. Returns the mapped document as one new revision.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            config: {
+              size: string;
+              /** @enum {string} */
+              binding: "layflat" | "hardcover" | "wireo";
+              /** @enum {string} */
+              cover: "softcover" | "photo-wrap" | "linen";
+              pageCount: number;
+            };
+            document?: unknown;
+            baseRevision?: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              document: {
+                [key: string]: unknown;
+              };
+              revision: number;
+              updatedAt: string;
+              project: {
+                id: string;
+                title: string;
+                /** @enum {string} */
+                status: "draft" | "archived";
+                template: {
+                  id: string;
+                  slug: string;
+                  name: string;
+                  coverImageUrl: string;
+                } | null;
+                productConfig: {
+                  size: string;
+                  /** @enum {string} */
+                  binding: "layflat" | "hardcover" | "wireo";
+                  /** @enum {string} */
+                  cover: "softcover" | "photo-wrap" | "linen";
+                  pageCount: number;
+                } | null;
+                photoCount: number;
+                readyCount: number;
+                warningCount: number;
+                failedCount: number;
+                lastEditedAt: string;
+                createdAt: string;
+                thumbnailUrl: string | null;
+                /** @default true */
+                autoFill: boolean;
+                /** @default null */
+                ownerEmail: string | null;
+                /** @default false */
+                staffLocked: boolean;
+                photos: {
+                  id: string;
+                  /** @enum {string} */
+                  state: "uploading" | "processing" | "ready" | "warning" | "failed";
+                  filename: string;
+                  width: number | null;
+                  height: number | null;
+                  warnings: {
+                    code: string;
+                    message: string;
+                  }[];
+                  failureReason: string | null;
+                  thumbUrl: string | null;
+                  previewUrl: string | null;
+                  createdAt: string;
+                  capturedAt: string | null;
+                  /** @default null */
+                  blurScore: number | null;
+                  dpi: {
+                    [key: string]: unknown;
+                  };
+                }[];
+                /** @default false */
+                staffMode: boolean;
+                /** @default null */
+                lastStaffEdit: {
+                  email: string;
+                  role: string;
+                  at: string;
+                  summary: string;
+                } | null;
+                /** @default [] */
+                activity: {
+                  id: string;
+                  type: string;
+                  summary: string;
+                  actorEmail: string | null;
+                  actorRole: string | null;
+                  createdAt: string;
+                }[];
+              };
+              sizeChange: {
+                fromSize: string;
+                toSize: string;
+                fromLabel: string;
+                toLabel: string;
+                /** @enum {string} */
+                mode: "template-variant" | "geometric";
+                tier: string | null;
+                mappedTemplateElements: number;
+                mappedCustomerElements: number;
+                flaggedPages: number;
+                /** @default [] */
+                flaggedPageKeys: string[];
+                revision: number;
+                adaptation: {
+                  /** @enum {string} */
+                  status: "adapted" | "rejected";
+                  tier: ("uniform" | "constraint" | "relayout") | null;
+                  quality: {
+                    score: number;
+                    /** @enum {string} */
+                    label: "excellent" | "good" | "fair" | "poor";
+                    errors: number;
+                    warnings: number;
+                    info: number;
+                  };
+                  issueCount: number;
+                  issues: {
+                    code: string;
+                    severity: string;
+                    message: string;
+                    path: string;
+                    elementId?: string;
+                    spreadId?: string;
+                  }[];
+                };
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              currentRevision: number;
+              document: {
+                [key: string]: unknown;
+              } | null;
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/projects/{id}/events": {
     parameters: {
       query?: never;
@@ -3150,7 +4024,8 @@ export interface paths {
               | "preflight_shown"
               | "preflight_fixed"
               | "adjustment_used"
-              | "share_link_created";
+              | "share_link_created"
+              | "size_changed";
             /** @default {} */
             properties?: {
               /** @enum {string} */
@@ -3164,6 +4039,13 @@ export interface paths {
               fixed?: boolean;
               pageCount?: number;
               durationMs?: number;
+              fromSize?: string;
+              toSize?: string;
+              /** @enum {string} */
+              mode?: "template-variant" | "geometric";
+              tier?: string | null;
+              flaggedPages?: number;
+              revision?: number;
             };
           };
         };
@@ -4176,6 +5058,12 @@ export interface paths {
               items: {
                 revision: number;
                 createdAt: string;
+                /** @default null */
+                actorEmail: string | null;
+                /** @default null */
+                actorRole: string | null;
+                /** @default Autosave snapshot */
+                label: string;
               }[];
             };
           };
@@ -4344,6 +5232,602 @@ export interface paths {
     };
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/projects/{id}/staff-lock": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Pause customer editing while a designer reviews the book */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              locked: boolean;
+              lockedAt: string | null;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    /** Unlock customer editing */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              locked: boolean;
+              lockedAt: string | null;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/projects/{id}/restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Restore a snapshot as a new revision and keep the previous revision */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            revision: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              document: {
+                [key: string]: unknown;
+              };
+              revision: number;
+              updatedAt: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;
@@ -6090,6 +7574,8 @@ export interface paths {
                 previewUrl: string | null;
                 createdAt: string;
                 capturedAt: string | null;
+                /** @default null */
+                blurScore: number | null;
                 dpi: {
                   [key: string]: unknown;
                 };
@@ -6504,6 +7990,8 @@ export interface paths {
                 previewUrl: string | null;
                 createdAt: string;
                 capturedAt: string | null;
+                /** @default null */
+                blurScore: number | null;
                 dpi: {
                   [key: string]: unknown;
                 };
@@ -6921,6 +8409,8 @@ export interface paths {
                 previewUrl: string | null;
                 createdAt: string;
                 capturedAt: string | null;
+                /** @default null */
+                blurScore: number | null;
                 dpi: {
                   [key: string]: unknown;
                 };
@@ -7133,6 +8623,7 @@ export interface paths {
                       /** @enum {string} */
                       role: "customer" | "designer" | "admin";
                       twoFactorEnabled: boolean;
+                      twoFactorVerified: boolean;
                     };
                   }
                 | {
@@ -7937,6 +9428,826 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/auth/2fa/status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Current 2FA enrolment and step-up state */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              enabled: boolean;
+              verified: boolean;
+              verifiedAt: string | null;
+              recoveryCodesRemaining: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/auth/2fa/enrol": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Start TOTP enrolment (idempotent until verified) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              secret: string;
+              otpauthUrl: string;
+              issuer: string;
+              account: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/auth/2fa/enrol/verify": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Verify the first authenticator code and issue recovery codes */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            code: string;
+            /** @enum {string} */
+            method?: "totp" | "recovery";
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              /** @enum {boolean} */
+              enabled: true;
+              recoveryCodes: string[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/auth/2fa/verify": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Verify a TOTP or single-use recovery code for this session */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            code: string;
+            /** @enum {string} */
+            method?: "totp" | "recovery";
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              /** @enum {boolean} */
+              ok: true;
+              /** @enum {string} */
+              method: "totp" | "recovery";
+              remainingRecoveryCodes: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/admin/whoami": {
     parameters: {
       query?: never;
@@ -7944,10 +10255,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /**
-     * Admin identity check
-     * @description Requires the admin role and an enabled two-factor policy. Phase 9 adds the TOTP setup/verify UI.
-     */
+    /** Admin identity check */
     get: {
       parameters: {
         query?: never;
@@ -7971,6 +10279,7 @@ export interface paths {
                 /** @enum {string} */
                 role: "customer" | "designer" | "admin";
                 twoFactorEnabled: boolean;
+                twoFactorVerified: boolean;
               };
               note: string;
             };
@@ -8140,6 +10449,15427 @@ export interface paths {
     };
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/dashboard": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin dashboard counts and recent activity */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              templateStatus: {
+                [key: string]: number;
+              };
+              recentTemplates: {
+                id: string;
+                slug: string;
+                name: string;
+                status: string;
+                coverImageUrl: string;
+                updatedAt: string;
+              }[];
+              recentProjects: {
+                id: string;
+                title: string;
+                ownerEmail: string | null;
+                templateName: string | null;
+                createdAt: string;
+              }[];
+              needsAttention: {
+                id: string;
+                name: string;
+                reason: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/users": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List users with cursor pagination */
+    get: {
+      parameters: {
+        query?: {
+          q?: string;
+          role?: "customer" | "designer" | "admin";
+          status?: "active" | "disabled";
+          cursor?: string;
+          limit?: number;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              items: {
+                id: string;
+                email: string;
+                name: string | null;
+                /** @enum {string} */
+                role: "customer" | "designer" | "admin";
+                twoFactorEnabled: boolean;
+                disabledAt: string | null;
+                lastSignInAt: string | null;
+                createdAt: string;
+              }[];
+              nextCursor: string | null;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/invitations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List recent team invitations */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              items: {
+                id: string;
+                email: string;
+                /** @enum {string} */
+                role: "customer" | "designer" | "admin";
+                expiresAt: string;
+                acceptedAt: string | null;
+                revokedAt: string | null;
+                createdAt: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Invite a designer or admin by expiring email link */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            /** Format: email */
+            email: string;
+            /** @enum {string} */
+            role: "designer" | "admin";
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              email: string;
+              /** @enum {string} */
+              role: "designer" | "admin";
+              expiresAt: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/invitations/accept": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Accept a team invitation for the signed-in email */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            token: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              /** @enum {string} */
+              role: "designer" | "admin";
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/users/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Change a user role or disable/enable an account */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            /** @enum {string} */
+            role?: "customer" | "designer" | "admin";
+            disabled?: boolean;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              email: string;
+              name: string | null;
+              /** @enum {string} */
+              role: "customer" | "designer" | "admin";
+              twoFactorEnabled: boolean;
+              disabledAt: string | null;
+              lastSignInAt: string | null;
+              createdAt: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/v1/admin/users/{id}/reset-2fa": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Reset another user's TOTP enrolment (audited) */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              /** @enum {boolean} */
+              ok: true;
+              sessionsRevoked: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/audit": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Filterable audit log */
+    get: {
+      parameters: {
+        query?: {
+          q?: string;
+          action?: string;
+          entityType?: string;
+          cursor?: string;
+          limit?: number;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              items: {
+                id: string;
+                action: string;
+                entityType: string;
+                entityId: string | null;
+                actorEmail: string | null;
+                metadata: {
+                  [key: string]: unknown;
+                };
+                createdAt: string;
+              }[];
+              nextCursor: string | null;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/session": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin session shape with 2FA state */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              session:
+                | {
+                    /** @enum {string} */
+                    kind: "user";
+                    /** @enum {string} */
+                    role: "customer" | "designer" | "admin";
+                    user: {
+                      id: string;
+                      email: string;
+                      name: string | null;
+                      /** @enum {string} */
+                      role: "customer" | "designer" | "admin";
+                      twoFactorEnabled: boolean;
+                      twoFactorVerified: boolean;
+                    };
+                  }
+                | {
+                    /** @enum {string} */
+                    kind: "guest";
+                    /** @enum {string} */
+                    role: "guest";
+                    guestSessionId: string;
+                  }
+                | {
+                    /** @enum {string} */
+                    kind: "anonymous";
+                    /** @enum {string} */
+                    role: "guest";
+                  };
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List templates with their draft and published versions */
+    get: {
+      parameters: {
+        query?: {
+          q?: string;
+          status?: "draft" | "published" | "unpublished" | "archived";
+          seriesId?: string;
+          groupId?: string;
+          featured?: boolean;
+          sort?: "sort" | "name" | "updated" | "usage";
+          cursor?: string;
+          limit?: number;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              items: {
+                id: string;
+                key: string;
+                slug: string;
+                name: string;
+                description: string | null;
+                coverImageUrl: string;
+                coverAssetId: string | null;
+                coverAlt: string | null;
+                coverFocusX: number;
+                coverFocusY: number;
+                galleryAssets: {
+                  /** Format: uuid */
+                  assetId: string;
+                  alt: string;
+                  /** @default 50 */
+                  focusX: number;
+                  /** @default 50 */
+                  focusY: number;
+                }[];
+                priceFromMinor: number;
+                currency: string;
+                /** @enum {string} */
+                status: "draft" | "published" | "unpublished" | "archived";
+                isCustom: boolean;
+                sortOrder: number;
+                featured: boolean;
+                tags: string[];
+                gallery: string[];
+                availableSizes: string[];
+                availableBindings: string[];
+                offerAutoAdaptedSizes: boolean;
+                minPages: number;
+                maxPages: number;
+                translationKey: string | null;
+                assetIds: string[];
+                usageCount: number;
+                lastEditedBy: string | null;
+                metadata: {
+                  [key: string]: unknown;
+                };
+                series: {
+                  id: string;
+                  key: string;
+                  slug: string;
+                  name: string;
+                };
+                publishedVersion: {
+                  id: string;
+                  version: number;
+                  /** @enum {string} */
+                  status: "draft" | "published" | "archived";
+                  changeSummary: string | null;
+                  createdAt: string;
+                  updatedAt: string;
+                  publishedAt: string | null;
+                  createdBy: string | null;
+                  publishedBy: string | null;
+                  /** @default [] */
+                  previewAssets: {
+                    [key: string]: unknown;
+                  }[];
+                  /** @default 20x20 */
+                  baseSizeId: string;
+                  /** @default {} */
+                  variantSummary: {
+                    [key: string]: {
+                      /** @enum {string} */
+                      status: "auto" | "reviewed" | "custom" | "unavailable";
+                      pageCount: number;
+                      needsReview: number;
+                      locked: number;
+                    };
+                  };
+                  diff?: {
+                    fromVersion: number | null;
+                    toVersion: number;
+                    spreadsAdded: number;
+                    spreadsRemoved: number;
+                    elementsAdded: number;
+                    elementsRemoved: number;
+                    elementsChanged: number;
+                    textChanged: number;
+                    photosChanged: number;
+                    themeChanged: boolean;
+                    pageCountDelta: number;
+                  } | null;
+                } | null;
+                draftVersion: {
+                  id: string;
+                  version: number;
+                  /** @enum {string} */
+                  status: "draft" | "published" | "archived";
+                  changeSummary: string | null;
+                  createdAt: string;
+                  updatedAt: string;
+                  publishedAt: string | null;
+                  createdBy: string | null;
+                  publishedBy: string | null;
+                  /** @default [] */
+                  previewAssets: {
+                    [key: string]: unknown;
+                  }[];
+                  /** @default 20x20 */
+                  baseSizeId: string;
+                  /** @default {} */
+                  variantSummary: {
+                    [key: string]: {
+                      /** @enum {string} */
+                      status: "auto" | "reviewed" | "custom" | "unavailable";
+                      pageCount: number;
+                      needsReview: number;
+                      locked: number;
+                    };
+                  };
+                  diff?: {
+                    fromVersion: number | null;
+                    toVersion: number;
+                    spreadsAdded: number;
+                    spreadsRemoved: number;
+                    elementsAdded: number;
+                    elementsRemoved: number;
+                    elementsChanged: number;
+                    textChanged: number;
+                    photosChanged: number;
+                    themeChanged: boolean;
+                    pageCountDelta: number;
+                  } | null;
+                } | null;
+                versionCount: number;
+                updatedAt: string;
+              }[];
+              total: number;
+              nextCursor: string | null;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Create a template and its first editable draft */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            name: string;
+            slug?: string;
+            description?: string | null;
+            /** Format: uuid */
+            seriesId?: string;
+            seriesSlug?: string;
+            priceFromMinor?: number;
+            currency?: string;
+            coverImageUrl?: string;
+            metadata?: {
+              [key: string]: unknown;
+            };
+            config?: {
+              size: string;
+              /** @enum {string} */
+              binding: "layflat" | "hardcover" | "wireo";
+              /** @enum {string} */
+              cover: "softcover" | "photo-wrap" | "linen";
+              pageCount: number;
+            };
+            themeKey?: string;
+            tags?: string[];
+            gallery?: string[];
+            availableSizes?: string[];
+            availableBindings?: string[];
+            offerAutoAdaptedSizes?: boolean;
+            minPages?: number;
+            maxPages?: number;
+            featured?: boolean;
+            translationKey?: string | null;
+            assetIds?: string[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              key: string;
+              slug: string;
+              name: string;
+              description: string | null;
+              coverImageUrl: string;
+              coverAssetId: string | null;
+              coverAlt: string | null;
+              coverFocusX: number;
+              coverFocusY: number;
+              galleryAssets: {
+                /** Format: uuid */
+                assetId: string;
+                alt: string;
+                /** @default 50 */
+                focusX: number;
+                /** @default 50 */
+                focusY: number;
+              }[];
+              priceFromMinor: number;
+              currency: string;
+              /** @enum {string} */
+              status: "draft" | "published" | "unpublished" | "archived";
+              isCustom: boolean;
+              sortOrder: number;
+              featured: boolean;
+              tags: string[];
+              gallery: string[];
+              availableSizes: string[];
+              availableBindings: string[];
+              offerAutoAdaptedSizes: boolean;
+              minPages: number;
+              maxPages: number;
+              translationKey: string | null;
+              assetIds: string[];
+              usageCount: number;
+              lastEditedBy: string | null;
+              metadata: {
+                [key: string]: unknown;
+              };
+              series: {
+                id: string;
+                key: string;
+                slug: string;
+                name: string;
+              };
+              publishedVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              draftVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              versionCount: number;
+              updatedAt: string;
+              groups: {
+                id: string;
+                key: string;
+                slug: string;
+                name: string;
+              }[];
+              versions: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              }[];
+              draft: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+                document: {
+                  [key: string]: unknown;
+                };
+                /** @default {} */
+                variants: {
+                  [key: string]: unknown;
+                };
+              } | null;
+              published: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+                document: {
+                  [key: string]: unknown;
+                };
+                /** @default {} */
+                variants: {
+                  [key: string]: unknown;
+                };
+              } | null;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Template detail with draft and published documents */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              key: string;
+              slug: string;
+              name: string;
+              description: string | null;
+              coverImageUrl: string;
+              coverAssetId: string | null;
+              coverAlt: string | null;
+              coverFocusX: number;
+              coverFocusY: number;
+              galleryAssets: {
+                /** Format: uuid */
+                assetId: string;
+                alt: string;
+                /** @default 50 */
+                focusX: number;
+                /** @default 50 */
+                focusY: number;
+              }[];
+              priceFromMinor: number;
+              currency: string;
+              /** @enum {string} */
+              status: "draft" | "published" | "unpublished" | "archived";
+              isCustom: boolean;
+              sortOrder: number;
+              featured: boolean;
+              tags: string[];
+              gallery: string[];
+              availableSizes: string[];
+              availableBindings: string[];
+              offerAutoAdaptedSizes: boolean;
+              minPages: number;
+              maxPages: number;
+              translationKey: string | null;
+              assetIds: string[];
+              usageCount: number;
+              lastEditedBy: string | null;
+              metadata: {
+                [key: string]: unknown;
+              };
+              series: {
+                id: string;
+                key: string;
+                slug: string;
+                name: string;
+              };
+              publishedVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              draftVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              versionCount: number;
+              updatedAt: string;
+              groups: {
+                id: string;
+                key: string;
+                slug: string;
+                name: string;
+              }[];
+              versions: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              }[];
+              draft: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+                document: {
+                  [key: string]: unknown;
+                };
+                /** @default {} */
+                variants: {
+                  [key: string]: unknown;
+                };
+              } | null;
+              published: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+                document: {
+                  [key: string]: unknown;
+                };
+                /** @default {} */
+                variants: {
+                  [key: string]: unknown;
+                };
+              } | null;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    /** Soft-delete used templates; hard-delete never-published drafts */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              deleted: boolean;
+              archived: boolean;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    /** Update template metadata, groups or visibility */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            name?: string;
+            slug?: string;
+            description?: string | null;
+            coverImageUrl?: string;
+            coverAssetId?: string | null;
+            coverAlt?: string | null;
+            coverFocusX?: number;
+            coverFocusY?: number;
+            galleryAssets?: {
+              /** Format: uuid */
+              assetId: string;
+              alt: string;
+              /** @default 50 */
+              focusX?: number;
+              /** @default 50 */
+              focusY?: number;
+            }[];
+            priceFromMinor?: number;
+            currency?: string;
+            /** Format: uuid */
+            seriesId?: string;
+            groupIds?: string[];
+            metadata?: {
+              [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status?: "draft" | "published" | "unpublished" | "archived";
+            tags?: string[];
+            gallery?: string[];
+            availableSizes?: string[];
+            availableBindings?: string[];
+            offerAutoAdaptedSizes?: boolean;
+            minPages?: number;
+            maxPages?: number;
+            featured?: boolean;
+            translationKey?: string | null;
+            assetIds?: string[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              key: string;
+              slug: string;
+              name: string;
+              description: string | null;
+              coverImageUrl: string;
+              coverAssetId: string | null;
+              coverAlt: string | null;
+              coverFocusX: number;
+              coverFocusY: number;
+              galleryAssets: {
+                /** Format: uuid */
+                assetId: string;
+                alt: string;
+                /** @default 50 */
+                focusX: number;
+                /** @default 50 */
+                focusY: number;
+              }[];
+              priceFromMinor: number;
+              currency: string;
+              /** @enum {string} */
+              status: "draft" | "published" | "unpublished" | "archived";
+              isCustom: boolean;
+              sortOrder: number;
+              featured: boolean;
+              tags: string[];
+              gallery: string[];
+              availableSizes: string[];
+              availableBindings: string[];
+              offerAutoAdaptedSizes: boolean;
+              minPages: number;
+              maxPages: number;
+              translationKey: string | null;
+              assetIds: string[];
+              usageCount: number;
+              lastEditedBy: string | null;
+              metadata: {
+                [key: string]: unknown;
+              };
+              series: {
+                id: string;
+                key: string;
+                slug: string;
+                name: string;
+              };
+              publishedVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              draftVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              versionCount: number;
+              updatedAt: string;
+              groups: {
+                id: string;
+                key: string;
+                slug: string;
+                name: string;
+              }[];
+              versions: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              }[];
+              draft: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+                document: {
+                  [key: string]: unknown;
+                };
+                /** @default {} */
+                variants: {
+                  [key: string]: unknown;
+                };
+              } | null;
+              published: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+                document: {
+                  [key: string]: unknown;
+                };
+                /** @default {} */
+                variants: {
+                  [key: string]: unknown;
+                };
+              } | null;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/v1/admin/templates/{id}/draft": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Save the template draft document, base size and size variants */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            document: unknown;
+            baseSizeId?: string;
+            variants?: unknown;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              draft: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+                document: {
+                  [key: string]: unknown;
+                };
+                /** @default {} */
+                variants: {
+                  [key: string]: unknown;
+                };
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/{id}/submit": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Submit a template draft for admin review */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            note?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              key: string;
+              slug: string;
+              name: string;
+              description: string | null;
+              coverImageUrl: string;
+              coverAssetId: string | null;
+              coverAlt: string | null;
+              coverFocusX: number;
+              coverFocusY: number;
+              galleryAssets: {
+                /** Format: uuid */
+                assetId: string;
+                alt: string;
+                /** @default 50 */
+                focusX: number;
+                /** @default 50 */
+                focusY: number;
+              }[];
+              priceFromMinor: number;
+              currency: string;
+              /** @enum {string} */
+              status: "draft" | "published" | "unpublished" | "archived";
+              isCustom: boolean;
+              sortOrder: number;
+              featured: boolean;
+              tags: string[];
+              gallery: string[];
+              availableSizes: string[];
+              availableBindings: string[];
+              offerAutoAdaptedSizes: boolean;
+              minPages: number;
+              maxPages: number;
+              translationKey: string | null;
+              assetIds: string[];
+              usageCount: number;
+              lastEditedBy: string | null;
+              metadata: {
+                [key: string]: unknown;
+              };
+              series: {
+                id: string;
+                key: string;
+                slug: string;
+                name: string;
+              };
+              publishedVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              draftVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              versionCount: number;
+              updatedAt: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/{id}/publish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Publish the current draft as an immutable template version */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            document?: unknown;
+            baseSizeId?: string;
+            variants?: unknown;
+            offerAutoAdaptedSizes?: boolean;
+            changeSummary?: string;
+            acknowledgeWarnings?: boolean;
+            allowUnlicensed?: boolean;
+            overrideReason?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              published: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              };
+              warnings: {
+                code: string;
+                /** @enum {string} */
+                severity: "critical" | "warning" | "info";
+                message: string;
+                remedy: string;
+                elementId?: string;
+                spreadId?: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/{id}/rollback": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Publish a new version copied from an earlier immutable version */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            version: number;
+            changeSummary?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              published: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/{id}/unpublish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Hide a published template from the storefront without deleting versions */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            reason?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              key: string;
+              slug: string;
+              name: string;
+              description: string | null;
+              coverImageUrl: string;
+              coverAssetId: string | null;
+              coverAlt: string | null;
+              coverFocusX: number;
+              coverFocusY: number;
+              galleryAssets: {
+                /** Format: uuid */
+                assetId: string;
+                alt: string;
+                /** @default 50 */
+                focusX: number;
+                /** @default 50 */
+                focusY: number;
+              }[];
+              priceFromMinor: number;
+              currency: string;
+              /** @enum {string} */
+              status: "draft" | "published" | "unpublished" | "archived";
+              isCustom: boolean;
+              sortOrder: number;
+              featured: boolean;
+              tags: string[];
+              gallery: string[];
+              availableSizes: string[];
+              availableBindings: string[];
+              offerAutoAdaptedSizes: boolean;
+              minPages: number;
+              maxPages: number;
+              translationKey: string | null;
+              assetIds: string[];
+              usageCount: number;
+              lastEditedBy: string | null;
+              metadata: {
+                [key: string]: unknown;
+              };
+              series: {
+                id: string;
+                key: string;
+                slug: string;
+                name: string;
+              };
+              publishedVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              draftVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              versionCount: number;
+              updatedAt: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/{id}/archive": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Archive a template while keeping existing projects renderable */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              key: string;
+              slug: string;
+              name: string;
+              description: string | null;
+              coverImageUrl: string;
+              coverAssetId: string | null;
+              coverAlt: string | null;
+              coverFocusX: number;
+              coverFocusY: number;
+              galleryAssets: {
+                /** Format: uuid */
+                assetId: string;
+                alt: string;
+                /** @default 50 */
+                focusX: number;
+                /** @default 50 */
+                focusY: number;
+              }[];
+              priceFromMinor: number;
+              currency: string;
+              /** @enum {string} */
+              status: "draft" | "published" | "unpublished" | "archived";
+              isCustom: boolean;
+              sortOrder: number;
+              featured: boolean;
+              tags: string[];
+              gallery: string[];
+              availableSizes: string[];
+              availableBindings: string[];
+              offerAutoAdaptedSizes: boolean;
+              minPages: number;
+              maxPages: number;
+              translationKey: string | null;
+              assetIds: string[];
+              usageCount: number;
+              lastEditedBy: string | null;
+              metadata: {
+                [key: string]: unknown;
+              };
+              series: {
+                id: string;
+                key: string;
+                slug: string;
+                name: string;
+              };
+              publishedVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              draftVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              versionCount: number;
+              updatedAt: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/{id}/restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Restore an archived or unpublished template */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              key: string;
+              slug: string;
+              name: string;
+              description: string | null;
+              coverImageUrl: string;
+              coverAssetId: string | null;
+              coverAlt: string | null;
+              coverFocusX: number;
+              coverFocusY: number;
+              galleryAssets: {
+                /** Format: uuid */
+                assetId: string;
+                alt: string;
+                /** @default 50 */
+                focusX: number;
+                /** @default 50 */
+                focusY: number;
+              }[];
+              priceFromMinor: number;
+              currency: string;
+              /** @enum {string} */
+              status: "draft" | "published" | "unpublished" | "archived";
+              isCustom: boolean;
+              sortOrder: number;
+              featured: boolean;
+              tags: string[];
+              gallery: string[];
+              availableSizes: string[];
+              availableBindings: string[];
+              offerAutoAdaptedSizes: boolean;
+              minPages: number;
+              maxPages: number;
+              translationKey: string | null;
+              assetIds: string[];
+              usageCount: number;
+              lastEditedBy: string | null;
+              metadata: {
+                [key: string]: unknown;
+              };
+              series: {
+                id: string;
+                key: string;
+                slug: string;
+                name: string;
+              };
+              publishedVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              draftVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              versionCount: number;
+              updatedAt: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/{id}/duplicate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Duplicate a template for a variant, with optional text/place/accent replacement */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            name: string;
+            slug?: string;
+            titleFrom?: string;
+            titleTo?: string;
+            place?: string;
+            accentColor?: string;
+            /** Format: uuid */
+            seriesId?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              key: string;
+              slug: string;
+              name: string;
+              description: string | null;
+              coverImageUrl: string;
+              coverAssetId: string | null;
+              coverAlt: string | null;
+              coverFocusX: number;
+              coverFocusY: number;
+              galleryAssets: {
+                /** Format: uuid */
+                assetId: string;
+                alt: string;
+                /** @default 50 */
+                focusX: number;
+                /** @default 50 */
+                focusY: number;
+              }[];
+              priceFromMinor: number;
+              currency: string;
+              /** @enum {string} */
+              status: "draft" | "published" | "unpublished" | "archived";
+              isCustom: boolean;
+              sortOrder: number;
+              featured: boolean;
+              tags: string[];
+              gallery: string[];
+              availableSizes: string[];
+              availableBindings: string[];
+              offerAutoAdaptedSizes: boolean;
+              minPages: number;
+              maxPages: number;
+              translationKey: string | null;
+              assetIds: string[];
+              usageCount: number;
+              lastEditedBy: string | null;
+              metadata: {
+                [key: string]: unknown;
+              };
+              series: {
+                id: string;
+                key: string;
+                slug: string;
+                name: string;
+              };
+              publishedVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              draftVersion: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              } | null;
+              versionCount: number;
+              updatedAt: string;
+              groups: {
+                id: string;
+                key: string;
+                slug: string;
+                name: string;
+              }[];
+              versions: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+              }[];
+              draft: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+                document: {
+                  [key: string]: unknown;
+                };
+                /** @default {} */
+                variants: {
+                  [key: string]: unknown;
+                };
+              } | null;
+              published: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+                document: {
+                  [key: string]: unknown;
+                };
+                /** @default {} */
+                variants: {
+                  [key: string]: unknown;
+                };
+              } | null;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/{id}/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Fill a template with synthetic test photos without saving a project */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            photoCount: 12 | 20 | 40 | 100;
+            /**
+             * @default mixed
+             * @enum {string}
+             */
+            orientation?: "mixed" | "portrait" | "landscape";
+            document?: unknown;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              document: {
+                [key: string]: unknown;
+              };
+              warnings: {
+                code: string;
+                message: string;
+              }[];
+              stats: {
+                photoCount: number;
+                used: number;
+                unused: number;
+                duplicatedSpreads: number;
+                removedSpreads: number;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/bulk": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Bulk unpublish or archive templates */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            ids: string[];
+            /** @enum {string} */
+            action: "unpublish" | "archive" | "restore";
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              updated: number;
+              ids: string[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/projects": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Customer projects visible to designers and admins */
+    get: {
+      parameters: {
+        query?: {
+          q?: string;
+          limit?: number;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              items: {
+                id: string;
+                title: string;
+                ownerEmail: string | null;
+                guest: boolean;
+                templateName: string | null;
+                templateSlug: string | null;
+                /** @enum {string} */
+                status: "draft" | "archived";
+                lastEditedAt: string;
+                createdAt: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/projects/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Customer project access summary for staff */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              title: string;
+              ownerEmail: string | null;
+              guest: boolean;
+              templateName: string | null;
+              templateSlug: string | null;
+              /** @enum {string} */
+              status: "draft" | "archived";
+              productConfig: {
+                [key: string]: unknown;
+              };
+              lastEditedAt: string;
+              createdAt: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/projects/{id}/access": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Audit and open a customer project as staff */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              projectId: string;
+              editorUrl: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/{id}/variant-matrix": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pages x sizes variant matrix with status, review and issue counts */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              templateId: string;
+              baseSizeId: string;
+              offerAutoAdaptedSizes: boolean;
+              binding: string;
+              cover: string;
+              pageCount: number;
+              columns: {
+                sizeKey: string;
+                label: string;
+                enabled: boolean;
+                bindingAllowed: boolean;
+                printable: boolean;
+                inHouse: boolean;
+                readyToGenerate: boolean;
+                needsSetup: string[];
+                row: {
+                  sizeKey: string;
+                  /** @enum {string} */
+                  status:
+                    | "auto"
+                    | "reviewed"
+                    | "custom"
+                    | "unavailable"
+                    | "missing"
+                    | "locked"
+                    | "needs_review";
+                  hasVariant: boolean;
+                  needsReviewCount: number;
+                  lockedCount: number;
+                  baseChangedCount: number;
+                  issueCount: number;
+                  pageCount: number;
+                  outOfDatePageKeys: string[];
+                  variantCriticalIssues: number;
+                  variantWarningIssues: number;
+                  offered: boolean;
+                };
+              }[];
+              rows: {
+                spreadId: string;
+                spreadLabel: string;
+                pageKey: string;
+                isCover: boolean;
+                cells: {
+                  sizeKey: string;
+                  /** @enum {string} */
+                  status:
+                    | "auto"
+                    | "reviewed"
+                    | "custom"
+                    | "unavailable"
+                    | "missing"
+                    | "locked"
+                    | "needs_review";
+                  adaptation: ("auto" | "locked") | null;
+                  needsReview: boolean;
+                  baseChanged: boolean;
+                  issueCount: number;
+                  tier: ("uniform" | "constraint" | "relayout") | null;
+                }[];
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/{id}/variants/generate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Generate or regenerate template size variants */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            sizes?: string[];
+            all?: boolean;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              draft: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+                document: {
+                  [key: string]: unknown;
+                };
+                /** @default {} */
+                variants: {
+                  [key: string]: unknown;
+                };
+              };
+              variant?: {
+                [key: string]: unknown;
+              } | null;
+              /** @default [] */
+              generated: string[];
+              /** @default [] */
+              skipped: {
+                sizeKey: string;
+                reason: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/{id}/variants/{size}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update a template size variant document, status or page locks */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+          size: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            document?: unknown;
+            /** @enum {string} */
+            status?: "auto" | "reviewed" | "custom" | "unavailable";
+            pages?: {
+              [key: string]: {
+                /** @enum {string} */
+                adaptation?: "auto" | "locked";
+              };
+            };
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              draft: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+                document: {
+                  [key: string]: unknown;
+                };
+                /** @default {} */
+                variants: {
+                  [key: string]: unknown;
+                };
+              };
+              variant?: {
+                [key: string]: unknown;
+              } | null;
+              /** @default [] */
+              generated: string[];
+              /** @default [] */
+              skipped: {
+                sizeKey: string;
+                reason: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/v1/admin/templates/{id}/variants/{size}/adapt": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Re-adapt a template size variant or one page */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+          size: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            pageKey?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              draft: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+                document: {
+                  [key: string]: unknown;
+                };
+                /** @default {} */
+                variants: {
+                  [key: string]: unknown;
+                };
+              };
+              variant?: {
+                [key: string]: unknown;
+              } | null;
+              /** @default [] */
+              generated: string[];
+              /** @default [] */
+              skipped: {
+                sizeKey: string;
+                reason: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/{id}/variants/{size}/pages/{pageKey}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Lock or unlock one page in a template size variant */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+          size: string;
+          pageKey: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            /** @enum {string} */
+            adaptation: "auto" | "locked";
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              draft: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published" | "archived";
+                changeSummary: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                /** @default [] */
+                previewAssets: {
+                  [key: string]: unknown;
+                }[];
+                /** @default 20x20 */
+                baseSizeId: string;
+                /** @default {} */
+                variantSummary: {
+                  [key: string]: {
+                    /** @enum {string} */
+                    status: "auto" | "reviewed" | "custom" | "unavailable";
+                    pageCount: number;
+                    needsReview: number;
+                    locked: number;
+                  };
+                };
+                diff?: {
+                  fromVersion: number | null;
+                  toVersion: number;
+                  spreadsAdded: number;
+                  spreadsRemoved: number;
+                  elementsAdded: number;
+                  elementsRemoved: number;
+                  elementsChanged: number;
+                  textChanged: number;
+                  photosChanged: number;
+                  themeChanged: boolean;
+                  pageCountDelta: number;
+                } | null;
+                document: {
+                  [key: string]: unknown;
+                };
+                /** @default {} */
+                variants: {
+                  [key: string]: unknown;
+                };
+              };
+              variant?: {
+                [key: string]: unknown;
+              } | null;
+              /** @default [] */
+              generated: string[];
+              /** @default [] */
+              skipped: {
+                sizeKey: string;
+                reason: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/v1/admin/catalog/taxonomy": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Catalog groups and series available for template assignment */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              groups: {
+                id: string;
+                key: string;
+                slug: string;
+                name: string;
+                description: string | null;
+                /** @enum {string} */
+                kind: "group" | "subgroup";
+                parentId: string | null;
+                sortOrder: number;
+                isActive: boolean;
+              }[];
+              series: {
+                id: string;
+                key: string;
+                slug: string;
+                name: string;
+                description: string | null;
+                sortOrder: number;
+                isActive: boolean;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/catalog/groups": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create a catalog group or gift-recipient subgroup */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            name: string;
+            slug?: string;
+            description?: string | null;
+            /**
+             * @default group
+             * @enum {string}
+             */
+            kind?: "group" | "subgroup";
+            parentId?: string | null;
+            /** @default 0 */
+            sortOrder?: number;
+            /** @default true */
+            isActive?: boolean;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              key: string;
+              slug: string;
+              name: string;
+              /** @enum {string} */
+              kind: "group" | "subgroup";
+              parentId: string | null;
+              sortOrder: number;
+              isActive: boolean;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/catalog/series": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create a catalog series */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            name: string;
+            slug?: string;
+            description?: string | null;
+            /** @default 0 */
+            sortOrder?: number;
+            /** @default true */
+            isActive?: boolean;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              key: string;
+              slug: string;
+              name: string;
+              sortOrder: number;
+              isActive: boolean;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/catalog/groups/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Rename, reorder or hide a catalog group */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            name?: string;
+            description?: string | null;
+            sortOrder?: number;
+            isActive?: boolean;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              name: string;
+              sortOrder: number;
+              isActive: boolean;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/v1/admin/catalog/series/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Rename, reorder or hide a series */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            name?: string;
+            description?: string | null;
+            sortOrder?: number;
+            isActive?: boolean;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              name: string;
+              sortOrder: number;
+              isActive: boolean;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/v1/admin/print/catalog": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read size catalog, equipment registry and printability matrix */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              [key: string]: unknown;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/print/matrix": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Recomputed printability matrix for all sizes, bindings and covers */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              [key: string]: unknown;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/print/sizes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add a book size to the catalog */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            key: string;
+            label: string;
+            displayName?: string;
+            trimWidthMm: number;
+            trimHeightMm: number;
+            /** @enum {string} */
+            orientation?: "portrait" | "landscape" | "square";
+            /** @enum {string} */
+            aspectClass?:
+              | "square"
+              | "portrait-tall"
+              | "portrait-standard"
+              | "landscape-wide"
+              | "landscape-standard";
+            sortOrder?: number;
+            marketingLabel?: string;
+            enabled?: boolean;
+            bleedMm?: number;
+            safeMm?: number;
+            gutterMm?: number;
+            gutterSafeMm?: {
+              [key: string]: number;
+            };
+            allowedBindings?: ("layflat" | "hardcover" | "wireo")[];
+            bindingLimits?: {
+              [key: string]: {
+                minPages: number;
+                maxPages: number;
+                pageStep: number;
+              };
+            };
+            spineWidthMmByBinding?: {
+              [key: string]: number;
+            };
+            coverTurnInMm?: number;
+            boardOverhangMm?: number;
+            priceFactor?: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              [key: string]: unknown;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/print/sizes/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Edit, enable, disable or reorder a catalog size */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            label?: string;
+            displayName?: string;
+            trimWidthMm?: number;
+            trimHeightMm?: number;
+            /** @enum {string} */
+            orientation?: "portrait" | "landscape" | "square";
+            /** @enum {string} */
+            aspectClass?:
+              | "square"
+              | "portrait-tall"
+              | "portrait-standard"
+              | "landscape-wide"
+              | "landscape-standard";
+            sortOrder?: number;
+            marketingLabel?: string;
+            enabled?: boolean;
+            bleedMm?: number;
+            safeMm?: number;
+            gutterMm?: number;
+            gutterSafeMm?: {
+              [key: string]: number;
+            };
+            allowedBindings?: ("layflat" | "hardcover" | "wireo")[];
+            bindingLimits?: {
+              [key: string]: {
+                minPages: number;
+                maxPages: number;
+                pageStep: number;
+              };
+            };
+            spineWidthMmByBinding?: {
+              [key: string]: number;
+            };
+            coverTurnInMm?: number;
+            boardOverhangMm?: number;
+            priceFactor?: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              [key: string]: unknown;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/v1/admin/print/equipment/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** What would this printer or finishing equipment unlock? */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            key?: string;
+            name: string;
+            /** @enum {string} */
+            kind:
+              | "sheet-fed"
+              | "roll-fed"
+              | "outsourced"
+              | "guillotine"
+              | "laminator"
+              | "book-press"
+              | "wire-o-binder"
+              | "case-maker";
+            /** @enum {string} */
+            status?: "in_service" | "planned" | "retired";
+            maxWidthMm?: number | null;
+            maxHeightMm?: number | null;
+            minWidthMm?: number | null;
+            minHeightMm?: number | null;
+            marginMm?: number;
+            borderless?: boolean;
+            rotationAllowed?: boolean;
+            duplex?: boolean;
+            paperMinGsm?: number | null;
+            paperMaxGsm?: number | null;
+            notes?: string;
+            costFactor?: number;
+            sortOrder?: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              [key: string]: unknown;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/print/equipment/{id}/unlock-preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Preview what an existing equipment row would unlock */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              [key: string]: unknown;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/print/equipment": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add a printer or finishing equipment row */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            key?: string;
+            name: string;
+            /** @enum {string} */
+            kind:
+              | "sheet-fed"
+              | "roll-fed"
+              | "outsourced"
+              | "guillotine"
+              | "laminator"
+              | "book-press"
+              | "wire-o-binder"
+              | "case-maker";
+            /** @enum {string} */
+            status?: "in_service" | "planned" | "retired";
+            maxWidthMm?: number | null;
+            maxHeightMm?: number | null;
+            minWidthMm?: number | null;
+            minHeightMm?: number | null;
+            marginMm?: number;
+            borderless?: boolean;
+            rotationAllowed?: boolean;
+            duplex?: boolean;
+            paperMinGsm?: number | null;
+            paperMaxGsm?: number | null;
+            notes?: string;
+            costFactor?: number;
+            sortOrder?: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              [key: string]: unknown;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/print/equipment/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove an equipment row */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              [key: string]: unknown;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    /** Edit, enable, retire or re-limit a printer or finishing device */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            key?: string;
+            name?: string;
+            /** @enum {string} */
+            kind?:
+              | "sheet-fed"
+              | "roll-fed"
+              | "outsourced"
+              | "guillotine"
+              | "laminator"
+              | "book-press"
+              | "wire-o-binder"
+              | "case-maker";
+            /** @enum {string} */
+            status?: "in_service" | "planned" | "retired";
+            maxWidthMm?: number | null;
+            maxHeightMm?: number | null;
+            minWidthMm?: number | null;
+            minHeightMm?: number | null;
+            marginMm?: number;
+            borderless?: boolean;
+            rotationAllowed?: boolean;
+            duplex?: boolean;
+            paperMinGsm?: number | null;
+            paperMaxGsm?: number | null;
+            notes?: string;
+            costFactor?: number;
+            sortOrder?: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              [key: string]: unknown;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/v1/admin/print/combinations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Enable or disable an orderable size × binding × cover combination */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            sizeKey: string;
+            /** @enum {string} */
+            bindingKey: "layflat" | "hardcover" | "wireo";
+            /** @enum {string} */
+            coverKey: "softcover" | "photo-wrap" | "linen";
+            enabled: boolean;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              [key: string]: unknown;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/v1/admin/assets": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List reusable template assets, licences and signed preview URLs */
+    get: {
+      parameters: {
+        query?: {
+          kind?: "sticker" | "background" | "sample_photo" | "logo" | "font" | "cover_image";
+          q?: string;
+          tag?: string;
+          licence?: string;
+          usage?: "used" | "unused";
+          includeArchived?: boolean;
+          limit?: number;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              items: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                kind: "sticker" | "background" | "sample_photo" | "logo" | "font" | "cover_image";
+                url: string;
+                thumbUrl: string;
+                previewUrl: string;
+                cardUrl: string;
+                editUrl: string;
+                socialUrl: string;
+                originalUrl: string | null;
+                mimeType: string;
+                sizeBytes: number;
+                widthPx: number | null;
+                heightPx: number | null;
+                licence: string;
+                licenceUrl: string | null;
+                attribution: string | null;
+                source: string | null;
+                tags: string[];
+                publicUse: boolean;
+                sanitised: boolean;
+                /** @enum {string} */
+                processingState: "uploading" | "processing" | "ready" | "failed";
+                currentVersion: number;
+                failureReason: string | null;
+                dpi: {
+                  [key: string]: unknown;
+                };
+                warnings: {
+                  code: string;
+                  message: string;
+                }[];
+                sanitisedRemoved: string[];
+                originalFilename: string | null;
+                storageBucket: string | null;
+                storageKey: string | null;
+                detectedMimeType: string | null;
+                checksumSha256: string | null;
+                derivatives: {
+                  [key: string]: {
+                    bucket: string;
+                    key: string;
+                    mimeType: string;
+                    width: number;
+                    height: number;
+                    sizeBytes: number;
+                  };
+                };
+                metadata: {
+                  [key: string]: unknown;
+                };
+                usage: {
+                  count: number;
+                  published: {
+                    id: string;
+                    name: string;
+                    slug: string;
+                    /** @enum {string} */
+                    status: "draft" | "published" | "unpublished" | "archived";
+                  }[];
+                  templates: {
+                    id: string;
+                    name: string;
+                    slug: string;
+                    /** @enum {string} */
+                    status: "draft" | "published" | "unpublished" | "archived";
+                  }[];
+                };
+                isActive: boolean;
+                createdBy: string | null;
+                createdAt: string;
+                updatedAt: string;
+              }[];
+              total: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/assets/uploads": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List incomplete asset uploads for refresh recovery */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              items: {
+                uploadId: string;
+                assetId: string;
+                name: string;
+                /** @enum {string} */
+                kind: "sticker" | "background" | "sample_photo" | "logo" | "font" | "cover_image";
+                version: number;
+                filename: string;
+                sizeBytes: number;
+                partSizeBytes: number;
+                totalParts: number;
+                expiresAt: string;
+                uploadedParts: number[];
+                thumbUrl: string;
+                /** @enum {string} */
+                processingState: "uploading" | "processing" | "ready" | "failed";
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Initialise a direct multipart upload for an asset library file */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            filename: string;
+            mimeType?: string;
+            sizeBytes: number;
+            name: string;
+            /** @enum {string} */
+            kind: "sticker" | "background" | "sample_photo" | "logo" | "font" | "cover_image";
+            licence: string;
+            /** @enum {string} */
+            licenceType?:
+              | "CC0 1.0"
+              | "CC BY 4.0"
+              | "CC BY-SA 4.0"
+              | "Unsplash License"
+              | "Pexels License"
+              | "Own work"
+              | "Purchased licence"
+              | "Other";
+            licenceUrl?: string | null;
+            attribution?: string | null;
+            source?: string | null;
+            /** @default [] */
+            tags?: string[];
+            /** @default true */
+            publicUse?: boolean;
+            metadata?: {
+              [key: string]: unknown;
+            };
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              assetId: string;
+              uploadId: string;
+              version: number;
+              key: string;
+              partSizeBytes: number;
+              totalParts: number;
+              expiresAt: string;
+              parts: {
+                partNumber: number;
+                sizeBytes: number;
+                url: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/assets/{id}/uploads": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Upload a replacement file while keeping the asset id */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            filename: string;
+            mimeType?: string;
+            sizeBytes: number;
+            name?: string;
+            licence?: string;
+            licenceUrl?: string | null;
+            attribution?: string | null;
+            source?: string | null;
+            tags?: string[];
+            publicUse?: boolean;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              assetId: string;
+              uploadId: string;
+              version: number;
+              key: string;
+              partSizeBytes: number;
+              totalParts: number;
+              expiresAt: string;
+              parts: {
+                partNumber: number;
+                sizeBytes: number;
+                url: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/assets/uploads/{id}/parts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Sign specific asset upload parts for resume */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            partNumbers: number[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              parts: {
+                partNumber: number;
+                sizeBytes: number;
+                url: string;
+              }[];
+              uploadedParts: number[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/assets/uploads/{id}/complete": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Complete an asset multipart upload and queue worker processing */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            /** @default [] */
+            parts?: {
+              partNumber: number;
+              etag: string;
+            }[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              assetId: string;
+              uploadId: string;
+              version: number;
+              /** @enum {string} */
+              processingState: "processing";
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/assets/uploads/{id}/abort": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Cancel and abort an asset upload */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              /** @enum {boolean} */
+              aborted: true;
+              assetId: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/assets/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Asset detail, version history and signed preview URLs */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              asset: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                kind: "sticker" | "background" | "sample_photo" | "logo" | "font" | "cover_image";
+                url: string;
+                thumbUrl: string;
+                previewUrl: string;
+                cardUrl: string;
+                editUrl: string;
+                socialUrl: string;
+                originalUrl: string | null;
+                mimeType: string;
+                sizeBytes: number;
+                widthPx: number | null;
+                heightPx: number | null;
+                licence: string;
+                licenceUrl: string | null;
+                attribution: string | null;
+                source: string | null;
+                tags: string[];
+                publicUse: boolean;
+                sanitised: boolean;
+                /** @enum {string} */
+                processingState: "uploading" | "processing" | "ready" | "failed";
+                currentVersion: number;
+                failureReason: string | null;
+                dpi: {
+                  [key: string]: unknown;
+                };
+                warnings: {
+                  code: string;
+                  message: string;
+                }[];
+                sanitisedRemoved: string[];
+                originalFilename: string | null;
+                storageBucket: string | null;
+                storageKey: string | null;
+                detectedMimeType: string | null;
+                checksumSha256: string | null;
+                derivatives: {
+                  [key: string]: {
+                    bucket: string;
+                    key: string;
+                    mimeType: string;
+                    width: number;
+                    height: number;
+                    sizeBytes: number;
+                  };
+                };
+                metadata: {
+                  [key: string]: unknown;
+                };
+                usage: {
+                  count: number;
+                  published: {
+                    id: string;
+                    name: string;
+                    slug: string;
+                    /** @enum {string} */
+                    status: "draft" | "published" | "unpublished" | "archived";
+                  }[];
+                  templates: {
+                    id: string;
+                    name: string;
+                    slug: string;
+                    /** @enum {string} */
+                    status: "draft" | "published" | "unpublished" | "archived";
+                  }[];
+                };
+                isActive: boolean;
+                createdBy: string | null;
+                createdAt: string;
+                updatedAt: string;
+              };
+              versions: {
+                id: string;
+                version: number;
+                originalFilename: string;
+                mimeType: string;
+                sizeBytes: number;
+                widthPx: number | null;
+                heightPx: number | null;
+                checksumSha256: string | null;
+                warnings: {
+                  code: string;
+                  message: string;
+                }[];
+                dpi: {
+                  [key: string]: unknown;
+                };
+                metadata: {
+                  [key: string]: unknown;
+                };
+                createdBy: string | null;
+                createdAt: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    /** Delete or archive an asset after checking template usage */
+    delete: {
+      parameters: {
+        query?: {
+          override?: boolean;
+        };
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              archived: boolean;
+              deleted: boolean;
+              usage: {
+                count: number;
+                published: {
+                  id: string;
+                  name: string;
+                  slug: string;
+                  /** @enum {string} */
+                  status: "draft" | "published" | "unpublished" | "archived";
+                }[];
+                templates: {
+                  id: string;
+                  name: string;
+                  slug: string;
+                  /** @enum {string} */
+                  status: "draft" | "published" | "unpublished" | "archived";
+                }[];
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    /** Update asset metadata, licence or public-use settings */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            name?: string;
+            /** @enum {string} */
+            kind?: "sticker" | "background" | "sample_photo" | "logo" | "font" | "cover_image";
+            licence?: string;
+            licenceUrl?: string | null;
+            attribution?: string | null;
+            source?: string | null;
+            tags?: string[];
+            publicUse?: boolean;
+            isActive?: boolean;
+            metadata?: {
+              [key: string]: unknown;
+            };
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              name: string;
+              /** @enum {string} */
+              kind: "sticker" | "background" | "sample_photo" | "logo" | "font" | "cover_image";
+              url: string;
+              thumbUrl: string;
+              previewUrl: string;
+              cardUrl: string;
+              editUrl: string;
+              socialUrl: string;
+              originalUrl: string | null;
+              mimeType: string;
+              sizeBytes: number;
+              widthPx: number | null;
+              heightPx: number | null;
+              licence: string;
+              licenceUrl: string | null;
+              attribution: string | null;
+              source: string | null;
+              tags: string[];
+              publicUse: boolean;
+              sanitised: boolean;
+              /** @enum {string} */
+              processingState: "uploading" | "processing" | "ready" | "failed";
+              currentVersion: number;
+              failureReason: string | null;
+              dpi: {
+                [key: string]: unknown;
+              };
+              warnings: {
+                code: string;
+                message: string;
+              }[];
+              sanitisedRemoved: string[];
+              originalFilename: string | null;
+              storageBucket: string | null;
+              storageKey: string | null;
+              detectedMimeType: string | null;
+              checksumSha256: string | null;
+              derivatives: {
+                [key: string]: {
+                  bucket: string;
+                  key: string;
+                  mimeType: string;
+                  width: number;
+                  height: number;
+                  sizeBytes: number;
+                };
+              };
+              metadata: {
+                [key: string]: unknown;
+              };
+              usage: {
+                count: number;
+                published: {
+                  id: string;
+                  name: string;
+                  slug: string;
+                  /** @enum {string} */
+                  status: "draft" | "published" | "unpublished" | "archived";
+                }[];
+                templates: {
+                  id: string;
+                  name: string;
+                  slug: string;
+                  /** @enum {string} */
+                  status: "draft" | "published" | "unpublished" | "archived";
+                }[];
+              };
+              isActive: boolean;
+              createdBy: string | null;
+              createdAt: string;
+              updatedAt: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/v1/admin/assets/import-url": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Advanced: import a public URL into our storage with SSRF protection */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            name: string;
+            /** @enum {string} */
+            kind: "sticker" | "background" | "sample_photo" | "logo" | "font" | "cover_image";
+            licence: string;
+            /** @enum {string} */
+            licenceType?:
+              | "CC0 1.0"
+              | "CC BY 4.0"
+              | "CC BY-SA 4.0"
+              | "Unsplash License"
+              | "Pexels License"
+              | "Own work"
+              | "Purchased licence"
+              | "Other";
+            licenceUrl?: string | null;
+            attribution?: string | null;
+            source?: string | null;
+            /** @default [] */
+            tags?: string[];
+            /** @default true */
+            publicUse?: boolean;
+            metadata?: {
+              [key: string]: unknown;
+            };
+            /** Format: uri */
+            url: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              name: string;
+              /** @enum {string} */
+              kind: "sticker" | "background" | "sample_photo" | "logo" | "font" | "cover_image";
+              url: string;
+              thumbUrl: string;
+              previewUrl: string;
+              cardUrl: string;
+              editUrl: string;
+              socialUrl: string;
+              originalUrl: string | null;
+              mimeType: string;
+              sizeBytes: number;
+              widthPx: number | null;
+              heightPx: number | null;
+              licence: string;
+              licenceUrl: string | null;
+              attribution: string | null;
+              source: string | null;
+              tags: string[];
+              publicUse: boolean;
+              sanitised: boolean;
+              /** @enum {string} */
+              processingState: "uploading" | "processing" | "ready" | "failed";
+              currentVersion: number;
+              failureReason: string | null;
+              dpi: {
+                [key: string]: unknown;
+              };
+              warnings: {
+                code: string;
+                message: string;
+              }[];
+              sanitisedRemoved: string[];
+              originalFilename: string | null;
+              storageBucket: string | null;
+              storageKey: string | null;
+              detectedMimeType: string | null;
+              checksumSha256: string | null;
+              derivatives: {
+                [key: string]: {
+                  bucket: string;
+                  key: string;
+                  mimeType: string;
+                  width: number;
+                  height: number;
+                  sizeBytes: number;
+                };
+              };
+              metadata: {
+                [key: string]: unknown;
+              };
+              usage: {
+                count: number;
+                published: {
+                  id: string;
+                  name: string;
+                  slug: string;
+                  /** @enum {string} */
+                  status: "draft" | "published" | "unpublished" | "archived";
+                }[];
+                templates: {
+                  id: string;
+                  name: string;
+                  slug: string;
+                  /** @enum {string} */
+                  status: "draft" | "published" | "unpublished" | "archived";
+                }[];
+              };
+              isActive: boolean;
+              createdBy: string | null;
+              createdAt: string;
+              updatedAt: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/assets/{id}/usage": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Templates using an asset */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              count: number;
+              published: {
+                id: string;
+                name: string;
+                slug: string;
+                /** @enum {string} */
+                status: "draft" | "published" | "unpublished" | "archived";
+              }[];
+              templates: {
+                id: string;
+                name: string;
+                slug: string;
+                /** @enum {string} */
+                status: "draft" | "published" | "unpublished" | "archived";
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/export": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Export one template or all published templates as a zip package */
+    get: {
+      parameters: {
+        query?: {
+          templateId?: string;
+          slug?: string;
+          scope?: "template" | "published";
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/import/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Validate and preview a template package without writing records */
+    post: {
+      parameters: {
+        query?: {
+          conflictPolicy?: "rename" | "skip" | "fail";
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              dryRun: boolean;
+              templates: {
+                sourceId: string;
+                slug: string;
+                name: string;
+                /** @enum {string} */
+                action: "create" | "rename" | "skip";
+                nextSlug: string;
+                assetCount: number;
+              }[];
+              assets: {
+                created: number;
+                reused: number;
+                missingFiles: number;
+              };
+              warnings: string[];
+              createdTemplateIds: string[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/templates/import": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Import a validated template package as drafts */
+    post: {
+      parameters: {
+        query?: {
+          conflictPolicy?: "rename" | "skip" | "fail";
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              dryRun: boolean;
+              templates: {
+                sourceId: string;
+                slug: string;
+                name: string;
+                /** @enum {string} */
+                action: "create" | "rename" | "skip";
+                nextSlug: string;
+                assetCount: number;
+              }[];
+              assets: {
+                created: number;
+                reused: number;
+                missingFiles: number;
+              };
+              warnings: string[];
+              createdTemplateIds: string[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
     delete?: never;
     options?: never;
     head?: never;

@@ -9,7 +9,8 @@ import {
 import type { EditorView } from "./editor-store";
 
 export type InteriorPageMode = "left" | "right" | "both";
-export type CoverPageMode = "back" | "front" | "both";
+export type CoverPageMode = "back" | "front" | "both" | "spine" | "whole";
+export type CoverSide = "back" | "spine" | "front";
 
 export interface InteriorPageTarget {
   kind: "interior";
@@ -23,7 +24,7 @@ export interface InteriorPageTarget {
 export interface CoverPageTarget {
   kind: "cover";
   mode: CoverPageMode;
-  sides: Array<"back" | "front">;
+  sides: CoverSide[];
   label: string;
   defaulted: boolean;
 }
@@ -77,10 +78,7 @@ export function elementPageIndex(
     const index = rects.findIndex(
       (rect) => x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height,
     );
-    if (index < 0) return null;
-    // The spine is not a design target. Treat it as the front cover so a
-    // selection that straddles the fold still has a deterministic target.
-    return index === 0 ? 0 : 2;
+    return index < 0 ? null : index;
   }
   const geometry = interiorGeometry(document);
   const index = geometry.pageRects.findIndex(
@@ -113,9 +111,17 @@ function interiorLabel(
 }
 
 function coverLabel(mode: CoverPageMode): string {
+  if (mode === "whole") return "Whole cover wrap";
   if (mode === "both") return "Back and front cover";
   if (mode === "back") return "Back cover";
+  if (mode === "spine") return "Spine";
   return "Front cover";
+}
+
+function coverModeToSides(mode: CoverPageMode): CoverSide[] {
+  if (mode === "whole") return ["back", "spine", "front"];
+  if (mode === "both") return ["back", "front"];
+  return [mode];
 }
 
 export function resolvePageTarget(input: PageTargetInput): PageTarget {
@@ -135,12 +141,16 @@ export function resolvePageTarget(input: PageTargetInput): PageTarget {
     const selected = selectedPageIndex(input);
     const last = input.lastClickedPage;
     const explicit =
-      selected === 0 || selected === 2 ? selected : last === 0 || last === 2 ? last : null;
-    const mode: CoverPageMode = explicit === 0 ? "back" : "front";
+      selected !== null && selected >= 0 && selected <= 2
+        ? selected
+        : last !== null && last >= 0 && last <= 2
+          ? last
+          : null;
+    const mode: CoverPageMode = explicit === 0 ? "back" : explicit === 1 ? "spine" : "front";
     return {
       kind: "cover",
       mode,
-      sides: mode === "back" ? ["back"] : ["front"],
+      sides: coverModeToSides(mode),
       label: coverLabel(mode),
       defaulted: explicit === null,
     };
@@ -177,11 +187,14 @@ export function pageTargetForMode(
 ): PageTarget {
   const resolved = resolvePageTarget(input);
   if (resolved.kind === "cover") {
-    const coverMode = mode === "back" || mode === "front" || mode === "both" ? mode : resolved.mode;
+    const coverMode =
+      mode === "back" || mode === "front" || mode === "both" || mode === "spine" || mode === "whole"
+        ? mode
+        : resolved.mode;
     return {
       kind: "cover",
       mode: coverMode,
-      sides: coverMode === "both" ? ["back", "front"] : coverMode === "back" ? ["back"] : ["front"],
+      sides: coverModeToSides(coverMode),
       label: coverLabel(coverMode),
       defaulted: false,
     };

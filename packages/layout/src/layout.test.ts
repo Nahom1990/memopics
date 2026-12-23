@@ -97,3 +97,71 @@ describe("original assets", () => {
     expect(decodeURIComponent(url)).toContain("#0f766e");
   });
 });
+
+describe("layout adaptation helpers", () => {
+  it("aspectFit contains, covers and stretches with alignment", async () => {
+    const { aspectFit } = await import("./adapt");
+    const contain = aspectFit({
+      source: { width: 200, height: 100 },
+      target: { width: 100, height: 100 },
+    });
+    expect(contain).toMatchObject({
+      x: 0,
+      y: 25,
+      width: 100,
+      height: 50,
+      scaleX: 0.5,
+      scaleY: 0.5,
+      mode: "contain",
+      overflowX: false,
+      overflowY: false,
+    });
+    const cover = aspectFit({
+      source: { width: 200, height: 100 },
+      target: { width: 100, height: 100 },
+      mode: "cover",
+      align: "start",
+    });
+    expect(cover).toMatchObject({
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 100,
+      overflowX: true,
+      overflowY: false,
+    });
+    const stretch = aspectFit({
+      source: { width: 200, height: 100 },
+      target: { width: 100, height: 100 },
+      mode: "stretch",
+    });
+    expect(stretch).toMatchObject({ scaleX: 0.5, scaleY: 1, width: 100, height: 100 });
+  });
+
+  it("adaptLayout maps frames into millimetres and respects margins", async () => {
+    const { adaptLayout } = await import("./adapt");
+    const layout = layoutById("spread-1-2")!;
+    const contained = adaptLayout(layout, {
+      widthMm: 400,
+      heightMm: 200,
+      marginMm: 10,
+      sourceAspectRatio: 1,
+    });
+    expect(contained.content).toMatchObject({ width: 180, height: 180, x: 100, y: 0 });
+    const frame = contained.frames[0]!;
+    expect(frame.xMm).toBeGreaterThanOrEqual(10);
+    expect(frame.yMm).toBeGreaterThanOrEqual(10);
+    expect(frame.xMm + frame.wMm).toBeLessThanOrEqual(390.0001);
+    expect(frame.yMm + frame.hMm).toBeLessThanOrEqual(190.0001);
+
+    const stretched = adaptLayout(layout, {
+      widthMm: 400,
+      heightMm: 200,
+      mode: "stretch",
+    });
+    expect(stretched.frames[0]?.xMm).toBeCloseTo(14);
+    expect(stretched.frames[0]?.yMm).toBeCloseTo(12);
+    expect(stretched.frames[0]?.wMm).toBeCloseTo(372);
+    expect(stretched.frames[0]?.hMm).toBeCloseTo(176);
+  });
+});

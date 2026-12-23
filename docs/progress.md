@@ -5,19 +5,30 @@
 
 ## Status board
 
-| Phase | Title                              | Status             | Completed  |
-| ----- | ---------------------------------- | ------------------ | ---------- |
-| 0     | Foundations & tooling              | ✅ done            | 2026-11-30 |
-| 1     | Data model, auth & catalog backend | ✅ done            | 2026-12-01 |
-| 2     | Public storefront                  | ✅ done            | 2026-12-02 |
-| 3     | Project creation & upload pipeline | ✅ done            | 2026-12-04 |
-| 4     | Editor core                        | ✅ done            | 2026-12-05 |
-| 5     | Editor advanced features & mobile  | ✅ ready for merge | 2026-12-10 |
-| 6     | Smart creation (AI service)        | ⬜                 | —          |
-| 7     | Rendering & print-ready output     | ⬜                 | —          |
-| 8     | Pricing, cart, checkout & payments | ⬜                 | —          |
-| 9     | Proofing & admin back office       | ⬜                 | —          |
-| 10    | Hardening & launch                 | ⬜                 | —          |
+| Phase | Title                                | Status    | Completed  |
+| ----- | ------------------------------------ | --------- | ---------- |
+| 0     | Foundations & tooling                | ✅ done   | 2026-11-30 |
+| 1     | Data model, auth & catalog backend   | ✅ done   | 2026-12-01 |
+| 2     | Public storefront                    | ✅ done   | 2026-12-02 |
+| 3     | Project creation & upload pipeline   | ✅ done   | 2026-12-04 |
+| 4     | Editor core                          | ✅ done   | 2026-12-05 |
+| 5     | Editor advanced features & mobile    | ✅ merged | 2026-12-10 |
+| 5B.1  | Admin & designer sign-in, 2FA, roles | ✅ done   | 2026-12-11 |
+| 5B.2  | Admin shell                          | ✅ done   | 2026-12-11 |
+| 5B.3  | Template data model & versioning     | ✅ done   | 2026-12-12 |
+| 5B.4  | Template mode in the editor          | ✅ done   | 2026-12-12 |
+| 5B.5  | Template management                  | ✅ done   | 2026-12-12 |
+| 5B.6  | Customer preview, start & auto-fill  | ✅ done   | 2026-12-12 |
+| 5B.7  | Designer access to customer projects | ✅ done   | 2026-12-12 |
+| 5C    | Sizes and adaptation                 | ✅ done   | 2026-12-20 |
+| 5D    | Animated book viewer                 | ✅ done   | 2026-12-22 |
+| 6     | Smart creation (AI service)          | ⬜        | —          |
+| 7     | Rendering & print-ready output       | ⬜        | —          |
+| 8     | Pricing, cart, checkout & payments   | ⬜        | —          |
+| 9     | Proofing & admin back office         | ⬜        | —          |
+| 10    | Hardening & launch                   | ⬜        | —          |
+
+`5B.1`/`5B.2` use the owner's extended numbering. The earlier implementation log calls these `5B-1`, and the initial template slice `5B-2`; that template slice is partial coverage of 5B.3–5B.6.
 
 ---
 
@@ -194,7 +205,9 @@ magic link in Mailpit (`http://localhost:8025`). Guest cookies are created by
 
 - **Docker runtime not verified in this environment.** The daemon socket is unavailable, so Compose, Mailpit delivery, Valkey and the local real-PostgreSQL path were not started here. CI/testcontainers is the verification path.
 - **Full browser magic-link run not executed locally.** The Auth.js core flow is tested, but a Playwright run against Mailpit needs the Docker stack.
-- **Admin 2FA is a scaffold.** Secrets are generated but not encrypted or verified; Phase 9 must add TOTP enrolment, recovery codes and enforcement tests.
+- **Admin 2FA was a scaffold until Phase 5B-1.** TOTP enrolment/verification,
+  encrypted secrets, recovery codes, step-up and reset now live in `@photobook/auth`
+  and `/v1/auth/2fa/*`; Phase 9 must only extend this, not replace it.
 - **Idempotency middleware is groundwork.** The table exists for Phase 8 order/payment mutations; no unsafe order route exists yet.
 - **Contact email, social URLs, hosting and legal review remain open.** They are listed below.
 - **Dependabot audit findings remain dev-only** (Storybook transitive `glob`/`minimatch`).
@@ -1515,7 +1528,828 @@ Alt still move the selection.
 
 ---
 
+## Phase 5B — Admin, designer mode and template system
+
+**Branch:** `phase-5b/admin-templates`, created from a clean `main` at
+`7a0480a` (Phase 5 merge). Phase 6 has not been started.
+
+### Phase 5B audit
+
+Audited against the running stack and the code at the branch point, not from
+memory. The services were healthy on web `:3000`, API `:4000` and worker
+`:4100`; PostgreSQL held **7 customer users, 0 designers, 0 admins, 31
+published templates, 0 theme rows, 555 projects and 463 documents**.
+
+| Area                | Current state                                                                                                                                                                                                                                                                                                                  | Consequence                                                                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Roles               | PostgreSQL enum `user_role` (`customer`, `designer`, `admin`) plus request-time `guest`; ranks and `requireRole` live in `@photobook/auth`.                                                                                                                                                                                    | The role vocabulary exists, but there is no role-change UI/API and no seeding of an admin.                                                                                        |
+| Admin account       | Any existing user can be made an admin only by direct SQL. There is no bootstrap command, invitation, admin signup or default credentials.                                                                                                                                                                                     | The owner cannot create the first admin through a supported path.                                                                                                                 |
+| Admin sign-in       | Auth.js email magic link (and optional Google) works and creates database sessions; `/v1/auth/session` resolves role.                                                                                                                                                                                                          | Sign-in works, but it is the same 30-day customer session and has no admin-specific idle/absolute policy.                                                                         |
+| Admin 2FA           | `users.two_factor_enabled` and `users.two_factor_secret` are a scaffold. `generateTwoFactorSecret()` creates base32 text, but there is no encryption, TOTP verification, QR enrolment, recovery codes, step-up, reset or UI. `requireApiRole(..., "admin")` only checks the boolean.                                           | An admin cannot actually pass 2FA. Turning the boolean on without a verifier would be security theatre.                                                                           |
+| Admin routes/UI     | API has only `/v1/auth/admin-check` and `/v1/admin/whoami`. There is no `/admin` web route, admin layout, dashboard, user management or audit viewer.                                                                                                                                                                          | No admin surface exists.                                                                                                                                                          |
+| Audit log           | `audit_log` table exists, but only project create/delete write to it. There is no request id in metadata, no viewer and no admin-action coverage.                                                                                                                                                                              | The audit trail is incomplete and not observable.                                                                                                                                 |
+| Templates           | Seeded from `content/catalog.json`: 18 catalog groups (including gift recipients), 14 series and 31 templates. The seed upserts groups/series/templates/template_groups. Templates store slug, name, description, cover URL, price placeholder, currency, status, `is_custom`, sort order, metadata and a nullable `theme_id`. | The storefront catalog is real data, but templates have no document content, version row, licence/asset data, sample-photo metadata or editable admin model.                      |
+| Themes              | `themes` table exists with palette/font/background/sticker JSON, but **no seed writes it** and no template sets `theme_id`. Editor themes come from `packages/document/src/create.ts` defaults (`minimal`, `bold`, `creative`).                                                                                                | Database themes are dead schema today; the template/theme models must be unified before template mode.                                                                            |
+| Groups/series       | Many-to-many `template_groups`; filter groups and gift sub-groups are active.                                                                                                                                                                                                                                                  | The model is a good base for admin catalog management, but there are no write APIs or screens.                                                                                    |
+| Start my design     | `/start` posts `{templateSlug,title,config}` to `POST /v1/projects`; project creation stores `templateId` after checking the template is published. The editor lazily calls `createStarterDocument()` with the project's photos and the default `minimal` theme; it does **not** copy a template document, theme or version.   | The project remembers which template card was chosen, but the template is not actually applied. Republishing cannot affect existing books because there is nothing versioned yet. |
+| Storefront detail   | Template detail and quick view show gallery images from metadata, sizes/bindings, price-from and a Start button. There is no full-screen flip-through and no editor bundle on the storefront.                                                                                                                                  | Preview/flip-through and publish-generated preview assets are still to build.                                                                                                     |
+| Designer access     | No designer routes, UI or project-access path. `requireProjectAccess` only permits the owner/guest.                                                                                                                                                                                                                            | Designer editing of customer projects does not exist.                                                                                                                             |
+| Admin prerequisites | No permission matrix document, no admin ADR, no `docs/admin-guide.md`, no admin screenshots and no admin 2FA tests.                                                                                                                                                                                                            | Security and documentation requirements are unmet.                                                                                                                                |
+
+**Audit-driven adjustments.** The task list below is unchanged in intent, but
+the split reflects what is genuinely absent. There is no existing admin UI to
+extend, so 5B.1/5B.2 are greenfield and must land before template mode can be
+authorized safely. The `themes` table must become the real theme source in
+5B-2; until then, template mode cannot honestly claim theme management. The
+storefront can keep working unchanged while 5B-1 is developed.
+
+### Initial split (historical; superseded)
+
+The first implementation pass split Phase 5B into two slices so security could
+be reviewed before template authoring mutated catalog data. The owner later
+defined seven tasks (5B.1–5B.7); `5B-1` maps to 5B.1 + 5B.2 and `5B-2` is a
+partial implementation of 5B.3–5B.6.
+
+- **5B-1 — Admin identity, security and shell (historical).** Secure
+  first-admin bootstrap, email magic-link + mandatory TOTP for admins and
+  designers, recovery codes, step-up, 2FA reset, configurable admin/designer
+  session lifetime and idle timeout, user/invitation management, last-admin
+  protection, audited mutations with request ids, filterable audit viewer,
+  CSRF/origin protection, rate limits and lockout, no enumeration, noindex,
+  `/admin` shell with dashboard and placeholders, permission matrix and auth
+  ADR. Existing catalog and storefront stay live and unchanged.
+- **5B-2 — Template system, template mode and customer journey (historical; partial 5B.3–5B.6).** Template
+  data model/versioning/migration, slot/lock model, template mode editor,
+  template/catalog/asset management, pre-flight and publish pipeline, storefront
+  flip-through, Start my design from a version, deterministic auto-fill,
+  designer customer-project access, seed starter templates, screenshots, ADRs
+  and the full Phase 5B gate.
+
+**Why this split:** admin bootstrap, 2FA and authorization are prerequisites
+for every template write. Shipping them first gives a reviewable security
+boundary and avoids exposing a half-authorized template builder. It also keeps
+the storefront and catalog stable while identity changes land. No unlisted
+feature is added.
+
+### 5B-1 checklist
+
+> Historical name for the completed owner tasks 5B.1 and 5B.2.
+
+- [x] 5B-1.1 Database migration for encrypted 2FA material, recovery codes,
+      setup/invitation tokens, auth lockouts, session activity, disabled accounts
+      and last sign-in.
+- [x] 5B-1.2 TOTP/recovery helpers with unit tests (encryption at rest, ±1 time
+      step, single-use codes, constant-time comparison).
+- [x] 5B-1.3 `pnpm admin:create --email ...` bootstrap CLI, one-time expiring
+      setup link, no default credentials and refusal when an admin already exists.
+- [x] 5B-1.4 Admin/designer 2FA enrolment, verification, recovery-code use,
+      step-up and audited admin reset.
+- [x] 5B-1.5 Configurable admin/designer session lifetime + idle timeout,
+      disabled-account enforcement, role-change revocation.
+- [x] 5B-1.6 Admin user management: list/search, invite by expiring link,
+      accept invitation, change role, disable/enable, last-admin protection,
+      last sign-in.
+- [x] 5B-1.7 Audit coverage + filterable audit viewer with actor, action,
+      entity, before/after summary and request id.
+- [x] 5B-1.8 Security controls: same-origin/CSRF protection on admin
+      mutations, login/2FA rate limits, lockout with backoff, no user enumeration,
+      secure cookies, `noindex` and `/admin` robots exclusion.
+- [x] 5B-1.9 Admin shell: own layout, sidebar, user menu/role badge,
+      breadcrumbs, responsive desktop/tablet and phone read-only notice, dashboard
+      counts/recent activity/needs-attention.
+- [x] 5B-1.10 Permission matrix (`docs/security/permissions.md`), ADR for 2FA
+      and admin bootstrap, admin guide starter, API authorization/IDOR tests, axe
+      and responsive checks.
+- [x] 5B-1.11 Run the phase gate for the touched apps and leave the tree clean.
+
+### 5B-1 implementation log
+
+- 2026-12-11 — Audit complete and split proposed. Branch created. Starting with
+  the database and auth package before any admin UI.
+- 2026-12-11 — Added migration `0006_admin_security` (reversible) for last
+  sign-in/disabled accounts, session activity/2FA verification, encrypted 2FA
+  recovery codes, one-time setup/invitation tokens and auth lockouts.
+- 2026-12-11 — Added AES-256-GCM TOTP secret storage, RFC 6238 verification with
+  ±1 step, single-use hashed recovery codes, encrypted bootstrap/invite tokens,
+  privileged session idle/absolute policies, last-admin protection and audit
+  writes. Unit coverage is in `packages/auth/src/two-factor.test.ts` and
+  `admin-bootstrap.test.ts`.
+- 2026-12-11 — Added `pnpm admin:create --email ...`: refuses when an admin
+  exists, issues a single-use 30-minute setup URL and deliberately prints it only
+  to the terminal. Added magic-link + mandatory TOTP enrolment, recovery codes,
+  step-up and audited admin-initiated reset. API coverage is in
+  `apps/api/src/admin.test.ts`.
+- 2026-12-11 — Added admin only user management (search/filter/cursor paging,
+  expiring invitations, role changes, disable/enable, last sign-in, 2FA reset),
+  filterable audit viewer, CSRF/origin checks, rate limits and lockout/backoff,
+  `noindex`/robots exclusion and `/admin` shell with dashboard, responsive nav,
+  role badge, breadcrumbs and 5B-2 placeholders.
+- 2026-12-11 — Wrote `docs/security/permissions.md`, ADR 0022,
+  `docs/admin-guide.md` and captured 1280/768/390 admin screenshots under
+  `docs/screenshots/phase-5b/`.
+
+#### 5B-1 verification (2026-12-11)
+
+- `pnpm --filter @photobook/auth test` — 28 passed (TOTP, bootstrap and
+  durable magic-link rate-limit unit tests).
+- `pnpm --filter @photobook/api test` — 67 passed, 2 skipped (PostgreSQL-only).
+- `pnpm --filter @photobook/db test` — 6 passed, 1 skipped.
+- `pnpm exec playwright test -c playwright.phase5b.config.ts` — 1 passed
+  (TOTP enrolment, recovery codes, shell, users and audit).
+- `pnpm test` — 13/13 package tasks passed; concurrency is capped at four so
+  the embedded PGlite suites do not starve each other on high-core local hosts.
+- `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm api:check`,
+  `pnpm format:check` — passed.
+- Manual runtime check: applied `0006`, created the first admin through the CLI,
+  consumed the setup link once, enrolled TOTP, opened dashboard/users/audit,
+  verified recovery-code enrolment and reset/re-enrol. Screenshots and axe
+  results: zero serious/critical violations at 1280, 768 and 390 px.
+- Migration rollback test updated from five to six migrations and passes.
+
+### 5B-2 checklist
+
+> Historical name for the initial template slice. It covers only parts of owner tasks 5B.3–5B.6; see the extended status below.
+
+- [x] 5B-2.1 Migration `0007_template_versions` (reversible) for immutable
+      template versions, licensed assets, project source versions, statuses and
+      uniqueness/check indexes; Drizzle schema and seed updated.
+- [x] 5B-2.2 Shared document model for template slots/locks, slot commands,
+      deterministic starter documents, text placeholder filling and template
+      preflight (critical/warning/info).
+- [x] 5B-2.3 Admin API for template list/create/detail/draft/submit/
+      publish/rollback, assets, catalog groups/series and staff project access,
+      with role checks, step-up and audit writes.
+- [x] 5B-2.4 Template-mode admin editor with slot tools, locks, autosave,
+      preflight, publish acknowledgement, version history and rollback.
+- [x] 5B-2.5 Asset library with licence enforcement/archival, catalog
+      group/series controls and designer project search/open.
+- [x] 5B-2.6 Storefront gallery flip-through and immutable published-version
+      preview; published catalog contract exposes `publishedVersion` and
+      `preview.document` only.
+- [x] 5B-2.7 Project creation copies the published version and starts from it;
+      empty template photo slots are filled deterministically from ready project
+      photos on first editor open.
+- [x] 5B-2.8 Seed one published starter version per non-custom template, seed
+      the three editor themes, and keep custom blank templates on the existing
+      blank-project path.
+- [x] 5B-2.9 API/document/DB/Playwright coverage for designer/admin
+      separation, IDOR, publishing, rollback, licences, staff audit and
+      project-version application.
+- [x] 5B-2.10 Admin guide, ADR 0023, permission matrix and 1280/768/390
+      screenshots (templates, editor, storefront, flip-through).
+- [x] 5B-2.11 Full Phase 5B gate and clean tree.
+
+### 5B-2 implementation log
+
+- 2026-12-11 — Added migration `0007_template_versions`: immutable
+  `template_versions` with one draft/one published per template, licensed
+  `template_assets`, `projects.template_version_id`, enums, indexes and a
+  reversible down migration.
+- 2026-12-11 — Extended `@photobook/document` with template slot metadata,
+  `set-template-slot`, `createTemplateDocument`, `fillTemplateDocument` and
+  `validateTemplateDocument`; locked elements are excluded from deletion.
+- 2026-12-11 — Added admin template APIs with row-locked draft saves,
+  warning-aware publishing, immutable rollback, licensed assets, catalog group/
+  series edits and audited staff project access. Step-up is required for publish,
+  rollback, price and visibility changes.
+- 2026-12-11 — Added template mode: slot tools, version panel, preflight dialog,
+  responsive desktop/tablet/phone behaviour, and admin-only publish/rollback.
+- 2026-12-11 — Added storefront flip-through, published-version preview and the
+  public `publishedVersion`/`preview` contract. Preview placeholders are filled
+  from the published version name/date and no draft document is public.
+- 2026-12-11 — Project creation now copies and fills the published template
+  version, records `templateVersionId`, and the editor auto-fills empty photo
+  slots from ready photos in stable upload order.
+- 2026-12-11 — Seeded 3 themes and a v1 version for each of the 29 non-custom
+  templates. Custom blank templates deliberately keep the existing blank flow.
+- 2026-12-11 — Made TOTP enrolment idempotent with a row lock so React Strict
+  Mode's duplicate setup request cannot rotate the secret between requests.
+- 2026-12-11 — Restricted asset URLs to `http(s)`, made status/price/series/
+  group changes admin-only with step-up, validated catalog group ids, and fixed
+  the editor's version list after publishing so a consumed draft cannot appear
+  twice.
+- 2026-12-11 — Wrote ADR 0023, updated the admin guide and permission matrix,
+  and captured templates/editor/storefront/preview screenshots at 1280, 768 and
+  390 px.
+
+#### 5B-2 verification (2026-12-11)
+
+- `pnpm test` — 13/13 package tasks passed. API 70 passed/2 skipped; document
+  94 passed; web 82 passed; DB 6 passed/1 skipped; auth 28 passed; worker 11
+  passed; projects 21, pricing 15, config 14, UI 22 and AI 4 passed.
+- `pnpm --filter @photobook/api exec vitest run src/admin-templates.test.ts src/admin.test.ts`
+  — 13 passed (designer/admin separation, publish warnings, rollback, asset
+  licences, staff audit and idempotent 2FA enrolment).
+- `pnpm exec playwright test -c playwright.phase5b.config.ts` — 2 passed
+  (admin shell; template create/edit/publish/rollback screenshot/storefront
+  preview). Axe reported zero serious/critical findings on the admin list,
+  editor, storefront and flip-through dialogs.
+- `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm api:check`,
+  `pnpm format:check` — passed.
+- Migration `0007` applied to the local PostgreSQL database; `pnpm db:seed`
+  reported 18 groups, 14 series, 31 templates and 7 settings. Migration tests
+  roll all seven migrations down and up cleanly.
+- Runtime check: the Playwright flow authored and published a new template,
+  opened its storefront page and flipped through published v1; API integration
+  tests cover draft saves, warning acknowledgement, rollback and project creation
+  from the published document. Screenshots are under
+  `docs/screenshots/phase-5b/`.
+
+**Initial Phase 5B slice stops here.** The owner's extended 5B.3–5B.7 work
+remains; Phase 6 (smart creation) has not been started. The storefront, catalog,
+existing projects and the 31 seeded templates remain live. The next task is
+5B.3.
+
+### Extended Phase 5B status (2026-12-12)
+
+Phase 5B is complete. 5B.1–5B.7 are implemented and covered by the API,
+document, web and Playwright suites. The full gate (lint, format, typecheck,
+tests, build, Phase 5B e2e and performance checks) is recorded below.
+
+#### 5B.3 — Template data model and versioning — ✅ done
+
+- Immutable `template_versions`: one draft and one published version per
+  template, deterministic publish, rollback, archived-version history and a
+  nullable `projects.template_version_id` so existing projects keep their source.
+- Reversible `0008_template_model` migration adds tags, gallery/preview
+  descriptors, sizes/bindings, min/max pages, featured flag, locale keys, the
+  explicit `unpublished` status, theme `defaultLook`, template asset links and
+  project `auto_fill`/staff lock fields. Rollback/re-apply was verified on a
+  scratch database: 34 templates preserved, 34 published, version/document
+  hashes unchanged.
+- Complete theme model and starter presets: palette, accent options, Latin and
+  Amharic pairing, text styles, backgrounds/stickers and default adjustment
+  look. `docs/templates-spec.md` documents the schema and publish contract.
+- Licensed assets carry source, licence URL, attribution, public-use and
+  sanitisation state. Publish blocks missing/unlicensed/inactive/non-public
+  linked assets; an audited admin override is available.
+- Unpublish, archive, restore and hard-delete rules are enforced. Hard delete
+  is restricted to never-used drafts/templates; published or used rows must be
+  archived. Existing templates import repeatably without storefront changes.
+
+#### 5B.4 — Template mode in the editor — ✅ done
+
+- Admin-only template mode reuses the customer editor (locks, autosave,
+  conflict handling, layouts, backgrounds, stickers, adjustments) with slot
+  marking and publish/rollback controls.
+- Photo slots support role, orientation preference, priority, may-be-empty and a
+  separate sample photo. Text slots support prompt, max characters, auto-fit,
+  field type and `{title}`, `{date_range}`, `{place}`.
+- Per-element customer editability, page/spread types, repeatable spreads with
+  min/max, optional pages and compatible binding/page rules are validated.
+- Theme panel edits palette, accents, Latin/Amharic fonts, text styles,
+  backgrounds/stickers and can apply to the whole book with undo. Layouts can be
+  saved/reused; templates can be duplicated and bulk variants created.
+- “Try with N photos” preview covers 12/20/40/100 photos and portrait/landscape
+  sets without creating a project.
+- Full preflight covers cover safety, slots, safe area, sample DPI, licences,
+  Amharic fonts, metadata, binding/page rules and cover-wrap limits. The
+  20-spread perf report is in `docs/performance/phase-5b-template-autofill.json`.
+
+#### 5B.5 — Template management — ✅ done
+
+- List with search, status/series/group filters, sort, thumbnails, last editor,
+  usage counts, cursor pagination and bulk publish/unpublish/archive.
+- Full `/admin/templates/[id]` detail form covers metadata, taxonomy, pricing,
+  visibility, featured, tags, gallery/sizes/bindings, min/max pages, asset
+  assignment and storefront links.
+- Catalog group/series creation plus template-assignment UI; ordering and hide
+  controls remain audited admin actions.
+- Publish performs licence validation, archives the previous published version,
+  writes preview descriptors, revalidates the storefront through a
+  secret-authenticated route and audits the action. Version diffs, rollback and
+  destructive confirmations are available.
+- Asset registry supports licensed CDN URLs, public-use/usage tracking,
+  archive/delete guards and server-side SVG sanitisation. At the 2026-12-12
+  gate, direct binary upload was deliberately deferred to the Phase 7
+  renderer/media pipeline; the 2026-12-13 asset-upload completion below
+  supersedes that decision and makes direct multipart upload the primary path.
+- Admin list pagination is tested against 500 templates under a 2 s budget.
+  Screenshots at 768/1280 are under `docs/screenshots/phase-5b/`.
+
+#### 5B.6 — Customer preview, start and auto-fill — ✅ done
+
+- Storefront gallery flip-through and published-version preview are dynamically
+  loaded, so the initial gallery chunk does not include the editor/document
+  bundle. Published pages revalidate at 300 s and on publish/rollback.
+- Start creates a project from the published version and records the source
+  version. Existing projects are untouched.
+- Rule-based auto-fill orders by EXIF capture date then upload order, ranks
+  quality for hero/cover, matches orientation, respects priority and
+  may-be-empty slots, handles repeatable/optional pages, warns on duplicates and
+  leaves unused photos in the tray. Text fields resolve title, date range and
+  place. Manual/automatic choice and an undoable one-step re-fill are present.
+- 100-photo fill measured p95 9.69 ms with a deterministic hash in
+  `docs/performance/phase-5b-template-autofill.json`; `docs/autofill.md`
+  documents the rules and performance method.
+
+#### 5B.7 — Designer access to customer projects — ✅ done
+
+- Staff-wide project list/search/open plus audited project and document access.
+  Customers never see staff activity or version emails.
+- The editor shows an explicit “Designer edit” banner with a customer-activity
+  notice. Staff document history entries are labelled with the designer.
+- Staff can lock/unlock customer edits and restore a version snapshot taken
+  before designer changes. Review locks block customer edits, title changes and
+  deletion. Data minimisation was reviewed for GPS, payment and account data.
+
+### Phase 5B gate (2026-12-12)
+
+- `pnpm format:check`, `pnpm lint` and `pnpm typecheck`: pass across all
+  packages.
+- `pnpm test`: API 72 passed / 2 skipped, document 99, web 82, db 6 passed / 1
+  skipped, worker 11, auth 28, UI 22, config 14, layout 7, pricing 15, storage 10.
+- `pnpm test:postgres`: db migration/seed/rollback and API catalog integration
+  pass against PostgreSQL 16.
+- `pnpm build`: API, worker and Next.js production builds pass.
+- `pnpm test:e2e:phase5b`: both Playwright specs pass with 768/1280
+  screenshots and axe checks.
+- `pnpm lighthouse`: all four budgets pass (performance, SEO, LCP, CLS and
+  initial script size); the storefront preview/gallery chunks load on demand.
+- `pnpm exec tsx scripts/template-perf.mjs`: 100-photo fill p95 9.69 ms and
+  deterministic hash; admin list pages 500 templates under the 2 s test budget.
+- Migration `0008_template_model` was rolled back and re-applied on a scratch
+  database with 34 templates, 34 published versions, 18 groups and 14 series
+  preserved; the scratch database was removed.
+
+### Known deliberate follow-ups
+
+- Template previews store deterministic descriptors (cover/gallery/spread), not
+  rendered images. The Phase 7 renderer can materialise cached WebP previews
+  without changing the published-version contract.
+- Template assets were originally registered by licensed CDN URL with SVG
+  sanitisation. Direct binary upload is now implemented; the remaining
+  follow-up is a public CDN signing scheme for production derivatives
+  (Phase 10) and backfilling binaries for legacy URL-only assets.
+- `scripts/template-perf.mjs` proves the deterministic 100-photo fill path. A
+  full browser 20-spread fps trace remains part of the Phase 7 performance gate.
+
+### Phase 5B asset-upload completion (2026-12-13)
+
+#### Findings
+
+- The previous Phase 5B gate left direct binary upload to the Phase 7 media
+  pipeline. Owner feedback made uploads a current requirement, so 5B now owns
+  the asset binary lifecycle rather than treating URL registration as the
+  primary path.
+- Template covers, galleries, sample photos and document-embedded library
+  images need to be first-class asset records. Tracking only a CDN URL lost
+  licence, public-use, derivative and replace-version guarantees at publish
+  time.
+- Private originals plus short-lived signed derivatives are sufficient for
+  local and initial production use. A public CDN is a deployment decision, not
+  a prerequisite for the asset model.
+- Three integration defects surfaced during end-to-end verification: Next.js
+  rejected signed MinIO URLs without a remote image pattern, package export
+  collected document asset references only from drafts (published-only
+  templates dropped samples), and customer auto-fill depended on stripping
+  template sample photos from the authored document.
+
+#### Changes
+
+- Added migration `0009_asset_uploads` for upload sessions, immutable asset
+  versions, content checksums, detected MIME type, storage keys/buckets,
+  processing state, warnings, DPI, derivatives and current version. The down
+  migration restores the legacy URL fields.
+- Added a hardened shared SVG pipeline (`packages/projects`) for script/event
+  handler/`foreignObject`/external-reference/unsafe-CSS removal, plus raster
+  magic-byte detection and HEIC/HEIF conversion with `heic-convert`.
+- Added a worker template-asset pipeline: originals are validated and stored
+  privately, EXIF orientation is applied, sRGB conversion and derivatives run,
+  DPI warnings are recorded, SVG previews are generated, and version state is
+  only promoted after processing succeeds. Failed replacements keep the
+  previous ready version and preview.
+- Added presigned multipart upload init/complete/abort/replace endpoints,
+  asset CRUD/list/search/filter/usage endpoints, server-side URL import with
+  SSRF/size/type checks, staff-only authorization, rate/quota guards and audit
+  events for upload, edit, replace and delete. Customers receive 403 for
+  library reads.
+- Added `documentAssetIds`/`cleanAssetFromDocument` usage scanning across draft
+  and published documents (`templateAssetId`/`sampleAssetId`). Hard delete
+  cleans draft-only references; live published usage is blocked unless an
+  explicit override archives the asset.
+- Added cover/gallery asset fields, focus/alt validation, signed
+  cover/gallery/detail media resolution and publish preflight checks for
+  missing licences, non-public assets, missing cover alt text and empty gallery
+  alt text.
+- Added package export/import with JSON, theme, asset binaries, licence data
+  and a checksummed manifest; import validates the manifest/checksum/schema/
+  licence state, previews conflicts and creates drafts only under
+  `rename`/`skip`/`fail` policies. Export now uses the draft-or-published
+  operating version so published-only sample references are included.
+- Added `pnpm templates:export` and `pnpm templates:import` CLI commands plus
+  admin package-tools UI and the web download proxy.
+- Added the admin asset library and upload dialog: multi-file drag/drop,
+  progress, retry, cancel, pause/resume via IndexedDB, per-file and bulk
+  metadata, SVG removed-item display, filters, multi-select, replace,
+  delete/archive warnings and “used in N templates”.
+- Added template detail cover/gallery picker, drag order, required alt text,
+  cover focus/crop and asset upload; template-mode Images tray sample upload,
+  licence prompt/bulk apply and click-to-place; library sticker/logo/background
+  panels; sample photos are stripped before customer auto-fill.
+- Added Next image remote patterns for the configured storage origin and
+  enabled loopback storage URLs only outside production for local development
+  and Playwright.
+- Updated `docs/admin-guide.md`, added ADR 0029, and added Playwright coverage
+  for uploads, SVG sanitisation, filters/bulk licence, template media and
+  package round-trip.
+
+#### Results
+
+- `pnpm format:check`, `pnpm lint` and `pnpm typecheck`: pass.
+- `pnpm test`: pass. API 75 passed / 3 skipped, document 100, web 82, worker 14,
+  db 6 passed / 1 skipped, projects 30, auth 28, UI 22, config 14, layout 7,
+  pricing 15, storage 10.
+- `pnpm test:postgres`: PostgreSQL 16 migration/seed/rollback and API
+  integration pass. The new MinIO asset test covers multipart upload, worker
+  derivatives, signed access and customer denial.
+- `pnpm build`: API, worker and Next.js production builds pass.
+- `pnpm test:e2e:phase5b`: all three specs pass, including the new assets spec:
+  10 mixed JPEG/PNG/WebP/SVG drag-drop uploads, progress, SVG cleaning display,
+  unsupported-file rejection, bulk licence/tag/public-use, filters, template
+  cover/gallery with alt/focus, template sample upload and placement, publish,
+  signed storefront cover rendering at 1280/768 and export/import preview.
+  New screens are axe-clean and screenshots are under
+  `docs/screenshots/phase-5b/`.
+- `pnpm lighthouse`: all four budgets pass.
+- Migration `0009_asset_uploads` is reversible; the migration test now rolls
+  through all nine migrations.
+
+#### Known issues
+
+- Legacy URL-only assets export as manifest records without a binary file.
+  Import reports them as missing files rather than fetching the remote URL.
+  Library assets uploaded through the new flow include their originals.
+- HEIC/HEIF support depends on the installed `heic-convert`/libheif build.
+  Unsupported HEIF variants fail during processing and keep the previous
+  version, rather than being silently accepted.
+- Production derivatives still use direct short-lived signed storage URLs.
+  A public CDN signing scheme remains a Phase 10 deployment decision.
+- Large package imports are processed in one request with size/count limits;
+  there is no resumable package upload yet.
+
+#### Ambiguities requiring confirmation
+
+- “Public-template permission” is implemented as the asset-level public-use
+  flag plus licence validation at publish. There is no separate
+  public-template-only flag.
+- Bulk “shared licence” is applied at upload time and can be changed later
+  through bulk asset edits; per-asset overrides remain possible.
+- Replace keeps the asset id and current version visible until the new binary
+  has processed successfully. A failed replacement leaves the old preview and
+  version active by design.
+- Deleting an asset used only by draft templates cleans those references before
+  hard delete. Deleting an asset used by any published template is blocked
+  unless an admin explicitly archives it.
+
+#### Original Phase 5B requirements implemented differently or not fully met
+
+- Direct uploads were previously deferred to Phase 7; they are now implemented
+  in Phase 5B as the primary upload path. URL import remains an advanced
+  server-side fetch that copies into storage.
+- No public CDN is introduced. Originals remain private and derivatives use
+  short-lived signed URLs, as recorded in ADR 0029.
+- Customer mode does not expose the staff asset library as a picker. Library
+  assets are selected only while authoring a template; customers use the
+  resulting template document/theme.
+- Legacy URL-only assets do not round-trip their binaries through packages.
+  Only assets with stored originals are included as files.
+- Template sample photos are authoring aids, not customer assets. They are
+  removed from the document before customer auto-fill and are covered by a
+  document regression test.
+
+## Round 4 fixes (2026-12-14)
+
+Owner review found three admin/editor problems on `phase-5b/admin-templates`.
+This section records reproduction, root causes and the cover/spine audit before
+the fixes. Phase 6 has not started and this branch is not merged.
+
+### Reproduction
+
+- Reproduced through the real editor UI with photographs uploaded through the
+  normal upload flow: landscape, portrait, square and an Amharic-captioned
+  photo. Template mode used a real draft template opened from the admin editor.
+  The fixed app passes the full production build (`pnpm build`).
+- Item 1: in customer mode, make an edit and then switch to Template editor.
+  Template actions apply, but no undo/redo controls appear and `Ctrl/Cmd+Z`,
+  `Ctrl/Cmd+Shift+Z` and `Ctrl+Y` do nothing. The same actions are visible in
+  the History dialog only after returning to customer mode. Inline text editing
+  must not be treated as a document undo (it stays a browser text undo).
+- Item 2a: add a landscape and a portrait photo from the Images tray. Both are
+  inserted as fixed 90 × 90 mm squares. The portrait is centre-cropped in a
+  square frame and neither insertion accounts for the page/spread size. Replace
+  a frame's photo and the frame keeps its crop/fill as intended. There is no
+  one-step way to show the full photo in the current frame.
+- Item 2b: move a frame partly across the left or right spread edge. The editor
+  shows content outside the printable area and preview/overview either show it
+  or rely on CSS overflow rather than the print clip. A fully off-page element
+  cannot reliably be selected or reached from the layer list, and pre-flight has
+  only trim/safe-area text rules.
+- Item 3: the cover canvas renders back, spine and front in one wrap but has no
+  zone labels and no spine editing surface. The Layouts panel only offers
+  front/back, the Backgrounds panel applies one spread background, and text can
+  only be rotated with the generic transformer, not with a spine reading
+  direction. Phone mode shows the whole wrap scaled down instead of three
+  reachable zones. Published template versions and existing covers already have
+  a computed spine field, but no per-binding constant and no explicit zone
+  structure.
+
+### Root cause: undo/redo in both editors
+
+- Customer and template modes share `useEditorStore`, `DocumentHistory` and
+  `applyCommand`. There is no second document pipeline.
+- Customer mode attaches a window `keydown` listener in `EditorWorkspace` and
+  renders undo/redo/history in `EditorTopBar`. Template mode renders its own
+  header/shell but does not import either control or the keyboard handler. The
+  commands therefore exist and are recorded; only the template-mode entry
+  points are missing.
+- Template-specific actions call `useEditorStore.getState().execute(...)`
+  directly. They are undoable because `execute` funnels every call through
+  `DocumentHistory`; `commandLabels` supplies readable labels. This was not
+  obvious from the template UI because the controls were absent.
+- Autosave uses `markSavedDocument`, which adopts the server document without
+  replacing history. View/page switching lives outside history. A reload
+  intentionally starts a new history, as in customer mode.
+- Existing tests covered command history and customer editor shortcuts, but no
+  template-editor test asserted controls or shortcuts. That is why this passed
+  Phase 5B: the template shell was tested for dialogs and publishing, not for
+  the shared history contract.
+
+### Root cause: manual photo sizing and clipping
+
+- `addPhoto` and `addPhotoAt` construct `photoElement` with literal
+  `w: 90, h: 90`. They ignore asset pixel dimensions and page geometry. The
+  fixed square was a placeholder from the first canvas slice and was never
+  updated when real uploads arrived.
+- Dropping into an existing frame uses `update-photo`, preserving the frame's
+  crop/fill. That is intentional and must remain. The defect is only insertion
+  and the missing “show full photo” recovery action.
+- `SpreadScene` draws elements unclipped. Preview has a DOM `overflow-hidden`
+  wrapper, but its Konva stage is not given a document-level print rectangle, so
+  the renderer contract and the editor do not share one clipping rule. The
+  editor also draws guides outside any clip, which is correct, but element
+  content has no explicit clip at the outer bleed edge.
+- Interior clipping is one spread rectangle including bleed in the editor and
+  trim in preview. The fold is an internal boundary and must not clip. The cover
+  clips only at the outer wrap edge (including bleed), not at the spine/fold.
+- Pre-flight had no element-placement rule and no visible-area calculation. DPI
+  is correctly measured from the whole frame, so the fix must add a visible
+  portion note rather than changing DPI.
+
+### Cover and spine audit
+
+- `CoverGeometry` already exposes `backRect`, `spineRect`, `frontRect` and three
+  page rects. `coverGuides` already supplies fold, safe and bleed lines.
+  `coverWrapMm` / `coverWrapFits` are the single wrap calculation and are used
+  by commands, pre-flight and the index.
+- `cover.spineWidthMm` exists and is synced by page-count commands. It is
+  currently derived from paper thickness only. There is no per-binding
+  configured spine constant and wire-o can still receive a spine zone. The
+  implementation keeps the calculation in `coverWrapMm` and adds validated
+  constants, with wire-o resolving to no spine.
+- `CoverTarget` in `@photobook/layout` only knows `front` and `back`; the cover
+  layout library has no spine layouts. The editor target resolver treats the
+  spine as the front target. That explains why spine layout/background targeting
+  was absent even though the geometry existed.
+- Cover backgrounds are one `spread.background`. There is no per-zone
+  background storage or command, so “whole wrap / back / spine / front” cannot
+  be represented or undone.
+- Text already stores an arbitrary rotation. There is no spine-specific quick
+  action or reading-direction control. A generic rotate does not preserve the
+  box centre, and no helper sizes a text box to the spine width.
+- Template covers already have fixed spine page geometry and `{title}` field
+  resolution for text slots, but no spine-targeted layout slot concept or
+  explicit spine lock/decorations. Published versions are immutable and migrate
+  on read; the new cover fields need a schema migration/fixture so old covers
+  gain the spine structure without moving front/back content.
+- Preview, overview and share use the shared cover wrap frame, so they already
+  show back + spine + front. Storefront published preview starts on the whole
+  wrap, which needs a front-first/back-last storefront presentation. Phone mode
+  shows one scaled wrap and needs reachable zone tabs.
+
+### Why earlier tests missed these
+
+- The Phase 5B editor tests exercised dialogs, uploads, publishing and customer
+  auto-fill. They did not mount the template editor as an editing surface with
+  keyboard shortcuts.
+- Photo insertion tests asserted that a frame was added, not its aspect ratio
+  or fit within the page.
+- Clipping relied on the preview DOM wrapper and had no geometry test or
+  renderer contract test for the outer printable edge.
+- Cover tests asserted the computed spine width and pre-flight warning, but not
+  constants per binding, zone targeting, rotated spine text, per-zone
+  backgrounds, phone zones or storefront ordering.
+
+### Fix plan and deviations
+
+- Reuse the existing history, command and patch system. Add template-mode
+  controls/shortcuts rather than a second undo stack.
+- Insert photos with their natural aspect ratio, fit to about 60% of the target
+  page/spread, centre them, and never exceed the page. Add one undoable
+  “Show full photo” command that clears crop and restores the aspect ratio.
+- Add one shared clipping geometry helper used by the editor, preview, overview
+  and renderer contract. Clip only at the outer printable edge; keep selection
+  overlays interactive and add off-page indicators/selectability.
+- Keep spine width in `coverWrapMm` with validated defaults (10 mm for
+  hardcover/perfect-bound/lay-flat, no spine for wire-o), expose constants in
+  admin print settings, and document them for Phase 7.
+- Add cover zone backgrounds and layout targets as commands, add spine text and
+  reading direction, add zone labels/guides, migrate old covers on read, and
+  extend preview/share/storefront/phone surfaces plus tests.
+- Screenshots and the full quality gate are recorded at the end of this section.
+  No Phase 6 work, no interior/spread redesign and no merge are included.
+
+### What changed
+
+#### Item 1 — shared undo/redo and history in both editors
+
+- Added `apps/web/src/components/editor/editor-history-controls.tsx`, a shared
+  control set with Undo/Redo buttons, readable labels, the History dialog and
+  `useHistoryShortcuts` for `Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z` and `Ctrl+Y`.
+- Mounted the shared controls and shortcut hook in the template editor shell
+  (`editor-template-workspace.tsx`) and kept the existing customer-mode
+  controls/handler. Both modes dispatch to the same `useEditorStore` history
+  backed by `DocumentHistory`, patches and `applyCommand`.
+- Shortcuts ignore inputs, textareas, selects, contenteditable elements and
+  open dialogs, so inline text editing keeps browser-native undo. History
+  entries remain readable via `commandLabels`, jumpable from the dialog, and
+  survive autosave and view/page switches; reload starts a fresh history.
+- Template commands (`set-template-slot`, `set-customer-editable`,
+  `set-spread-template`, `place-slot-sample` and the rest) already went through
+  the same history and now have UI controls in template mode.
+- A completed autosave can no longer overwrite edits that landed while the
+  request was in flight: `DocumentHistory.markSavedBase` records the saved
+  revision as the new patch base while keeping newer local history, then the
+  editor queues the next save. Crop ranges also capture the pointer and only
+  end their own drag, so moving from zoom to pan no longer splits one drag into
+  several undo entries.
+- **Earlier tests missed it because** customer tests covered the shortcut
+  handler and template tests covered publish/dialog flows, but no test mounted
+  template mode as an editing surface with keyboard/controls. Save tests used
+  quiescent documents, so they never overlapped an autosave with undo, and no
+  test started a pan drag while the zoom range still had focus.
+- **Evidence:** template Playwright flow adds shapes, uses Undo/Redo buttons,
+  shortcuts and History dialog, then undoes back to the clean template.
+  `commands-roundtrip.test.ts` executes every `DocumentCommand` (including all
+  template commands), validating the document after each, undoing to the exact
+  prior document and redoing to the exact next document. Customer Round 4 test
+  performs 30 mixed actions (rectangles, ellipses, lines, backgrounds) and 30
+  `Ctrl+Z` presses, then compares the normalized document to the initial one.
+
+#### Item 2a — photo sizing and “Show full photo”
+
+- `editor-store.ts` now sizes new photos from the uploaded asset's natural
+  pixel aspect ratio, fits the longer side inside 60% of the target page (or
+  spread when not page-targeted), centres the frame on the page/drop point and
+  keeps its footprint inside the target page. Portrait drops are covered by
+  unit and Playwright tests. Dropping onto an existing frame still uses
+  `update-photo` and keeps its fill/crop.
+- Added the undoable `show-full-photo` command plus toolbar and photo-inspector
+  “Show full photo” actions. It restores the natural aspect ratio around the
+  frame centre, keeps the largest side, and clears crop/zoom/pan while leaving
+  adjustments intact.
+- **Earlier tests missed it because** insertion tests checked only that a frame
+  existed; they never asserted aspect ratio, bounds or centre.
+- **Evidence:** unit tests cover landscape, portrait, rotated photo
+  round-trip and undo/redo; Playwright uploads real landscape/portrait/square
+  files through the UI, checks the inserted frame geometry, applies rotation,
+  runs “Show full photo”, checks undo/redo and History labels, and reloads to
+  verify history resets.
+
+#### Item 2b — clipping, off-page elements and pre-flight
+
+- Added `packages/document/src/clipping.ts` with rotated bounding boxes, rect
+  intersection, `spreadClipRect`, `elementPlacement` and
+  `photoVisibleFraction`. `SpreadScene` now clips backgrounds/elements to the
+  supplied clip rectangle while guides, the transformer and selection overlays
+  stay interactive. Editor uses the outer bleed edge; preview uses trim;
+  overview and share use the same scene helper. Interior fold and cover spine
+  are never clip boundaries; cover clips only at the outer wrap edge.
+- Off-page elements remain clickable/selectable through the canvas handles and
+  pre-flight “Show me” jump. The inspector reports “Partly outside the page —
+  N% will print.” info and “Completely outside the page and will not print.”
+  warning. Pre-flight adds `element-partly-outside-page` (info) and
+  `element-completely-outside-page` (warning) with `Show me`, and notes the
+  visible percentage for DPI when more than half the photo is clipped, while
+  preserving whole-frame DPI.
+- Geometry is shared by editor, preview, overview, pre-flight and the Phase 7
+  renderer contract, including 0.5-pixel/rounding edge cases in unit tests.
+- **Earlier tests missed it because** preview relied on a DOM `overflow-hidden`
+  wrapper, there was no document-level clip rectangle assertion and pre-flight
+  only checked text safe areas.
+- **Evidence:** `round4.test.ts` covers partly/completely placement, half-visible
+  fractions, folded/spine-crossing elements, cover trim clip and pre-flight
+  rules. Playwright moves a UI-uploaded photo partly and then completely past
+  the page edge, asserts the inspector messages, opens Pre-flight, verifies both
+  issues and uses “Show me” to jump back to the off-canvas element after both
+  states. Screenshot: `docs/screenshots/round-4/clipping-preflight-1280.png`.
+
+#### Item 3 — editable cover spine and wrap
+
+- `ProductRules.bindings[].spineWidthMm` is the single configured constant:
+  hardcover, perfect-bound/lay-flat default to 10 mm; Wire-O is forced to
+  0 mm and has no spine UI. `coverWrapMm` consumes it and remains the one
+  geometry calculation, so page-count-based width can replace constants later.
+  Admin **Print settings** (`/admin/settings/print`) edits and persists the
+  widths and minimum spine-text width to `siteSettings` (`print` key), reads
+  through `/api/print-settings`, and the API/app pre-flight/template creation
+  and new editor starters apply the resolved settings. Existing documents keep
+  their stored geometry when constants change; admin copy states this.
+- Document schema v3 adds `cover.coverBackgrounds` (`target` =
+  `whole|back|spine|front`, stored per-zone backgrounds) and a spine page on
+  old two-page covers via a v2→v3 migration. The migration inserts the spine
+  page, shifts front-cover elements by the spine-width delta and preserves the
+  back/interior appearance and whole background. Published template versions
+  migrate on read only.
+- `set-spread-background` accepts the cover zone target (`whole` clears zone
+  overrides); `set-text-reading-direction` supports horizontal/top-to-bottom/
+  bottom-to-top while preserving the rotated visual centre; `addSpineText`
+  creates undoable rotated spine text prefilled from the project title and
+  sized to spine width/height.
+- Cover canvas now shows `BACK COVER | SPINE | FRONT COVER` labels with the
+  existing fold/safe/bleed and turn-in/hinge guides. Cover Layouts targets are
+  Front, Back, Spine (hidden for Wire-O) and Whole wrap with applied-target
+  feedback; Backgrounds supports Whole cover/Back/Spine/Front targets.
+  Elements cross spine boundaries without clipping; only outer wrap edges clip.
+- Pre-flight adds a configurable minimum spine-text width warning (default
+  6 mm) and the template cover includes a rotated `Spine title` slot with
+  `{{title}}` auto-fill. Cover wrap pre-flight consumes the new constant.
+- Preview and overview/share render the full cover wrap; storefront published
+  flip-through starts on the front cover, ends on the back cover and has no
+  spine page. Phone cover shows Back/Spine/Front tabs that focus each zone.
+- Documented in `docs/phase-7-renderer-contract.md` (cover zones, constants,
+  background rules, spine text, clipping and template migration) and
+  `docs/admin-guide.md` (print settings and spine constants).
+- **Earlier tests missed it because** existing tests checked only computed
+  spine width and a pre-flight warning, never bindings/wire-o, zone commands,
+  migrations, reading direction, phone/storefront presentation or template
+  spine slots.
+- **Evidence:** unit tests cover binding constants, runtime print settings,
+  wire-o zero spine, background zones, reading-direction centre preservation,
+  rotated spine text placement/trim checks, minimum-width warning, schema
+  migration and template spine slot; Playwright covers labels, spine text,
+  zone background, preview, phone tabs, axe, print-settings page and template
+  spine slot auto-fill. `book-preview.test.tsx` covers storefront front-first/
+  back-last ordering with no spine page. Existing template flow exercises
+  publish/storefront/preview end to end.
+
+### Screenshots
+
+- Before (captured from pre-fix commit `2e47c98` with a photo uploaded through
+  the UI): `docs/screenshots/round-4/before/cover-1280.png`,
+  `before/cover-768.png`, `before/cover-phone-390.png`.
+- After: `docs/screenshots/round-4/after/cover-1280.png`,
+  `after/cover-768.png`, `after/cover-phone-390.png`,
+  `after/cover-preview-1280.png`.
+- Editor/history and clipping evidence: `docs/screenshots/round-4/editor-1280.png`,
+  `editor-768.png`, `clipping-preflight-1280.png`.
+
+### Verification and deviations
+
+- Gate results on 2026-12-15:
+  - `pnpm format`, `pnpm lint` and `pnpm typecheck` pass across all 14 packages.
+  - `pnpm test`: 111 document tests, 87 web tests and 75 API tests pass (3
+    Postgres integration tests skipped without
+    `RUN_POSTGRES_INTEGRATION=true`); worker/UI/layout/projects suites also
+    pass.
+  - Phase 5 Playwright: 32/32 pass, including every editor mode and the added
+    Round 4 flows. Performance stayed at 50.9 fps for the 40-photo spread and
+    21.8 → 21.7 MB (26.5 MB peak) over 10 minutes for the 60-page document.
+  - Phase 5B Playwright: 3/3 pass (admin shell, assets/package round-trip and
+    template authoring/publish incl. history and print settings).
+  - `pnpm build` succeeds for all packages and the Next production build lists
+    `/admin/settings/print` and `/api/print-settings`; `pnpm api:check` reports
+    no OpenAPI/client drift.
+- Deviations / limits kept explicit:
+  - Admin print settings are applied to the shared runtime rules at API boot,
+    per pre-flight request, template creation and new editor starters. Already
+    saved documents and existing published versions keep their stored cover
+    geometry; only newly created/migrated covers use changed constants.
+  - Wire-O resolves to zero spine width in settings, runtime rules and UI.
+  - Item 3 is cover-only; interior pages/spreads and storefront interior
+    ordering were not redesigned. Phase 6 has not started, this branch has not
+    been merged, and nothing was pushed.
+
+## Published template preview fidelity (2026-12-18)
+
+- **Scope:** the storefront **Flip through published vN** preview now renders the admin's published layout with its authored spreads/pages, display text, fonts and attached stock/sample photos while remaining read-only and separate from customer projects. Branch `phase-5b/admin-templates`; Phase 6 not started and not merged.
+- **Layout and samples:** `prepareTemplatePreviewDocument` clones the published document, preserves optional spreads and sample references, resolves only display text placeholders, and leaves the customer `fillTemplateDocument` path unchanged (customer books still strip template sample assets before auto-fill). Published preview photos are resolved through `BookPreview` with the sample mapping, including legacy `samplePhotoId`/`sampleAssetId` fallbacks.
+- **Asset boundary:** catalog detail responses now include `preview.photos`, with server-signed URLs only for active template assets actually placed in frames of the published version. Draft, unplaced and internal library assets are not signed or returned; OpenAPI and the generated client were regenerated.
+- **Fonts:** the storefront preview injects `@font-face` rules only for the document's referenced families, waits for `FontFaceSet.load` and `document.fonts.ready` before mounting `BookPreview`, and still starts on the front cover, shows all interiors and ends on the back cover with no spine page.
+- **Evidence:** document unit tests cover preview preservation vs customer stripping; web font tests cover per-document font-face filtering; API catalog tests cover published-only photo signing. Phase 5B Playwright (`assets.spec.ts`) now applies a Playfair Display theme and a real uploaded sample photo, verifies the published preview loads the Playfair face and sample image, keeps all 14 flip-through entries, and ends on the back cover. Screenshots: `docs/screenshots/phase-5b/template-published-preview-1280.png` and refreshed `template-preview-1280.png`.
+- **Verification:** `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (document 112, web 88, API 76 plus other package suites), `pnpm test:e2e:phase5b` (3/3), `pnpm build` and `pnpm api:check` pass. Phase 5 Playwright: 31/32 passed in the full run and the one share-link spec passed after rerunning with the suite's `SHARE_LINKS_ENABLED=true` (the full run had reused a dev API started with the default `false`).
+
 ## Changelog
+
+- **2026-12-22** — Phase 5D complete on `phase-5d/book-viewer` (based on `phase-5c/sizes-and-adaptation`, `9d96693`, because `main` `7a0480a` lacks Phase 5B/5C): shared state-machine/CSS-3D book viewer reused by editor preview, admin/template preview, share links and storefront flip-through; pure state/geometry/shadow/drag/cache modules and tests; binding/orientation details, keyboard/touch/drag/fullscreen/jump/zoom/a11y controls, reduced motion, bounded preload/cache and error retry; ADR 0032, `docs/book-viewer.md`, 30 visual snapshots, walkthrough/frame trace and spike evidence. Phase 5D Playwright 20/20 and full unit/lint/typecheck/format/build gates pass. Phase 6 not started and branch not merged.
+- **2026-12-20** — Phase 5C Stage C and Stage D complete on `phase-5c/sizes-and-adaptation`: template size variants/statuses/origin ids/matrix/designer UI/out-of-date regeneration/offer setting, starter seeded reviewed variants, cross-environment export/import; server-validated customer/designer size-change options/context/apply endpoints, template-variant and geometric mapping, Worker path, dialog/entry points, undo/redo syncing, offline/conflict handling, `size_changed` events, docs/ADR/admin guide, unit/API/seed/e2e evidence and screenshots. Split covers remain backlog-only; Phase 6 not started.
+- **2026-12-18** — Phase 5C Stage A and Stage B complete on `phase-5c/sizes-and-adaptation`: DB-backed sizes/equipment/combinations, pure printability matrix and snapshots, admin sizes/equipment/matrix UI, `/start` orientation-filtered configurator; deterministic adaptation tiers, schema v4 resize constraints/migration, face-safe crop, spread-wide preservation, cover-spine remapping, layout `aspectFit`/`adaptLayout`, golden/property tests and 15 per-size contact sheets with attribution reports. Stage C/D and Phase 6 not started; split covers remain backlog-only.\n- **2026-12-18** — Published template storefront preview: authored spreads, fonts and signed sample photos render in the read-only flip-through; customer fill stripping and editor/share previews unchanged. Branch `phase-5b/admin-templates`.
+- **2026-12-15** — Round 4 fixes: shared undo/redo/history controls and shortcuts in customer and template editors, autosave-race and crop-drag grouping fixes, natural-aspect photo insertion and “Show full photo”, shared outer-edge clipping with off-page pre-flight guidance, editable cover spine/wrap zones, spine text and templates, admin print settings, schema v3 migration, renderer/admin docs and Round 4 unit/Playwright/screenshot evidence. Phase 6 not started and branch not merged.
+- **2026-12-13** — Template editor fixes: dialogs no longer open behind the full-screen editor, the publish acknowledgement is shown above the collapsible preflight notes, disabled slot tools explain their selection requirements, an in-editor **Tool help** dialog documents every control, and E2E coverage now exercises Save draft, Theme settings, Saved layouts, Test photos, Preflight, Versions and Publish.
+- **2026-12-13** — Phase 5B asset-upload completion: direct multipart uploads, private originals and signed derivatives, raster/SVG pipelines, asset library UI, template cover/gallery/sample media, package export/import CLI and UI, ADR 0029, admin guide, MinIO integration test, Playwright assets spec and the full gate. Phase 6 not started.
+- **2026-12-12** — Phase 5B complete: 5B.3–5B.7 delivered (template model/versioning, template editor, management, storefront auto-fill and designer project access), reversible migration verified, docs/screenshots updated and the full Phase 5B gate run. Phase 6 not started.
+- **2026-12-12** — Re-scoped Phase 5B into the owner's 5B.1–5B.7 sequence. 5B.1–5B.2 are complete; 5B.3–5B.7 are audited as partial and remain before Phase 6.
+- **2026-12-11** — Initial Phase 5B slice: secure staff identity and shell, immutable template versioning, template-mode editor with slots/locks/publish/rollback, licensed asset library, catalog group controls, designer project access, published storefront flip-through, deterministic project auto-fill, ADR 0023, permission matrix and Phase 5B screenshots.
 
 - **2026-12-10** — Phase 5 fixes, round 3: node-level transform normalisation, text edge-vs-corner resizing, finite geometry validation, eight accessible text grips, overflow marker, Auto-grow height, responsive keyboard-aware toolbar, geometry audit and round 3 Playwright evidence. Phase 5 marked ready for merge but not merged. Evidence in `docs/screenshots/phase-5-fixes-3/`.
 - **2026-12-08** — Phase 5 fixes, round 2: shared Konva preview/canvas scene, in-frame photo pan with coverage-aware travel, six one-photo spread layouts with binding rules, and persisted Images sorting/filtering. Evidence in `docs/screenshots/phase-5-fixes-2/`; print contract in `docs/phase-7-renderer-contract.md`.
@@ -1533,3 +2367,535 @@ Alt still move the selection.
 - **2026-11-29** — Removed `NODE_ENV` from `.env.example` so `next build` remains a production build.
 - **2026-11-29** — Added Playwright smoke/a11y/responsive suite and system-Chrome channel.
 - **2026-11-29** — Raised API/worker coverage with error-handler and logger-path tests.
+
+## Phase 5C — Sizes and adaptation
+
+### Phase 5C audit (2026-12-18)
+
+- **Scope audited:** Phase 5B storefront/editor/API/document baseline on
+  `phase-5b/admin-templates` (`c96ae6e`), plus the current branch working tree.
+  The live local app processes were not running during this initial audit, so
+  it is a code/test audit rather than a browser smoke run; operational smoke
+  and end-to-end evidence are recorded below where run.
+- **Branch base decision:** created `phase-5c/sizes-and-adaptation` from
+  `phase-5b/admin-templates` at `c96ae6e`. `main` (`7a0480a`) does not contain
+  Phase 5B, so branching from it would have dropped the template/admin work.
+- **Findings:** sizes were a small product-rule union seeded only in code;
+  editor/UI text listed a handful of sizes; print settings covered only spine
+  constants; product snapshots did not store catalog-derived geometry or
+  production selection; no DB catalog/equipment tables or admin routes existed;
+  printability checks for trim/cover/finishing were not represented as a pure
+  matrix; `packages/document` had no size-adaptation engine or layout
+  aspect-fit helpers, and covers/spreads assumed one fixed wrap.
+- **Baseline:** Phase 5B document/web/API tests and Phase 5B Playwright were the
+  regression baseline; Stage A keeps existing projects, templates, quotes,
+  share previews and published preview behavior unchanged.
+
+### Stage A — DB-backed size catalog, equipment and printability matrix
+
+- **Catalog and runtime rules:** added DB tables and migration `0010` for
+  `print_sizes`, `print_equipment`, `print_combinations`, plus project
+  `size_snapshot`/`production_snapshot` and snapshot backfill. Seed rows live
+  in `packages/projects/src/seed-catalog.ts`; all 15 sizes (`20x20`, `8x10`,
+  `a5`, `a4`, `15x25`, `20x28`, `27x27`, `28x20`, `25x15`, `a5-landscape`,
+  `a4-landscape`, `a3-landscape`, `a3`, `40x40`, `40x30`) and 88
+  combinations are inserted by seed/migration. Runtime authority is the
+  database via `configureProductRules`; no hard-coded size/printer limit is
+  allowed outside seeds/migrations/tests. Seed registry includes the studio
+  Epson L18050, planned outsourced partner and five planned finishing rows
+  (empty limits mean “not checked”).
+- **Pure document printability:** `packages/document/src/printability.ts`
+  computes interior/cover unit fitting (rotation, borderless, margins, minimum
+  size), finishing checks, deterministic recommended printer selection, exact
+  status strings, a full matrix and production snapshots. Exported from the
+  document package.
+- **Snapshots and documents:** project create/update validates offerable
+  combinations and stores size/product/production snapshots; document product
+  schema records size label, cover turn-in, board overhang, spine width, price
+  factor and binding page limits. Legacy snapshots default cover turn-in to
+  12 mm; new catalog default is 18 mm. Existing documents and projects keep
+  stored geometry; catalog edits do not reflow them. Editor pricing placeholder,
+  top bar, DPI and cover checks consume the project/document snapshot.
+- **Admin and admin API:** admin routes manage size/equipment catalog rows and
+  combination switches with same-origin/privileged checks and audit records;
+  `/v1/projects` config returns public rules plus sanitized availability.
+  Admin pages `/admin/settings/print/sizes` and
+  `/admin/settings/print/equipment` edit records, show the matrix, “newly
+  possible” list and printer unlock preview.
+- **Storefront and `/start`:** `/start` configurator filters sizes by visual
+  orientation with accessible radio cards and plain-language unavailable
+  reasons; storefront/template available sizes derive from live catalog and
+  availability. Admin navigation/settings links updated. No new combinations
+  are auto-enabled; default enabled only when currently printable.
+- **Docs/OpenAPI:** ADR 0030 records catalog/equipment/matrix decisions; admin
+  guide, renderer contract and backlog (split covers) updated. OpenAPI and
+  generated client regenerated; `pnpm api:check` verified.
+
+#### Stage A verification
+
+- **Commands run:** `pnpm format` / `pnpm format:check` (pass),
+  `pnpm lint` (pass), `pnpm typecheck` (14/14 packages pass), `pnpm build`
+  (4/4 tasks pass; production route list includes `/admin/settings/print/sizes`,
+  `/admin/settings/print/equipment` and `/start`).
+- **Tests:** Stage A document tests including `printability.test.ts` and
+  `no-hardcoded-print-limits.test.ts` pass; `@photobook/projects` 33 tests pass;
+  `@photobook/api` 80 passed / 3 Postgres integration tests skipped (14 test
+  files passed, 2 skipped); `@photobook/db` 6 passed / 1 skipped after updating
+  the migration rollback count to include migration 0010; `@photobook/web` 88
+  tests pass; `@photobook/pricing` 15, layout, UI, config, storage, auth,
+  worker and AI suites pass. Admin catalog/equipment CRUD, audit and snapshot
+  isolation are covered by `apps/api/src/admin-print.test.ts`.
+- **OpenAPI:** `pnpm api:openapi` regenerated `apps/api/openapi.json` and
+  `packages/api-client/src/schema.d.ts` deterministically (new public
+  catalog/availability fields and admin print routes); the generated files are
+  committed together and `pnpm api:check` is run after commit.
+- **Known Stage A limitations:** live local app processes were not running for
+  a manual browser audit at phase start; browser verification is covered by the
+  component/API tests and the build route check. The equipment rows for the
+  outsourced partner and five finishing processes deliberately have empty
+  limits (“not checked”) until the owner confirms them.
+
+### Stage B — Deterministic product adaptation and contact sheets
+
+- **Spec and decision:** added `docs/adaptation-spec.md` and ADR 0031;
+  renderer contract references product snapshots and adaptation; split covers
+  recorded as backlog-only; docs reflect Stage C/D deferred.
+- **Schema v4 and constraints:** optional `resizeConstraints`
+  (`preserveAspectRatio`, `allowScale`, `allowRelayout`, `anchor`, optional
+  mm min/max) on all elements; migration v3→v4 fills defaults (photos aspect-
+  unlocked, others aspect-locked, scale/relayout allowed, centre anchor).
+  Existing v1–v3 fixtures migrate; `document.schema.json` regenerated to v4.
+- **Adaptation engine:** `packages/document/src/adaptation.ts` exports
+  `adaptDocument`, `adaptDocumentToConfig`, `adaptPhotoCrop` and report types.
+  Deterministic uniform → constraint → relayout tier selection (aspect
+  tolerance 0.02); physical safe/bleed/gutter piecewise mapping; clamped
+  typography scaling; per-element constraints/clamping with anchor and
+  min/max conflict handling; binding page-model/page-count changes rejected
+  with unchanged document; cover wrap/spine piecewise remap with relocation and
+  spine-text warnings; spread-wide frames stay one element; crop/face-safe
+  recomputation with required visible faces, neutral zoom/pan, preserved
+  straighten/flip and explicit `face-crop-risk` when impossible.
+- **Layout helpers:** `packages/layout/src/adapt.ts` adds pure `aspectFit` and
+  `adaptLayout` plus optional layout `aspectRatio`/`aspectFit` fields; used by
+  the relayout tier and tested.
+- **Report/quality:** deterministic report includes status, tier, endpoints,
+  selected layouts, metrics (aspect/scales/margins/spine/spread-wide/faces/
+  crops/constraint violations), scored quality (`excellent`/`good`/`fair`/
+  `poor`), per-element before/after/action/crop/face/constraint entries and
+  sorted stable issue codes.
+- **Golden/property evidence:** `packages/document/src/adaptation.test.ts`
+  covers uniform (`27x27`), constraint (`a5`), relayout (`layoutId:
+spread-2-1`), cover spine 26 mm, spread-wide frames, rejection paths,
+  crop/face safety, migration/schema, visible-face property and golden
+  snapshots in `packages/document/src/__fixtures__/adaptation/goldens.json`
+  (generated by `pnpm --filter @photobook/document fixtures:adaptation`).
+- **Contact sheets:** `pnpm adapt:contact-sheet` (`scripts/adapt-contact-sheet.mts`)
+  generated 15 PNG sheets and 15 per-size JSON reports for every enabled seed
+  size under `docs/screenshots/sizes-contact-sheet/` with `index.json`,
+  `index.md`, `attribution.json`; all 15 sizes adapt at quality 100 (excellent)
+  on the synthetic sample, faces 3/3 safe, 0 errors/warnings. PNGs show cover
+  wrap, first two interior spreads, trim/bleed/safe/fold guides and issue footer.
+
+#### Stage B verification
+
+- `pnpm format` / `pnpm format:check`, `pnpm lint`, `pnpm typecheck`
+  (14/14 packages) and `pnpm build` (API/web/worker/client production builds)
+  pass.
+- `pnpm --filter @photobook/document test`: 12 files, 137 tests pass including
+  15 adaptation tests (14 behavior/property + golden snapshots), printability,
+  no-hardcoded-limits and migration suites. `@photobook/layout` tests pass.
+- `pnpm --filter @photobook/api test`: 80 passed, 3 skipped; `@photobook/db`
+  6 passed/1 skipped; `@photobook/projects` 33; `@photobook/web` 88;
+  `@photobook/pricing` 15; UI/config/storage/auth/worker suites pass.
+- `pnpm api:check` passes against committed OpenAPI/client generation;
+  `pnpm adapt:contact-sheet` regenerates the 15 sheets/reports deterministically.
+- **Performance:** in-process benchmark of all 15 enabled sizes × 100 runs
+  (1,500 adaptations of the synthetic 2-spread sample, including fixture
+  construction) took 2,119 ms — about 1.41 ms/book on this workspace; no
+  network or storage I/O.
+- **Known issues / deferred (at Stage B gate):** Stage C/D were not yet started;
+  split covers remain backlog-only. Extreme target aspect ratios where a
+  required face cannot physically fit keep the element and report
+  `face-crop-risk`/lower quality instead of claiming safety. Contact sheets are
+  diagrammatic synthetic-fixture evidence, not Phase 7 print output; live
+  browser smoke was not run during the audit because local app processes were
+  not running.
+
+### Stage C — Template variants and admin designer UI
+
+- **Storage and versioning:** migration `0011_template_variants` adds
+  `template_versions.base_size_id` and `variants` JSONB. Base documents stay in
+  `template_versions.document`; non-base variants store target-size document,
+  status (`auto`, `reviewed`, `custom`, `unavailable`) and per-page metadata
+  (`sourcePageKey`, `adaptation: auto|locked`, needs-review/base-changed flags,
+  fingerprints/report references). Published versions remain immutable; variant
+  edits update drafts and publish with the version. Export/import packages carry
+  variants, statuses and page metadata, covered by a cross-environment
+  `template-package.test.ts` round-trip.
+- **Stable origins:** `sourcePageKey` on pages and `templateElementId`/`slotId`
+  on elements are additive optional schema-v4 fields with deterministic
+  fallback (`ensureTemplateOriginIds`/`elementOriginId`) so older snapshots and
+  generated variants map consistently without a schema-version bump.
+- **Pure variant tools:** `packages/document/src/template-variants.ts` adds
+  creation/regeneration, page lock/unlock, mark-reviewed, custom update,
+  validation/issue counts, page fingerprints and matrix row summaries. Base
+  edits mark derived variants out of date; `regenerateTemplateSizeVariant`
+  updates auto pages while keeping locked pages, and base fingerprint updates
+  clear base-modified warnings. Re-adapt page/size and generation are
+  deterministic and reject changed page/element inventory.
+- **Admin UI and API:** admin template routes expose variant read/update,
+  regenerate/re-adapt/review/lock, matrix and offer setting with same-origin/
+  role/step-up guards and audit entries. `template-editor.tsx` +
+  `template-variant-tools.tsx` add the template-size switcher, pages × sizes
+  matrix with status/auto/reviewed/locked/needs-review/issue badges, actions
+  `Generate variants`/`Generate all sizes`, `Re-adapt this page`, `Re-adapt this
+size`, `Mark reviewed`, `Lock/Unlock page`, compare with base, out-of-date
+  banner with `Update auto pages (keep locked pages)`/`Review changes`, and the
+  per-element `ResizeBehaviour` inspector with
+  `set-element-resize-constraints` command/store wiring.
+- **Offer setting:** admin-only `templates.offerAutoAdaptedSizes` is stored and
+  exposed on templates, default **off**. `templateVariantIsOffered` offers
+  `reviewed`/`custom` by default, never `unavailable`, and `auto` only when the
+  setting is on. The toggle updates optimistically and reverts on error.
+- **Seed/review evidence:** all three starter families (`travel`, `baby`,
+  `wedding`) seed published versions with base `20x20` and generated variants
+  for every enabled binding-applicable size; `a4`, `27x27`, `a5-landscape` and
+  `8x10` (plus base `20x20`) start **reviewed**, providing reviewed landscape
+  (`a5-landscape`) and square (`27x27`) sizes as asserted by
+  `packages/db/src/seed.test.ts`. Review notes: starters are padded to the
+  layflat 20-page binding minimum with text-only optional quote spreads
+  (`padStarterSpreads`), autofill honors `minPages`, and `fillTemplateDocument`
+  defaults to the base product page count. Browser review inspected the starter
+  variant editor, matrix, compare dialog, lock/unlock, mark-reviewed and offer
+  toggle at 1280/768 widths; screenshots are in
+  `docs/screenshots/phase-5c/admin-*.png`. Review fixes recorded: optimistic
+  offer-toggle state (controlled checkbox previously reverted until the API
+  responded); duplicate accessible label removed from size options; text
+  auto-grow made overflow-only with a rounded/min-height termination guard
+  after browser review found a `Maximum update depth exceeded` loop on short
+  auto-fit lines after a size change; and the size-change apply path no longer
+  forces an unnecessary save of an already-clean document, so revision
+  conflicts reach the size-change route and show its conflict message.
+
+#### Stage C verification
+
+- `packages/document/src/template-size.test.ts` covers variant statuses,
+  offering rules, lock/re-adapt/review/base-change invalidation, constraints
+  commands, mapping precedence and geometric fallback.
+- `packages/db/src/seed.test.ts` covers idempotent seed, default
+  `offerAutoAdaptedSizes=false`, complete applicable variant sets, metadata
+  validity/fingerprints and at least four reviewed sizes including landscape
+  and square for every starter family.
+- API tests include admin variant/matrix/offer routes, export/import variant
+  round-trip and 14/14 targeted admin/template/package tests (latest full suite
+  counts below).
+- Browser/admin screenshot evidence generated from the seeded isolated DB:
+  `docs/screenshots/phase-5c/admin-variants-1280.png`,
+  `admin-variant-matrix-1280.png`, `admin-variants-768.png`.
+
+### Stage D — Customer and designer mid-design size changes
+
+- **Server contract:** added `GET /v1/projects/:id/size-change/options`,
+  `GET /v1/projects/:id/size-change/context?size=` and
+  `POST /v1/projects/:id/size-change` (`size-change-service.ts`, routes,
+  schemas, OpenAPI/client regenerated). Options are restricted by enabled
+  catalog/binding rules, project binding/cover/page count, template-offered
+  variants and the printability matrix; unavailable choices carry plain-language
+  reasons. The POST accepts `{config, document?, baseRevision?}`, recomputes the
+  deterministic mapping server-side, validates any supplied candidate with
+  `validateIncomingDocument`, enforces product/page/element inventory and
+  binding/cover/page-count invariants, checks draft/unlocked state, and
+  persists document revision, project config, `project_product_configs`
+  snapshot, `size_changed` activity and `size_changed` product event in one
+  transaction. Response is `{document, revision, updatedAt, sizeChange,
+project}`; 409 uses `documentConflictSchema` with current revision/document.
+- **Mapping behavior:** template-derived books map by `sourcePageKey`/origin ids
+  into the target variant while preserving customer photo ids, crops,
+  adjustments, borders/shadows, text content/style overrides, decorations and
+  customer-added elements (constraint-mapped). Duplicated/removed spreads and
+  legacy/custom/empty-variant documents use the deterministic geometric
+  fallback. Inventory/page count is preserved; unsupported binding/page-model/
+  page-count targets are rejected.
+- **Client/editor:** added `size-change-client.ts` with pure mapping and Web
+  Worker (`size-change.worker.ts`) chosen when spreads ≥ 20 or elements ≥ 100
+  (`SIZE_CHANGE_WORKER_MIN_SPREADS=20`,
+  `SIZE_CHANGE_WORKER_MIN_ELEMENTS=100`), with direct fallback if Worker is
+  unavailable or startup fails. `editor-size-change.tsx` provides the
+  customer/designer dialog with size radios, disabled/reason states, mapping
+  mode/tier summary, preview DPI warnings, cover wrap/spine/fit summary and
+  apply/cancel; entry points are the top-bar size chip, Settings → Book size
+  (desktop/tablet) and mobile More → Book size. Apply flushes edits, blocks
+  offline/save failure with an alert, applies one undoable history milestone,
+  shows a `Size changed from …` status notice, and invalidates
+  preview/overview/preflight/thumbnails/share queries via the shared store and
+  query invalidation. Persisted undo/redo that changes product size syncs the
+  server through the validated size-change route so local history and project
+  config remain consistent.
+- **Events:** `size_changed` is added to product-event name/property schemas
+  and records source/target size/labels, `mode`, `tier`, mapped
+  template/customer element counts, flagged pages/keys, new `revision` and
+  adaptation summary; project activity gets the same payload/actor. Updated
+  `docs/product-events.md`.
+- **Browser evidence and fixes:** Phase 5C Playwright spec and isolated
+  `playwright.phase5c.config.ts` cover admin review/matrix/compare/offer,
+  customer preview/offline/apply/undo/redo/refresh/tablet/phone/chip/conflict,
+  and a 60-page custom book proving Worker use, geometric adaptation, apply,
+  persistence and reload. Screenshots:
+  `size-change-preview-1280.png`, `size-change-applied-1280.png`,
+  `size-change-tablet-768.png`, `size-change-phone-390.png`,
+  `size-change-conflict-1280.png`, `size-change-worker-1280.png`.
+  Browser-discovered fixes recorded above (auto-grow loop/min guard, clean-save
+  conflict routing, optimistic offer state) plus explicit `/A5 portrait/`
+  selector for the worker test.
+
+#### Stage D verification
+
+- `packages/document/src/template-size.test.ts` covers `changeDocumentSize`
+  mapping/customer content preservation/geometric fallback/constraints.
+- `apps/api/src/size-change.test.ts` (6 tests) covers options/context,
+  template-variant mapping, fresh starter mapping/page count, candidate and
+  inventory validation, server validation/rejections, revision conflict,
+  transaction/event/activity persistence and worker-compatible large documents.
+- `apps/web/src/lib/size-change-client.test.ts` (4 tests) covers thresholds,
+  forced Worker, direct progress, Worker success and startup fallback/errors;
+  `editor-size-change.test.tsx` (2 tests) covers warnings, disabled options,
+  apply, milestone/undo, offline, save failure and conflict; full web suite
+  covers inspector resize behaviour and store commands.
+- `tests/e2e-phase5c/sizes.spec.ts` passes 3/3 against the isolated
+  `luma_phase5c_e2e` DB after clearing stale Next dev cache; screenshots
+  regenerated. Known caveat: the Phase 5C e2e config expects an isolated DB;
+  clearing `apps/web/.next` before a cold dev-server e2e run avoids a stale
+  Fast Refresh reload loop observed locally after earlier server edits.
+
+### Full Phase 5C gate results (Stages C/D, 2026-12-20)
+
+- `pnpm format:check`, `pnpm lint`, `pnpm typecheck` (14/14 packages) pass.
+- `pnpm test` passes all packages: document 13 files/141 tests; web 25
+  files/94 tests; API 15 passed files/87 tests (3 Postgres integration tests
+  skipped); DB 7 passed/1 skipped (seed timeouts raised to 120 s for parallel
+  full-suite reliability); projects 33, config 14, ui 22, layout 9, pricing 15,
+  storage 10, auth 28, worker 14, AI 4. Previously failing duplicate size-label
+  test and isolated auto-grow/browser issues were fixed before this run.
+- `pnpm build` and `pnpm api:check` pass after the final docs/format pass;
+  split covers remain backlog-only; Phase 6 not started, branch not pushed.
+
+## Hover preview and pan tool (2026-12-21)
+
+### Audit findings
+
+- There was no shared photo card: Images panel and template sample mode each
+  owned separate thumbnail buttons, and preview data would have leaked EXIF
+  fields if the raw project photo type were passed through.
+- Panning logic was local to `EditorCanvas` (wheel/Ctrl-wheel, Space+drag,
+  middle mouse, Stage touch drag, two-finger pinch) with no shared bounds,
+  zoom-anchor helper, session pan tool or keyboard toggle. Fit/zoom reset zoom
+  only, and Overview had vertical drag only.
+- Upload-time resolution warnings (`low_resolution*`, `low_dpi*`) become stale
+  after a book-size change. Current quality therefore recomputes DPI for the
+  current book size on both axes; stored resolution warnings are only a
+  fallback when no current-size DPI entry exists.
+
+### Implementation
+
+- **Reusable preview:** `photo-preview.tsx` provides one
+  `PhotoPreviewProvider` / `PhotoPreviewButton` used by the Images panel,
+  photo trays, swap-photo picker, customer editor and
+  `TemplateSamplePanel`. It uses only sanitized names and the preview
+  derivative (`previewUrl`) for the final image; the thumbnail is a blurred
+  placeholder (`blur-sm`), never the full image. EXIF/location is excluded
+  from `PhotoPreviewItem`.
+- **Quality and metadata:** `photo-quality.ts` derives `Outstanding`, `Good`,
+  `Fair`, `Low` with icons and text from blur score, resolution relative to
+  the current book size and warnings. Thresholds are in
+  `PHOTO_QUALITY_CONFIG`: `outstandingDpiMultiplier: 1.35`,
+  `outstandingBlurScore: 70`, `goodBlurScore: 45`, `fairBlurScore: 30`,
+  `lowBlurScore: 20`, with `dpiGood: 200` / `dpiCaution: 150`; `Fair`/`Low`
+  tooltips name the main reason. The caption row shows sanitized filename
+  with ellipsis/title and the badge; the optional metadata row shows pixel
+  dimensions, date taken when known and "Used N times" when used.
+- **Interaction and placement:** hover opens after 250 ms with 120 ms
+  prefetch debounce; leaving hides and moving between thumbnails updates
+  without flicker. `photo-preview-layout.ts` places the card beside the panel,
+  aligned to the thumbnail, clamps it inside the viewport, flips sides on
+  narrow tablets and suppresses it if neither side fits. The card uses a
+  constant `translate3d` transform and layout containment so sweeps do not
+  relayout the editor. Preview image mounts only after the 60 ms debounce
+  loader starts, so crossed items do not issue preview requests; stale/in-flight
+  results are ignored and bitmap cache is bounded to 12 entries. Expired
+  signed URLs refresh through `refreshItem` once; failed loads show an inline
+  error with Retry.
+- **Accessibility and touch:** focus shows the same non-modal card and the
+  active trigger receives `aria-describedby` imperatively through a
+  subscription (avoiding re-rendering hundreds of thumbnails on each hover).
+  Escape closes; card `role="tooltip"` / overlay `role="dialog"` expose
+  filename and quality; `prefers-reduced-motion` disables motion. Touch
+  long-press (~400 ms) opens a dismissible full-width overlay on phone while
+  taps stay unchanged and drag/context-menu are suppressed. External dialogs,
+  dragging, panel scroll and panel close suppress the preview.
+- **Pan tool:** `canvas-pan.ts` provides pure pan bounds (`48 px` edge margin),
+  clamping and cursor/finger zoom anchoring. `EditorCanvas` reuses the existing
+  Stage drag, wheel, middle-mouse, touch and pinch paths with those helpers;
+  two-finger pinch defensively cancels in-progress drags and preserves the
+  current pan position, and touch events bubble from scene elements to the
+  shared Stage handler. `editor-store.ts` adds session-only `panTool` /
+  `panReset` state (no history, dirty flag or autosave); Fit to screen resets
+  zoom and position. Hand buttons appear beside zoom controls / in the floating
+  column and phone bottom bar with `aria-pressed`, tooltip `Pan (H)` and
+  grab/grabbing cursors. `H` toggles pan, Space temporarily activates pan and
+  restores the prior state, Escape or choosing another tool exits pan, and
+  shortcuts ignore typing targets/dialogs. Overview uses the same pan helpers;
+  template sample mode uses the shared preview and pan tools. This also fixes
+  axe findings on size buttons (visible size in accessible name) and icon-only
+  tablet rail tabs (accessible labels).
+- **i18n and evidence:** all new copy is in `apps/web/messages/en.json`.
+  Screenshots: `docs/screenshots/hover-and-pan/preview-1280.png`,
+  `preview-768.png`, `preview-clamped-1280.png`, `phone-long-press-390.png`,
+  `pan-before-1280.png`, `pan-after-1280.png`, `pan-before-768.png`,
+  `pan-after-768.png`, `pan-before-390.png`, `phone-pan-after-390.png`.
+
+### Verification
+
+- Web unit tests: 30 files / 128 tests pass, including table-driven
+  `photo-quality.test.ts` (17 tests for levels, size changes, DPI and warning
+  precedence among them), preview hover/cache/layout/debounce tests, canvas pan
+  bounds/zoom-anchor tests and pan shortcut state-machine tests. Full
+  `pnpm test` and root `pnpm typecheck` pass (API 15 files / 88 tests, 3
+  Postgres integration tests skipped).
+- Feature Playwright (`hover-pan` / `hover-pan-template`, desktop, tablet,
+  phone, template): 5/5 pass. Coverage includes filename/badge/metadata,
+  sweeps, side flip/clamping, drag/dialog hide, keyboard/Escape, expired URL
+  refresh/retry, template sample mode, no-GPS privacy, pan toggles, all four
+  directions with bounds, no selection/edit/undo/autosave, Space temporary pan,
+  Fit, touch pan/pinch, cursor states and axe checks.
+- 221-photo performance spec: 30-frame warm-up then 360 measured preview
+  switches; observed ~`17 ms` average (`58–60 fps`), p90/p95 ~`16.7–16.8 ms`
+  (60 Hz budget), 0 preview requests during the sweep; occasional `33 ms`
+  frames from browser/GC scheduling are tolerated by the p90/avg gate.
+- `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build` and
+  `pnpm api:check` pass. Known environment caveat: the older
+  `tests/e2e-phase5c/sizes.spec.ts` admin/customer tests require the fresh
+  isolated Stage C DB (shared `luma` contains pre-variant starter rows); its
+  worker test passes, and no size-change/preview-renderer code was removed.
+
+### Known issues / deviations
+
+- Optional pan momentum was not added (allowed by scope); panning keeps exact
+  zoom and remains view-only/session-only.
+- Browser `<img>` preloads cannot be aborted mid-request; debouncing plus the
+  in-flight cache prevents new requests while sweeping, and stale responses are
+  ignored, but an already-started request is not cancelled with AbortController.
+- Multi-touch pinch cleanup inspects Konva's private `DD` drag registry
+  defensively to release an in-progress element drag before starting pinch; this
+  should be revisited on major Konva upgrades.
+
+## Phase 5D — Animated book viewer (2026-12-22)
+
+### Part A audit (2026-12-22)
+
+- **Branch/base decision:** created `phase-5d/book-viewer` from
+  `phase-5c/sizes-and-adaptation` at `9d96693`, not `main` (`7a0480a`), because
+  `main` does not contain the Phase 5B/5C work this viewer reuses. No merge or
+  push was performed.
+- **Scope audited:** the old editor-only `book-preview.tsx` had a simple spread
+  view without one physical state model for closed covers; editor preview,
+  admin template preview, share links and storefront flip-through each had
+  separate preview entry points. `SpreadScene` already provided the required
+  trim clipping, DPI/derivative selection, Latin/Amharic fonts and catalog
+  geometry, so the viewer had to reuse it rather than add a second renderer.
+- **Requirements checked:** one shared viewer surface; front-closed/spread/
+  back-closed states; hardcover/layflat/wire-o and size/orientation geometry;
+  rigid token-based flip gradients/shadows; all visual/motion constants in one
+  config; reduced motion and interruptible transitions; keyboard, edge-click,
+  drag/swipe, fullscreen, jump popover, zoom/pan and rotate hint; accessible
+  modal/live region/focus trap/page list; bounded ±2 preload/cache and error
+  refresh-once then Retry; code splitting from initial editor/share/storefront
+  JS; pure tested state/geometry/shadow/drag functions; spike/ADR; evidence and
+  regression gates.
+
+### Implementation results
+
+- **Pure modules:** `apps/web/src/components/book-viewer/config.ts` (all
+  motion/visual thresholds), `state-machine.ts` (FRONT_CLOSED, SPREAD(i),
+  BACK_CLOSED, interruptible retargeting), `geometry.ts` (fit and closed-cover
+  ±w/2 centring), `shadows.ts` (rigid leaf/shadow gradients), `drag.ts`
+  (35%/velocity snap-back and swipe thresholds), `cache.ts` (bounded LRU ±2,
+  evict) and `page-source.ts`, covered by `model.test.ts` and `cache.test.ts`.
+- **Viewer:** `book-viewer.tsx` + `book-viewer.module.css` implement the portal
+  dialog, state/transition engine, CSS 3D cover/spread/back leaves, reduced/
+  instant crossfade, binding details (hardcover grooves only on cover faces,
+  layflat seam, wire-o coil), responsive narrow-phone rotate hint, skeleton,
+  slow-page spinner, refresh-once/Retry race handling, controls/keyboard/focus
+  trap/live region/page list, jump thumbnails and `canvas-pan.ts` pinch/double-
+  tap/pan. Back cover closed state centres on the left half and its open/close
+  leaves pivot around the centre; back faces are never mirrored. Touch
+  double-tap suppresses the synthetic `dblclick`; jump entries derive
+  accessible names from visible label + summary; focus scope narrows to the
+  jump popover while open.
+- **Shared rendering/integrations:** `SpreadView`/`FitSpread` extracted to
+  `book-viewer/spread-view.tsx` and reused by editor overview/admin. The viewer
+  is dynamically imported (`ssr: false`) in editor preview, admin template
+  editor, shared book/share link and storefront template preview; old
+  `editor/book-preview.tsx` remains a compatibility export. Admin preview opens
+  on the live draft + selected size variant with mapped sample-photo URLs.
+  Copy is in `apps/web/messages/en.json`.
+- **Regression fixes found during gates:** the automatic photo hover-preview
+  card could intercept editor toolbar clicks while open; it is now
+  `pointer-events-none` when idle and interactive only while showing an error,
+  remaining interactive through a Retry click until the pointer leaves. The
+  Phase 5D admin preview test now clones an isolated draft template and deletes
+  it in `finally` (including JSON document id/project id/name fixes) instead of
+  mutating the seeded `wanderlight-travel` draft. Old Phase 5 preview-parity
+  tests were adapted to the shared viewer's two-page preview stage and
+  transition completion; Phase 5B asset assertions now expect `Back cover` and
+  `N of N`.
+- **Technical decisions:** ADR `docs/adr/0032-animated-book-viewer.md` records
+  the CSS 3D choice over Canvas 2D/WebGL using the renderer spike; the guide is
+  `docs/book-viewer.md`.
+
+### Verification (2026-12-22)
+
+- **Unit/quality:** `pnpm test` passes all 13 workspace test tasks (web 32
+  files / 149 tests, including `book-viewer/model.test.ts` and
+  `cache.test.ts`; API 15 files / 88 tests + 3 skipped Postgres integration
+  tests). `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm api:check`
+  and `pnpm build` pass.
+- **Phase 5D Playwright:** 20/20 pass with
+  `pnpm exec playwright test -c playwright.phase5d.config.ts` (desktop, tablet
+  and 390 px touch): navigation/interruption/offsets, reduced motion,
+  fullscreen, jump, non-blank pages, refresh-once then Retry, all
+  bindings/orientations, 60-page book, template/share entry points, keyboard,
+  axe, frame traces and visual checks. 30 visual snapshots live under
+  `docs/screenshots/book-viewer/snapshots/desktop/` (hardcover/layflat/wire-o ×
+  20×20 and 8×10 × front/first/middle/last/back); walkthrough video/stills are
+  under `docs/screenshots/book-viewer/`.
+- **Performance evidence:** renderer spike
+  (`docs/performance/phase-5d-book-viewer-spike.json`, headless SwiftShader):
+  CSS 3D 57.8 avg FPS, p95 16.8 ms, max gap 116.6 ms; Canvas 2D/WebGL 60 avg
+  FPS, max gap 16.8 ms. Dev/headless frame trace
+  (`docs/screenshots/book-viewer/frame-trace-desktop.json`): 108 frames,
+  45.2 avg FPS, avg gap 22.1 ms, p95 33.4 ms, max gap 233.3 ms, long tasks
+  160/92/67/169/54 ms, ~47.7 MB used JS heap. These are comparative/headless
+  numbers, not production GPU FPS promises; Playwright gate uses relaxed
+  dev/headless bounds (`averageFps > 15`, `maxGap < 800`, no long task > 600 ms).
+- **Bundle evidence (production build):** viewer dynamic chunk
+  `0quvn82lcpmyq.js` ≈ 39.7 KB raw / 11.8 KB gzip and viewer CSS
+  `3_fjstksrt52k.css` ≈ 21.2 KB raw / 4.2 KB gzip. Route-client initial JS
+  manifests for share/template/editor total ≈ 13.1 / 19.4 / 24.0 KB gzip and do
+  not contain the viewer chunk or CSS; the viewer is loaded only on open.
+- **Regression suites:** Phase 5 Playwright 32/32 and Phase 5B Playwright 3/3
+  pass on fresh `.next` builds; Phase 5C Playwright 8/8 passes after the hover/retry fix and a fresh seed
+  reset (including the seed-sensitive admin/customer size tests). `tests/e2e-phase5c/sizes.spec.ts` admin/customer
+  tests still depend on the seeded starter draft state (reset the seed between
+  repeated full runs). Dev Playwright runs should remove `apps/web/.next`
+  before starting a new server to avoid stale-dev reload loops.
+
+### Known issues / deviations
+
+- CSS 3D leaves are rigid planes: no continuous page curl or paper-thickness
+  simulation; WebGL/Canvas renderer remains a future option (ADR 0032).
+- Reduced motion/instant transitions intentionally crossfade the target state
+  rather than show a leaf.
+- Zoom/pan is view-only, resets on navigation and is not persisted.
+- The viewer dialog portals to `document.body` and locks body scroll; hosts
+  should continue to manage their own open/closed state and cleanup.
+- Phase 6 has not started; no commit/push/merge was made on this branch.

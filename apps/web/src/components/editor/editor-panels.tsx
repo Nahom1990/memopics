@@ -1,7 +1,12 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { accentContrastGuidance, defaultThemes, pagesPerSpread } from "@photobook/document";
+import {
+  accentContrastGuidance,
+  defaultThemes,
+  pagesPerSpread,
+  type Background,
+} from "@photobook/document";
 import {
   backgroundPatterns,
   layoutPhotoCounts,
@@ -23,12 +28,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@photobook/ui";
+import { getProductRules, getSize } from "@photobook/projects";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useCopy } from "@/components/client-copy";
+import type { TemplateAsset } from "@/lib/admin-template-api";
 import {
   deletePhoto,
+  fetchProject,
   recordEvent,
   type ProjectDetail,
   type ProjectPhoto,
@@ -42,6 +50,8 @@ import {
   type InteriorPageMode,
 } from "./editor-page-target";
 import { useEditorStore } from "./editor-store";
+import { projectPhotoPreviewItem } from "./photo-preview-data";
+import { PhotoPreviewButton, PhotoPreviewProvider } from "./photo-preview";
 import {
   defaultDirectionFor,
   filterPhotos,
@@ -82,6 +92,7 @@ function photoAssetInput(photo: ProjectPhoto) {
     ...(photo.width ? { widthPx: photo.width } : {}),
     ...(photo.height ? { heightPx: photo.height } : {}),
     ...(dpis.length > 0 ? { dpi: Math.max(...dpis) } : {}),
+    ...(photo.templateAssetId ? { templateAssetId: photo.templateAssetId } : {}),
   };
 }
 
@@ -119,6 +130,25 @@ export function ImagesPanel({ project }: { project: ProjectDetail }) {
   const [dense, setDense] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<ProjectPhoto | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const dpiRules = getProductRules().dpi;
+  const sizeKey = document?.product.size ?? project.productConfig?.size ?? "20x20";
+  const sizeLabel = (() => {
+    if (document?.product.sizeLabel) return document.product.sizeLabel;
+    try {
+      return getSize(sizeKey).label;
+    } catch {
+      return sizeKey;
+    }
+  })();
+  const refreshPreview = useCallback(
+    async (id: string) => {
+      const fresh = await fetchProject(project.id);
+      const photo = fresh.photos.find((entry) => entry.id === id);
+      return photo ? { previewUrl: photo.previewUrl, thumbUrl: photo.thumbUrl } : null;
+    },
+    [project.id],
+  );
 
   const usage = useMemo(() => {
     const counts = new Map<string, number>();
@@ -198,209 +228,221 @@ export function ImagesPanel({ project }: { project: ProjectDetail }) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <PanelHeader
-        title={t("imagesTitle")}
-        description={t("tapToAdd")}
-        meta={t("usedCount", { used: usedPhotos, all: photos.length })}
-      />
+    <PhotoPreviewProvider
+      panelRef={panelRef}
+      currentSizeKey={sizeKey}
+      currentSizeLabel={sizeLabel}
+      dpiGood={dpiRules.good}
+      dpiCaution={dpiRules.caution}
+      refreshItem={refreshPreview}
+    >
+      <div ref={panelRef} className="flex min-h-0 flex-1 flex-col">
+        <PanelHeader
+          title={t("imagesTitle")}
+          description={t("tapToAdd")}
+          meta={t("usedCount", { used: usedPhotos, all: photos.length })}
+        />
 
-      <div className="space-y-2 border-b border-line px-3 py-2">
-        <div className="space-y-2">
-          <div className="flex items-end gap-1.5">
-            <label className="flex min-w-0 flex-1 flex-col gap-1 text-[11px] font-medium text-ink-600">
-              <span>{t("sortPhotos")}</span>
+        <div className="space-y-2 border-b border-line px-3 py-2">
+          <div className="space-y-2">
+            <div className="flex items-end gap-1.5">
+              <label className="flex min-w-0 flex-1 flex-col gap-1 text-[11px] font-medium text-ink-600">
+                <span>{t("sortPhotos")}</span>
+                <select
+                  value={viewState.key}
+                  onChange={(event) => setSortKey(event.target.value as PhotoSortKey)}
+                  className="min-h-9 w-full rounded-md border border-line bg-surface-raised px-2 text-xs text-ink-900"
+                >
+                  <option value="added">{t("sortAdded")}</option>
+                  <option value="taken">{t("sortTaken")}</option>
+                  <option value="name">{t("sortName")}</option>
+                  <option value="used">{t("sortMostUsed")}</option>
+                  <option value="unused">{t("sortUnusedFirst")}</option>
+                  <option value="orientation">{t("sortOrientation")}</option>
+                  <option value="quality">{t("sortQuality")}</option>
+                  <option value="resolution">{t("sortResolution")}</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                onClick={toggleDirection}
+                aria-label={
+                  viewState.direction === "asc" ? t("sortAscending") : t("sortDescending")
+                }
+                title={viewState.direction === "asc" ? t("sortAscending") : t("sortDescending")}
+                className="inline-flex min-h-9 items-center gap-1 rounded-md border border-line bg-surface-raised px-2 text-xs font-semibold text-ink-800 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+              >
+                <span aria-hidden>{viewState.direction === "asc" ? "↑" : "↓"}</span>
+                <span>{viewState.direction === "asc" ? t("ascending") : t("descending")}</span>
+              </button>
+            </div>
+            <label className="flex flex-col gap-1 text-[11px] font-medium text-ink-600">
+              <span>{t("filterPhotos")}</span>
               <select
-                value={viewState.key}
-                onChange={(event) => setSortKey(event.target.value as PhotoSortKey)}
+                value={viewState.filter}
+                onChange={(event) => setFilter(event.target.value as PhotoFilter)}
                 className="min-h-9 w-full rounded-md border border-line bg-surface-raised px-2 text-xs text-ink-900"
               >
-                <option value="added">{t("sortAdded")}</option>
-                <option value="taken">{t("sortTaken")}</option>
-                <option value="name">{t("sortName")}</option>
-                <option value="used">{t("sortMostUsed")}</option>
-                <option value="unused">{t("sortUnusedFirst")}</option>
-                <option value="orientation">{t("sortOrientation")}</option>
-                <option value="quality">{t("sortQuality")}</option>
-                <option value="resolution">{t("sortResolution")}</option>
+                {photoFilterKeys.map((filter) => (
+                  <option key={filter} value={filter}>
+                    {t(`filter_${filter}`)} ({filterCounts[filter]})
+                  </option>
+                ))}
               </select>
+            </label>
+            <p className="sr-only" role="status" aria-live="polite">
+              {t("sortAnnouncement", {
+                sort: t(photoViewSortLabelKey(viewState.key)),
+                direction: viewState.direction === "asc" ? t("ascending") : t("descending"),
+                count: visiblePhotos.length,
+              })}
+            </p>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-ink-600">
+            <label className="inline-flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={hideUsed}
+                onChange={(event) => setHideUsed(event.target.checked)}
+                className="h-3.5 w-3.5 accent-brand-700"
+              />
+              {t("hideUsed")}
             </label>
             <button
               type="button"
-              onClick={toggleDirection}
-              aria-label={viewState.direction === "asc" ? t("sortAscending") : t("sortDescending")}
-              title={viewState.direction === "asc" ? t("sortAscending") : t("sortDescending")}
-              className="inline-flex min-h-9 items-center gap-1 rounded-md border border-line bg-surface-raised px-2 text-xs font-semibold text-ink-800 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+              className="rounded-md border border-line px-2 py-1 text-[11px] text-ink-700 hover:bg-surface-muted"
+              onClick={() => setDense((value) => !value)}
             >
-              <span aria-hidden>{viewState.direction === "asc" ? "↑" : "↓"}</span>
-              <span>{viewState.direction === "asc" ? t("ascending") : t("descending")}</span>
+              {dense ? t("largerThumbs") : t("smallerThumbs")}
             </button>
           </div>
-          <label className="flex flex-col gap-1 text-[11px] font-medium text-ink-600">
-            <span>{t("filterPhotos")}</span>
-            <select
-              value={viewState.filter}
-              onChange={(event) => setFilter(event.target.value as PhotoFilter)}
-              className="min-h-9 w-full rounded-md border border-line bg-surface-raised px-2 text-xs text-ink-900"
-            >
-              {photoFilterKeys.map((filter) => (
-                <option key={filter} value={filter}>
-                  {t(`filter_${filter}`)} ({filterCounts[filter]})
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="sr-only" role="status" aria-live="polite">
-            {t("sortAnnouncement", {
-              sort: t(photoViewSortLabelKey(viewState.key)),
-              direction: viewState.direction === "asc" ? t("ascending") : t("descending"),
-              count: visiblePhotos.length,
-            })}
-          </p>
         </div>
-        <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-ink-600">
-          <label className="inline-flex items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={hideUsed}
-              onChange={(event) => setHideUsed(event.target.checked)}
-              className="h-3.5 w-3.5 accent-brand-700"
-            />
-            {t("hideUsed")}
-          </label>
-          <button
-            type="button"
-            className="rounded-md border border-line px-2 py-1 text-[11px] text-ink-700 hover:bg-surface-muted"
-            onClick={() => setDense((value) => !value)}
-          >
-            {dense ? t("largerThumbs") : t("smallerThumbs")}
-          </button>
-        </div>
-      </div>
 
-      <div
-        ref={scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto p-3"
-        onScroll={(event) => {
-          scrollTopRef.current = event.currentTarget.scrollTop;
-        }}
-      >
-        {visiblePhotos.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-line bg-surface-muted p-4 text-sm text-ink-600">
-            {photos.length === 0
-              ? t("noPhotos")
-              : hideUsed
-                ? t("allPhotosUsed")
-                : t("noPhotosMatch")}
-          </div>
-        ) : (
-          <ul className={`grid gap-2 ${dense ? "grid-cols-3" : "grid-cols-2"}`}>
-            {visiblePhotos.map((photo) => {
-              const count = usage.get(photo.id) ?? 0;
-              return (
-                <li key={photo.id} className="relative">
-                  <button
-                    type="button"
-                    draggable
-                    className="group relative block w-full overflow-hidden rounded-lg border border-line bg-surface-muted text-left shadow-soft transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-                    onClick={() => addPhoto(photo.id, photoAssetInput(photo))}
-                    onDragStart={(event) => {
-                      event.dataTransfer.setData("application/x-luma-photo", photo.id);
-                      event.dataTransfer.effectAllowed = "copy";
-                    }}
-                    title={count > 0 ? t("timesUsed", { count }) : photo.filename}
-                  >
-                    <span className="block aspect-square">
-                      {photo.thumbUrl || photo.previewUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={photo.thumbUrl ?? photo.previewUrl ?? ""}
-                          alt=""
-                          className="h-full w-full object-cover"
-                          loading="lazy"
-                          draggable={false}
-                        />
-                      ) : (
-                        <span className="flex h-full items-center justify-center text-[10px] text-ink-500">
-                          {photo.state}
+        <div
+          ref={scrollRef}
+          className="min-h-0 flex-1 overflow-y-auto p-3"
+          onScroll={(event) => {
+            scrollTopRef.current = event.currentTarget.scrollTop;
+          }}
+        >
+          {visiblePhotos.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-line bg-surface-muted p-4 text-sm text-ink-600">
+              {photos.length === 0
+                ? t("noPhotos")
+                : hideUsed
+                  ? t("allPhotosUsed")
+                  : t("noPhotosMatch")}
+            </div>
+          ) : (
+            <ul className={`grid gap-2 ${dense ? "grid-cols-3" : "grid-cols-2"}`}>
+              {visiblePhotos.map((photo) => {
+                const count = usage.get(photo.id) ?? 0;
+                return (
+                  <li key={photo.id} className="relative">
+                    <PhotoPreviewButton
+                      item={projectPhotoPreviewItem(photo, count)}
+                      type="button"
+                      draggable
+                      className="group relative block w-full overflow-hidden rounded-lg border border-line bg-surface-muted text-left shadow-soft transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                      onClick={() => addPhoto(photo.id, photoAssetInput(photo))}
+                      onDragStart={(event) => {
+                        event.dataTransfer.setData("application/x-luma-photo", photo.id);
+                        event.dataTransfer.effectAllowed = "copy";
+                      }}
+                      title={count > 0 ? t("timesUsed", { count }) : photo.filename}
+                    >
+                      <span className="block aspect-square">
+                        {photo.thumbUrl || photo.previewUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={photo.thumbUrl ?? photo.previewUrl ?? ""}
+                            alt=""
+                            className="h-full w-full object-cover"
+                            loading="lazy"
+                            draggable={false}
+                          />
+                        ) : (
+                          <span className="flex h-full items-center justify-center text-[10px] text-ink-500">
+                            {photo.state}
+                          </span>
+                        )}
+                      </span>
+                      {count > 0 ? (
+                        <span className="absolute right-1 top-1 min-w-5 rounded-full bg-ink-950/80 px-1.5 py-0.5 text-center text-[10px] font-semibold text-white">
+                          {count}
                         </span>
-                      )}
-                    </span>
-                    {count > 0 ? (
-                      <span className="absolute right-1 top-1 min-w-5 rounded-full bg-ink-950/80 px-1.5 py-0.5 text-center text-[10px] font-semibold text-white">
-                        {count}
-                      </span>
-                    ) : null}
-                    {photo.state === "warning" ? (
-                      <span className="bg-amber-500 absolute bottom-1 left-1 rounded-full px-1.5 py-0.5 text-[9px] font-semibold text-ink-950">
-                        {t("lowResolution")}
-                      </span>
-                    ) : null}
-                    <span className="sr-only">{photo.filename}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="absolute left-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-ink-950/75 text-white opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 group-hover:opacity-100"
-                    onClick={() => setPendingDelete(photo)}
-                    aria-label={t("deletePhoto")}
-                  >
-                    <TrashIcon className="h-3.5 w-3.5" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+                      ) : null}
+                      {photo.state === "warning" ? (
+                        <span className="bg-amber-500 absolute bottom-1 left-1 rounded-full px-1.5 py-0.5 text-[9px] font-semibold text-ink-950">
+                          {t("lowResolution")}
+                        </span>
+                      ) : null}
+                      <span className="sr-only">{photo.filename}</span>
+                    </PhotoPreviewButton>
+                    <button
+                      type="button"
+                      className="absolute left-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-ink-950/75 text-white opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 group-hover:opacity-100"
+                      onClick={() => setPendingDelete(photo)}
+                      aria-label={t("deletePhoto")}
+                    >
+                      <TrashIcon className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
 
-      <div className="space-y-2 border-t border-line p-3">
-        <Link
-          href={`/projects/${project.id}/upload`}
-          className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border border-line bg-surface-raised px-3 text-sm font-medium text-ink-900 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-        >
-          <PlusIcon className="h-4 w-4" />
-          {t("addPhotos")}
-        </Link>
-        <Button
-          type="button"
-          variant="secondary"
-          className="w-full"
-          disabled
-          title={t("smartSoon")}
-        >
-          {t("smart")} · {t("smartSoon")}
-        </Button>
-      </div>
+        <div className="space-y-2 border-t border-line p-3">
+          <Link
+            href={`/projects/${project.id}/upload`}
+            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border border-line bg-surface-raised px-3 text-sm font-medium text-ink-900 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+          >
+            <PlusIcon className="h-4 w-4" />
+            {t("addPhotos")}
+          </Link>
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full"
+            disabled
+            title={t("smartSoon")}
+          >
+            {t("smart")} · {t("smartSoon")}
+          </Button>
+        </div>
 
-      <Dialog
-        open={Boolean(pendingDelete)}
-        onOpenChange={(open) => !open && setPendingDelete(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("deletePhotoTitle")}</DialogTitle>
-            <DialogDescription>
-              {deleteUsage > 0
-                ? t("deletePhotoUsedWarning", { count: deleteUsage })
-                : t("deletePhotoWarning")}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setPendingDelete(null)}>
-              {t("cancel")}
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              disabled={deleting}
-              onClick={() => void confirmDelete()}
-            >
-              {deleting ? t("deleting") : t("deletePhoto")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+        <Dialog
+          open={Boolean(pendingDelete)}
+          onOpenChange={(open) => !open && setPendingDelete(null)}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t("deletePhotoTitle")}</DialogTitle>
+              <DialogDescription>
+                {deleteUsage > 0
+                  ? t("deletePhotoUsedWarning", { count: deleteUsage })
+                  : t("deletePhotoWarning")}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button type="button" variant="secondary" onClick={() => setPendingDelete(null)}>
+                {t("cancel")}
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                disabled={deleting}
+                onClick={() => void confirmDelete()}
+              >
+                {deleting ? t("deleting") : t("deletePhoto")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </PhotoPreviewProvider>
   );
 }
 
@@ -712,7 +754,7 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
     // Mirror the cover target into the cover-layout filter.
     if (view.kind === "cover") {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setTarget(coverMode === "both" ? "all" : coverMode);
+      setTarget(coverMode === "back" || coverMode === "front" ? coverMode : "all");
     }
   }, [coverMode, view.kind]);
 
@@ -806,16 +848,19 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
             {t("applyingTo", { target: applyTarget?.label ?? t("leftPage") })}
           </p>
           <div
-            className="mt-1.5 grid grid-cols-3 gap-1 rounded-md bg-surface-muted p-1"
+            className={`mt-1.5 grid gap-1 rounded-md bg-surface-muted p-1 ${
+              view.kind === "cover" ? "grid-cols-2" : "grid-cols-3"
+            }`}
             role="group"
             aria-label={t("layoutTarget")}
           >
             {view.kind === "cover" ? (
               (
                 [
-                  ["back", t("backCover")],
                   ["front", t("frontCover")],
-                  ["both", t("bothCovers")],
+                  ["back", t("backCover")],
+                  ...(wireo ? [] : [["spine", t("spineLabel")] as const]),
+                  ["whole", t("wholeWrapLabel")],
                 ] as const
               ).map(([value, label]) => (
                 <button
@@ -954,9 +999,10 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
   );
 }
 
-export function BackgroundsPanel() {
+export function BackgroundsPanel({ libraryAssets = [] }: { libraryAssets?: TemplateAsset[] }) {
   const t = useCopy("editor");
   const document = useEditorStore((state) => state.document);
+  const addPhoto = useEditorStore((state) => state.addPhoto);
   const view = useEditorStore((state) => state.view);
   const setBackground = useEditorStore((state) => state.setBackground);
   const spread = useEditorStore((state) =>
@@ -966,7 +1012,21 @@ export function BackgroundsPanel() {
         : state.document.spreads[state.view.index]
       : null,
   );
+  const [target, setTarget] = useState<"whole" | "back" | "spine" | "front">("whole");
   const [favourites, setFavourites] = useState<string[]>(() => readStoredList(FAVOURITES_KEY));
+  const wireo = document?.product.binding === "wireo";
+  const zoneBackground =
+    view.kind === "cover" && target !== "whole"
+      ? (spread?.coverBackgrounds?.[target] ?? spread?.background)
+      : spread?.background;
+  const applyBackground = (next: Background) => setBackground(next, target);
+
+  useEffect(() => {
+    if (view.kind !== "cover") return;
+    const stored = spread?.coverBackgrounds?.target;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (stored) setTarget(wireo && stored === "spine" ? "whole" : stored);
+  }, [spread?.coverBackgrounds?.target, view.kind, wireo]);
 
   const colours = useMemo(
     () => [
@@ -983,7 +1043,7 @@ export function BackgroundsPanel() {
     ],
     [document?.theme.accentColors],
   );
-  const background = spread?.background;
+  const background = zoneBackground;
   const activeColor =
     background?.type === "color" || background?.type === "pattern" ? background.color : "#fffaf4";
   const activeOpacity =
@@ -1004,9 +1064,9 @@ export function BackgroundsPanel() {
 
   function updateColour(color: string) {
     if (background?.type === "pattern") {
-      setBackground({ ...background, color });
+      applyBackground({ ...background, color });
     } else {
-      setBackground({ type: "color", color, opacity: activeOpacity });
+      applyBackground({ type: "color", color, opacity: activeOpacity });
     }
   }
 
@@ -1018,6 +1078,48 @@ export function BackgroundsPanel() {
         meta={view.kind === "cover" ? t("cover") : t("spread")}
       />
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+        {view.kind === "cover" ? (
+          <section className="rounded-lg border border-line bg-surface-muted/60 p-2">
+            <p className="text-[11px] font-semibold text-ink-800" aria-live="polite">
+              {t("backgroundApplyingTo", {
+                target:
+                  target === "whole"
+                    ? t("wholeWrapLabel")
+                    : target === "spine"
+                      ? t("spineLabel")
+                      : target === "back"
+                        ? t("backCover")
+                        : t("frontCover"),
+              })}
+            </p>
+            <div
+              className="mt-1.5 grid grid-cols-2 gap-1 rounded-md bg-surface-muted p-1"
+              role="group"
+              aria-label={t("backgroundTarget")}
+            >
+              {(
+                [
+                  ["whole", t("wholeWrapLabel")],
+                  ["back", t("backCover")],
+                  ...(wireo ? [] : [["spine", t("spineLabel")] as const]),
+                  ["front", t("frontCover")],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={target === value}
+                  className={`rounded px-2 py-1.5 text-[11px] font-semibold ${
+                    target === value ? "bg-surface-raised text-ink-950 shadow-soft" : "text-ink-600"
+                  }`}
+                  onClick={() => setTarget(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
         <section>
           <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
             {t("colours")}
@@ -1081,7 +1183,7 @@ export function BackgroundsPanel() {
                 }
                 onClick={() => {
                   if (background?.type === "color" || background?.type === "pattern") {
-                    setBackground({ ...background, accentSlot: null });
+                    applyBackground({ ...background, accentSlot: null });
                   }
                 }}
                 className="rounded-full border border-line px-2 py-0.5 text-[10px] font-medium text-ink-600"
@@ -1098,9 +1200,9 @@ export function BackgroundsPanel() {
                   }
                   onClick={() => {
                     if (background?.type === "pattern") {
-                      setBackground({ ...background, accentSlot: index });
+                      applyBackground({ ...background, accentSlot: index });
                     } else {
-                      setBackground({
+                      applyBackground({
                         type: "color",
                         color: activeColor,
                         opacity: activeOpacity,
@@ -1135,7 +1237,7 @@ export function BackgroundsPanel() {
                     : "border-line"
                 }`}
                 onClick={() =>
-                  setBackground({
+                  applyBackground({
                     type: "pattern",
                     patternId: pattern.id,
                     color: activeColor,
@@ -1159,6 +1261,50 @@ export function BackgroundsPanel() {
           </div>
         </section>
 
+        {libraryAssets.length > 0 ? (
+          <section>
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
+              Library backgrounds
+            </h3>
+            <p className="mt-1 text-[10px] text-ink-500">
+              Licensed template assets. They are added as a full-bleed photo layer and do not enter
+              customer photo libraries.
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {libraryAssets.map((asset) => (
+                <button
+                  key={asset.id}
+                  type="button"
+                  className="overflow-hidden rounded-lg border border-line text-left hover:border-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                  onClick={() =>
+                    addPhoto(asset.id, {
+                      widthPx: asset.widthPx,
+                      heightPx: asset.heightPx,
+                      templateAssetId: asset.id,
+                    })
+                  }
+                  title={`${asset.name} · ${asset.licence}`}
+                >
+                  <span className="block h-12 bg-surface-muted">
+                    {asset.thumbUrl || asset.previewUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={asset.thumbUrl || asset.previewUrl}
+                        alt=""
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : null}
+                  </span>
+                  <span className="block truncate px-2 py-1 text-[10px] font-medium text-ink-700">
+                    {asset.name}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
         <section className="space-y-2 rounded-lg bg-surface-muted p-3">
           <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
             {t("editBackground")}
@@ -1173,8 +1319,8 @@ export function BackgroundsPanel() {
               value={activeOpacity}
               onChange={(event) => {
                 const opacity = Number(event.target.value);
-                if (background?.type === "pattern") setBackground({ ...background, opacity });
-                else setBackground({ type: "color", color: activeColor, opacity });
+                if (background?.type === "pattern") applyBackground({ ...background, opacity });
+                else applyBackground({ type: "color", color: activeColor, opacity });
               }}
               className="w-24 accent-brand-700"
             />
@@ -1189,7 +1335,7 @@ export function BackgroundsPanel() {
                 step={0.1}
                 value={activeScale}
                 onChange={(event) =>
-                  setBackground({ ...background, scale: Number(event.target.value) })
+                  applyBackground({ ...background, scale: Number(event.target.value) })
                 }
                 className="w-24 accent-brand-700"
               />
@@ -1198,7 +1344,7 @@ export function BackgroundsPanel() {
           <button
             type="button"
             className="text-[11px] font-medium text-brand-700 underline-offset-2 hover:underline"
-            onClick={() => setBackground({ type: "none" })}
+            onClick={() => applyBackground({ type: "none" })}
           >
             {t("noBackground")}
           </button>
@@ -1208,9 +1354,10 @@ export function BackgroundsPanel() {
   );
 }
 
-export function StickersPanel() {
+export function StickersPanel({ libraryAssets = [] }: { libraryAssets?: TemplateAsset[] }) {
   const t = useCopy("editor");
   const addSticker = useEditorStore((state) => state.addSticker);
+  const addPhoto = useEditorStore((state) => state.addPhoto);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<(typeof stickerCategories)[number]>("all");
   const [tint, setTint] = useState("#be185d");
@@ -1289,6 +1436,51 @@ export function StickersPanel() {
             ))}
           </ul>
         )}
+
+        {libraryAssets.length > 0 ? (
+          <section className="mt-4">
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
+              Library stickers and logos
+            </h3>
+            <p className="mt-1 text-[10px] text-ink-500">
+              Licensed template assets. Add one as an image layer; the publish check records its
+              licence.
+            </p>
+            <ul className="mt-2 grid grid-cols-3 gap-2">
+              {libraryAssets.map((asset) => (
+                <li key={asset.id}>
+                  <button
+                    type="button"
+                    className="block w-full rounded-lg border border-line bg-surface-raised p-1.5 hover:border-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                    onClick={() =>
+                      addPhoto(asset.id, {
+                        widthPx: asset.widthPx,
+                        heightPx: asset.heightPx,
+                        templateAssetId: asset.id,
+                      })
+                    }
+                    title={`${asset.name} · ${asset.licence}`}
+                  >
+                    {asset.thumbUrl || asset.previewUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={asset.thumbUrl || asset.previewUrl}
+                        alt=""
+                        className="mx-auto h-12 w-12 object-contain"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span className="flex h-12 items-center justify-center text-[10px] text-ink-500">
+                        {asset.processingState}
+                      </span>
+                    )}
+                    <span className="sr-only">{asset.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
       </div>
       <p className="border-t border-line p-3 text-[11px] leading-relaxed text-ink-600">
         {t("stickerDragHint")}

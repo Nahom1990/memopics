@@ -1,6 +1,7 @@
 "use client";
 
 import type Konva from "konva";
+import KonvaRuntime from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import {
   useCallback,
@@ -33,6 +34,7 @@ import type { ProjectDetail, ProjectPhoto } from "@/lib/project-client";
 
 import { useCopy } from "@/components/client-copy";
 
+import { clampPan, panBounds, zoomPanAnchor } from "./canvas-pan";
 import { SpreadScene, pointerShift, sceneElementBoxes, type SceneTextOverride } from "./book-scene";
 import { pageIndexForPoint } from "./editor-page-target";
 import { useEditorStore } from "./editor-store";
@@ -103,6 +105,8 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
   const pageMode = useEditorStore((state) => state.pageMode);
   const activePage = useEditorStore((state) => state.activePage);
   const zoom = useEditorStore((state) => state.zoom);
+  const panTool = useEditorStore((state) => state.panTool);
+  const panReset = useEditorStore((state) => state.panReset);
   const selectedIds = useEditorStore((state) => state.selectedIds);
   const guidesVisible = useEditorStore((state) => state.guidesVisible);
   const execute = useEditorStore((state) => state.execute);
@@ -152,10 +156,9 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
       ? "cover"
       : `spread-${view.index}-${pageMode ? `page-${activePage}` : "spread"}`;
   const [panState, setPanState] = useState({ key: viewKey, x: 0, y: 0 });
-  const pan = panState.key === viewKey ? panState : { key: viewKey, x: 0, y: 0 };
-  const updatePan = (next: { x: number; y: number }) => setPanState({ key: viewKey, ...next });
   const [spacePressed, setSpacePressed] = useState(false);
   const [middlePressed, setMiddlePressed] = useState(false);
+  const panActive = panTool || spacePressed || middlePressed;
   const [cropModeId, setCropModeId] = useState<string | null>(null);
   const [cropPreview, setCropPreview] = useState<{ elementId: string; crop: Crop } | null>(null);
   const cropDragRef = useRef<{
@@ -167,6 +170,11 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
     travelYMm: number;
   } | null>(null);
   const cropCommitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchPanRef = useRef<{ startX: number; startY: number; panX: number; panY: number } | null>(
+    null,
+  );
+  const multiTouchRef = useRef(false);
+  const [isPanning, setIsPanning] = useState(false);
 
   const photos = useMemo(
     () => new Map(project.photos.map((photo) => [photo.id, photo])),
@@ -198,6 +206,22 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
     if (!document) return null;
     if (view.kind === "cover") {
       const geometry = coverGeometry(document);
+      if (pageMode) {
+        const page = geometry.pageRects[activePage];
+        if (page && page.width > 0) {
+          return {
+            viewWidthMm: page.width + geometry.bleedMm * 2,
+            viewHeightMm: page.height + geometry.bleedMm * 2,
+            viewOriginXMm: page.x - geometry.bleedMm,
+            viewOriginYMm: page.y - geometry.bleedMm,
+            pageRects: geometry.pageRects,
+            pageHeightMm: geometry.trimHeightMm,
+            bleedMm: geometry.bleedMm,
+            safeMm: geometry.safeMm,
+            pageCount: 3,
+          };
+        }
+      }
       return {
         viewWidthMm: geometry.viewWidthMm,
         viewHeightMm: geometry.viewHeightMm,
@@ -252,14 +276,16 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
     );
   }, [document, view, pageMode, canvasView]);
 
-  const scale = useMemo(() => {
+  const fitScale = useMemo(() => {
     if (!canvasView) return 1;
-    const fit = Math.min(
+    return Math.min(
       (size.width - 88) / canvasView.viewWidthMm,
       (size.height - 88) / canvasView.viewHeightMm,
     );
-    return Math.max(0.15, fit * zoom);
-  }, [canvasView, size, zoom]);
+  }, [canvasView, size]);
+  const scale = useMemo(() => Math.max(0.15, fitScale * zoom), [fitScale, zoom]);
+  // The effective scale at zoom 1, accounting for the minimum fit clamp.
+  const anchorFitScale = scale / zoom;
 
   const offset = useMemo(() => {
     if (!canvasView) return { x: 0, y: 0 };
@@ -268,6 +294,59 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
       y: (size.height - canvasView.viewHeightMm * scale) / 2,
     };
   }, [canvasView, size, scale]);
+
+  const panBoundsForView = useMemo(() => {
+    if (!canvasView) return null;
+    return panBounds({
+      viewport: size,
+      viewSize: { width: canvasView.viewWidthMm, height: canvasView.viewHeightMm },
+      zoom,
+      fitScale: anchorFitScale,
+    });
+  }, [anchorFitScale, canvasView, size, zoom]);
+  const panKey = `${viewKey}:${panReset}`;
+  const storedPan = panState.key === panKey ? panState : { key: panKey, x: 0, y: 0 };
+  const pan = panBoundsForView
+    ? clampPan({ x: storedPan.x, y: storedPan.y }, panBoundsForView)
+    : { x: storedPan.x, y: storedPan.y };
+
+  function updatePan(next: { x: number; y: number }) {
+    const clamped = panBoundsForView ? clampPan(next, panBoundsForView) : next;
+    setPanState({ key: panKey, x: clamped.x, y: clamped.y });
+  }
+
+  // Konva registers drag candidates on touchstart. When a second finger joins
+  // for a pinch, discard those candidates and stop any active element or
+  // transformer drag so the gesture cannot move/transform the document (and
+  // so Konva keeps delivering move events to the Stage).
+  function cancelTouchDrags(stage: Konva.Stage | null) {
+    if (!stage) return;
+    const dd = (
+      KonvaRuntime as unknown as {
+        DD: {
+          _dragElements: Map<string, { node: Konva.Node; dragStatus: string }>;
+        };
+      }
+    ).DD;
+    for (const [key, entry] of [...dd._dragElements]) {
+      if (entry.node.getStage() !== stage) continue;
+      if (entry.dragStatus === "ready") {
+        dd._dragElements.delete(key);
+        continue;
+      }
+      if (entry.node === (stage as unknown as Konva.Node)) continue;
+      const drag = dragRef.current;
+      if (drag) {
+        for (const id of drag.ids) {
+          const start = drag.nodeStart[id];
+          const target = nodeRefs.current.get(id);
+          if (start && target) target.position({ x: start.x, y: start.y });
+        }
+        dragRef.current = null;
+      }
+      entry.node.stopDrag();
+    }
+  }
 
   const visibleElements = useMemo(() => {
     if (!spread) return [];
@@ -515,7 +594,10 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
   }
 
   function handlePointerDown(element: DocumentElement, event: PointerEvent) {
-    event.cancelBubble = true;
+    // Let touch events bubble so a second finger can start a pinch even when
+    // the first finger landed on a frame. Mouse presses stay scoped to the frame.
+    if (event.evt.type !== "touchstart") event.cancelBubble = true;
+    if (panActive) return;
     if (elementOnEndPaper(element)) {
       setNotice(t("endPaperLocked"));
       return;
@@ -569,7 +651,11 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
   }
 
   function handleDragStart(element: DocumentElement, event: CanvasDragEvent) {
-    if (!canvasView || !spread) return;
+    if (multiTouchRef.current) {
+      event.target.stopDrag();
+      return;
+    }
+    if (panActive || !canvasView || !spread) return;
     const currentSelected = useEditorStore.getState().selectedIds;
     const ids = currentSelected.includes(element.id) ? currentSelected : [element.id];
     if (!currentSelected.includes(element.id)) select(element.id);
@@ -701,7 +787,11 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
     (element: TextElement, heightMm: number) => {
       if (!element.style.autoFit) return;
       if (Math.abs(heightMm - element.h) <= 0.35) return;
-      updateText(element.id, { h: Math.max(4, Math.round(heightMm * 10) / 10) });
+      const nextHeight = Math.max(4, Math.round(heightMm * 10) / 10);
+      // Text boxes have a 4 mm minimum. Stop once the rounded target matches the
+      // current height so short lines cannot keep re-issuing the same update.
+      if (Math.abs(nextHeight - element.h) < 0.05) return;
+      updateText(element.id, { h: nextHeight });
     },
     [updateText],
   );
@@ -727,8 +817,31 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
       }
     }
     if (event.evt.ctrlKey || event.evt.metaKey) {
-      const next = zoom * (1 - event.evt.deltaY * 0.0015);
-      useEditorStore.getState().setZoom(next);
+      const nextZoom = Math.max(0.25, Math.min(3, zoom * (1 - event.evt.deltaY * 0.0015)));
+      if (!canvasView) {
+        useEditorStore.getState().setZoom(nextZoom);
+        return;
+      }
+      const rect = containerRef.current?.getBoundingClientRect();
+      const point = {
+        x: event.evt.clientX - (rect?.left ?? 0),
+        y: event.evt.clientY - (rect?.top ?? 0),
+      };
+      const anchored = zoomPanAnchor({
+        point,
+        pan,
+        zoom,
+        nextZoom,
+        fitScale: anchorFitScale,
+        viewport: size,
+        viewSize: { width: canvasView.viewWidthMm, height: canvasView.viewHeightMm },
+      });
+      useEditorStore.getState().setZoom(anchored.zoom);
+      setPanState({ key: panKey, ...anchored.pan });
+      return;
+    }
+    if (event.evt.shiftKey && event.evt.deltaX === 0) {
+      updatePan({ x: pan.x - event.evt.deltaY, y: pan.y });
       return;
     }
     updatePan({
@@ -739,9 +852,35 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
 
   function handleTouchStart(event: KonvaEventObject<TouchEvent>) {
     const touches = event.evt.touches;
+    multiTouchRef.current = touches.length >= 2;
+    if (touches.length === 1 && !panActive) {
+      const touch = touches[0];
+      if (touch && event.target === event.target.getStage()) {
+        touchPanRef.current = {
+          startX: touch.clientX,
+          startY: touch.clientY,
+          panX: pan.x,
+          panY: pan.y,
+        };
+      }
+      return;
+    }
     if (touches.length !== 2) return;
+    touchPanRef.current = null;
     const [first, second] = [touches[0], touches[1]];
     if (!first || !second) return;
+    // A drag already in progress on the hand tool must yield to the pinch so
+    // the first finger does not keep panning underneath the two-finger zoom.
+    let basePan = pan;
+    const stage = event.target.getStage();
+    if (stage?.isDragging()) {
+      basePan = { x: stage.x(), y: stage.y() };
+    }
+    cancelTouchDrags(stage);
+    if (stage?.isDragging()) {
+      stage.stopDrag();
+      setIsPanning(false);
+    }
     const cropTarget = cropModeId
       ? (spread?.elements.find(
           (element): element is PhotoFrameElement =>
@@ -753,8 +892,8 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
       zoom,
       centerX: (first.clientX + second.clientX) / 2,
       centerY: (first.clientY + second.clientY) / 2,
-      panX: pan.x,
-      panY: pan.y,
+      panX: basePan.x,
+      panY: basePan.y,
       ...(cropTarget
         ? {
             crop: cropPreview?.elementId === cropTarget.id ? cropPreview.crop : cropTarget.crop,
@@ -765,8 +904,20 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
   }
 
   function handleTouchMove(event: KonvaEventObject<TouchEvent>) {
-    const pinch = pinchRef.current;
     const touches = event.evt.touches;
+    multiTouchRef.current = touches.length >= 2;
+    const single = touchPanRef.current;
+    if (single && touches.length === 1) {
+      const touch = touches[0];
+      if (!touch) return;
+      event.evt.preventDefault();
+      updatePan({
+        x: single.panX + (touch.clientX - single.startX),
+        y: single.panY + (touch.clientY - single.startY),
+      });
+      return;
+    }
+    const pinch = pinchRef.current;
     if (!pinch || touches.length !== 2) return;
     event.evt.preventDefault();
     const [first, second] = [touches[0], touches[1]];
@@ -781,15 +932,35 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
       });
       return;
     }
-    useEditorStore.getState().setZoom(pinch.zoom * (distance / pinch.distance));
-    updatePan({
-      x: pinch.panX + (centerX - pinch.centerX),
-      y: pinch.panY + (centerY - pinch.centerY),
+    if (!canvasView) return;
+    const nextZoom = Math.max(0.25, Math.min(3, pinch.zoom * (distance / pinch.distance)));
+    const rect = containerRef.current?.getBoundingClientRect();
+    const anchored = zoomPanAnchor({
+      point: {
+        x: pinch.centerX - (rect?.left ?? 0),
+        y: pinch.centerY - (rect?.top ?? 0),
+      },
+      pan: { x: pinch.panX, y: pinch.panY },
+      zoom: pinch.zoom,
+      nextZoom,
+      fitScale: anchorFitScale,
+      viewport: size,
+      viewSize: { width: canvasView.viewWidthMm, height: canvasView.viewHeightMm },
+    });
+    useEditorStore.getState().setZoom(anchored.zoom);
+    setPanState({
+      key: panKey,
+      x: anchored.pan.x + (centerX - pinch.centerX),
+      y: anchored.pan.y + (centerY - pinch.centerY),
     });
   }
 
   function handleTouchEnd(event: KonvaEventObject<TouchEvent>) {
-    if (event.evt.touches.length < 2) pinchRef.current = null;
+    if (event.evt.touches.length === 0) touchPanRef.current = null;
+    if (event.evt.touches.length < 2) {
+      pinchRef.current = null;
+      multiTouchRef.current = false;
+    }
   }
 
   if (!document || !spread || !canvasView) {
@@ -886,7 +1057,9 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
   return (
     <div
       ref={containerRef}
-      className="relative h-full w-full touch-none overflow-hidden"
+      className={`relative h-full w-full touch-none overflow-hidden ${
+        panActive ? (isPanning ? "cursor-grabbing" : "cursor-grab") : ""
+      }`}
       role="application"
       data-scene-boxes={JSON.stringify(sceneBoxes)}
       data-trim-rect={JSON.stringify(trimRect)}
@@ -903,7 +1076,8 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
         Design canvas. Use arrow keys to move the selection, shift plus arrow keys for larger steps.
         Alt or Option plus arrow keys resize a selected text box. Text grips resize with arrow keys,
         shift for larger steps. Press delete to remove, Control or Command D to duplicate, Control
-        or Command C and V to copy and paste. Hold space and drag to pan; pinch to zoom.
+        or Command C and V to copy and paste. Press H for the pan tool, or hold space and drag to
+        pan; pinch to zoom. Press 0 to fit the book to the screen.
       </p>
       <Stage
         ref={stageRef}
@@ -911,21 +1085,30 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
         height={size.height}
         x={pan.x}
         y={pan.y}
-        draggable={spacePressed || middlePressed}
+        draggable={panActive}
+        dragBoundFunc={(position) => {
+          if (!panBoundsForView) return position;
+          return clampPan(position, panBoundsForView);
+        }}
         onWheel={handleWheel}
         onMouseMove={handleCropMove}
         onTouchStart={(event) => {
           handleTouchStart(event);
-          if (event.target === event.target.getStage()) focusPageAtPointer();
+          if (!panActive && event.target === event.target.getStage()) focusPageAtPointer();
         }}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
+        onDragStart={(event) => {
+          if (event.target === stageRef.current) setIsPanning(true);
+        }}
         onDragEnd={(event) => {
           if (event.target === stageRef.current) {
+            setIsPanning(false);
             updatePan({ x: event.target.x(), y: event.target.y() });
           }
         }}
         onMouseDown={(event) => {
+          if (panTool || spacePressed) return;
           if (event.evt.button === 1) {
             setMiddlePressed(true);
             return;
@@ -937,15 +1120,17 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
         }}
         onMouseUp={() => {
           setMiddlePressed(false);
+          setIsPanning(false);
           handleCropEnd();
         }}
         onMouseLeave={() => {
           setMiddlePressed(false);
+          setIsPanning(false);
           handleCropEnd();
         }}
       >
         <Layer>
-          <Group x={contentX} y={contentY}>
+          <Group x={contentX} y={contentY} listening={!panActive}>
             <Rect
               x={canvasView.viewOriginXMm * scale}
               y={canvasView.viewOriginYMm * scale}
@@ -965,6 +1150,12 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
               pageRects={canvasView.pageRects}
               photos={scenePhotos}
               showPageBorder
+              clipRect={{
+                x: canvasView.viewOriginXMm,
+                y: canvasView.viewOriginYMm,
+                width: canvasView.viewWidthMm,
+                height: canvasView.viewHeightMm,
+              }}
               visibleElementIds={new Set(visibleElements.map((element) => element.id))}
               chrome={{
                 dpiBadges: true,
@@ -990,14 +1181,34 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
                 register: (id, node) => registerNode(id)(node),
                 onAutoGrow: handleAutoGrow,
                 draggable: (element) =>
+                  !panActive &&
                   !element.locked &&
                   !spreadLocked &&
                   !elementOnEndPaper(element) &&
-                  !spacePressed &&
-                  !middlePressed &&
                   cropModeId !== element.id,
               }}
             />
+            {view.kind === "cover" && canvasView.pageRects.length === 3
+              ? (
+                  [
+                    ["BACK COVER", canvasView.pageRects[0]!],
+                    ["SPINE", canvasView.pageRects[1]!],
+                    ["FRONT COVER", canvasView.pageRects[2]!],
+                  ] as const
+                ).map(([label, rect]) => (
+                  <KonvaText
+                    key={label}
+                    text={label}
+                    x={rect.x * scale + 2}
+                    y={rect.y * scale + 2}
+                    fontSize={Math.max(8, 2.6 * scale)}
+                    fontStyle="bold"
+                    letterSpacing={0.8}
+                    fill="#7a6a5d"
+                    listening={false}
+                  />
+                ))
+              : null}
             {guidesVisible
               ? guides.map((guide) => (
                   <Line
@@ -1117,27 +1328,29 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
                 />
               </Group>
             ))}
-            <Transformer
-              ref={transformerRef}
-              rotateEnabled
-              keepRatio={keepRatio}
-              shiftBehavior="none"
-              flipEnabled={false}
-              anchorSize={10}
-              anchorCornerRadius={5}
-              borderStroke="#b24f2d"
-              borderStrokeWidth={1.5}
-              anchorStroke="#b24f2d"
-              anchorFill="#fffaf4"
-              ignoreStroke
-              boundBoxFunc={(_oldBox, nextBox) =>
-                nextBox.width < 10 || nextBox.height < 10 ? _oldBox : nextBox
-              }
-            />
+            {!panActive ? (
+              <Transformer
+                ref={transformerRef}
+                rotateEnabled
+                keepRatio={keepRatio}
+                shiftBehavior="none"
+                flipEnabled={false}
+                anchorSize={10}
+                anchorCornerRadius={5}
+                borderStroke="#b24f2d"
+                borderStrokeWidth={1.5}
+                anchorStroke="#b24f2d"
+                anchorFill="#fffaf4"
+                ignoreStroke
+                boundBoxFunc={(_oldBox, nextBox) =>
+                  nextBox.width < 10 || nextBox.height < 10 ? _oldBox : nextBox
+                }
+              />
+            ) : null}
           </Group>
         </Layer>
       </Stage>
-      {editingElement && document ? (
+      {!panActive && editingElement && document ? (
         <EditorTextEditor
           key={editingElement.id}
           element={editingElement}
@@ -1151,7 +1364,7 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
           onFinish={finishTextEdit}
         />
       ) : null}
-      {selectedText ? (
+      {!panActive && selectedText ? (
         <TextTransformOverlay
           element={selectedText}
           scale={scale}
@@ -1162,7 +1375,7 @@ export function EditorCanvas({ project }: { project: ProjectDetail }) {
           onDraftChange={updateTextDraft}
         />
       ) : null}
-      {selectedText ? (
+      {!panActive && selectedText ? (
         <TextToolbar
           element={selectedText}
           scale={scale}

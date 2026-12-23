@@ -12,6 +12,7 @@ import {
   ChevronRightIcon,
   CopyIcon,
   GridIcon,
+  HandIcon,
   PageIcon,
   PlusIcon,
   SpreadIcon,
@@ -79,6 +80,9 @@ export function EditorBottomBar({ project }: { project: ProjectDetail }) {
   const setPageMode = useEditorStore((state) => state.setPageMode);
   const setZoom = useEditorStore((state) => state.setZoom);
   const toggleGuides = useEditorStore((state) => state.toggleGuides);
+  const panTool = useEditorStore((state) => state.panTool);
+  const togglePanTool = useEditorStore((state) => state.togglePanTool);
+  const fitToScreen = useEditorStore((state) => state.fitToScreen);
   const goNext = useEditorStore((state) => state.goNext);
   const goPrevious = useEditorStore((state) => state.goPrevious);
   const addSpread = useEditorStore((state) => state.addSpread);
@@ -282,6 +286,18 @@ export function EditorBottomBar({ project }: { project: ProjectDetail }) {
           <span className="mx-1 hidden h-6 w-px bg-line sm:block" aria-hidden />
           <Button
             type="button"
+            variant={panTool ? "primary" : "ghost"}
+            size="icon"
+            className="h-10 w-10"
+            aria-label={t("panToolHint")}
+            aria-pressed={panTool}
+            title={t("panToolHint")}
+            onClick={togglePanTool}
+          >
+            <HandIcon className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
             variant="ghost"
             size="icon"
             className="hidden h-10 w-10 sm:inline-flex"
@@ -293,10 +309,10 @@ export function EditorBottomBar({ project }: { project: ProjectDetail }) {
           </Button>
           <button
             type="button"
-            className="hidden min-w-12 rounded px-1 text-center text-[11px] font-semibold text-ink-700 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 lg:block"
+            className="inline-flex min-w-12 items-center justify-center rounded px-1 text-center text-[11px] font-semibold text-ink-700 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
             aria-label={`${Math.round(zoom * 100)}% — ${t("zoomFit")}`}
             title={t("zoomFit")}
-            onClick={() => setZoom(1)}
+            onClick={fitToScreen}
           >
             {Math.round(zoom * 100)}%
           </button>

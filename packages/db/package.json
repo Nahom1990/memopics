@@ -8,6 +8,8 @@
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
     "./migrate": "./src/migrate.ts",
+    "./print-settings": "./src/print-settings.ts",
+    "./print-catalog": "./src/print-catalog.ts",
     "./seed": "./src/seed.ts",
     "./test-utils": "./src/test-utils.ts"
   },
@@ -23,6 +25,8 @@
     "test:postgres": "vitest run src/postgres.integration.test.ts"
   },
   "dependencies": {
+    "@photobook/document": "workspace:*",
+    "@photobook/projects": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1",
     "uuid": "^14.0.3",

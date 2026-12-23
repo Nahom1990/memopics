@@ -5,11 +5,15 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CROP_ZOOM_MAX,
   clampCrop,
+  elementPlacement,
   frameDpi,
   frameImageGeometry,
   resetCrop,
+  spreadClipRect,
   type Crop,
+  type DocumentElement,
   type PhotoFrameElement,
+  type ResizeConstraints,
   type TextElement,
   type TextStyle,
 } from "@photobook/document";
@@ -30,12 +34,159 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+function ResizeBehaviour({ element, disabled }: { element: DocumentElement; disabled?: boolean }) {
+  const setResizeConstraints = useEditorStore((state) => state.setElementResizeConstraints);
+  const constraints = element.resizeConstraints;
+  const effective: Required<
+    Pick<ResizeConstraints, "preserveAspectRatio" | "allowScale" | "allowRelayout" | "anchor">
+  > = {
+    preserveAspectRatio: constraints?.preserveAspectRatio ?? element.type !== "photo-frame",
+    allowScale: constraints?.allowScale ?? true,
+    allowRelayout: constraints?.allowRelayout ?? true,
+    anchor: constraints?.anchor ?? "center",
+  };
+  const preset = !effective.allowScale
+    ? "keep-size"
+    : effective.preserveAspectRatio
+      ? "keep-aspect"
+      : effective.allowRelayout
+        ? "scale"
+        : "custom";
+  const update = (patch: Partial<ResizeConstraints>) => {
+    setResizeConstraints([element.id], { ...effective, ...patch });
+  };
+
+  return (
+    <section className="mt-3 space-y-2 border-t border-line pt-2.5" aria-label="Resize behaviour">
+      <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
+        Resize behaviour
+      </h3>
+      <label className="block text-[11px] font-medium text-ink-600">
+        Behaviour when the book size changes
+        <select
+          aria-label="Resize behaviour preset"
+          value={preset}
+          disabled={disabled}
+          onChange={(event) => {
+            const value = event.target.value;
+            if (value === "scale") {
+              update({
+                allowScale: true,
+                allowRelayout: true,
+                preserveAspectRatio: false,
+                anchor: "center",
+              });
+            } else if (value === "keep-size") {
+              update({
+                allowScale: false,
+                allowRelayout: false,
+                preserveAspectRatio: false,
+              });
+            } else if (value === "keep-aspect") {
+              update({
+                allowScale: true,
+                allowRelayout: true,
+                preserveAspectRatio: true,
+              });
+            }
+          }}
+          className="mt-1 min-h-8 w-full rounded-md border border-line bg-surface-raised px-2 text-xs"
+        >
+          <option value="scale">Scale with layout</option>
+          <option value="keep-size">Keep size</option>
+          <option value="keep-aspect">Keep aspect ratio</option>
+          {preset === "custom" ? <option value="custom">Custom</option> : null}
+        </select>
+      </label>
+      <label className="flex items-center justify-between gap-2 text-[11px] text-ink-700">
+        <span>Scale with layout</span>
+        <input
+          type="checkbox"
+          checked={effective.allowScale}
+          disabled={disabled}
+          onChange={(event) => update({ allowScale: event.target.checked })}
+          className="h-4 w-4 accent-brand-700"
+        />
+      </label>
+      <label className="flex items-center justify-between gap-2 text-[11px] text-ink-700">
+        <span>Keep aspect ratio</span>
+        <input
+          type="checkbox"
+          checked={effective.preserveAspectRatio}
+          disabled={disabled}
+          onChange={(event) => update({ preserveAspectRatio: event.target.checked })}
+          className="h-4 w-4 accent-brand-700"
+        />
+      </label>
+      <label className="flex items-center justify-between gap-2 text-[11px] text-ink-700">
+        <span>Allow relayout</span>
+        <input
+          type="checkbox"
+          checked={effective.allowRelayout}
+          disabled={disabled}
+          onChange={(event) => update({ allowRelayout: event.target.checked })}
+          className="h-4 w-4 accent-brand-700"
+        />
+      </label>
+      <label className="flex items-center justify-between gap-2 text-[11px] text-ink-700">
+        <span>Anchor</span>
+        <select
+          aria-label="Resize anchor"
+          value={effective.anchor}
+          disabled={disabled}
+          onChange={(event) =>
+            update({ anchor: event.target.value as ResizeConstraints["anchor"] })
+          }
+          className="h-8 rounded-md border border-line bg-surface-raised px-1.5 text-xs"
+        >
+          <option value="start">Start (left / top)</option>
+          <option value="center">Centre</option>
+          <option value="end">End (right / bottom)</option>
+        </select>
+      </label>
+      <dl className="space-y-1 rounded-md bg-surface-muted/70 p-2 text-[10px] leading-relaxed text-ink-600">
+        <div>
+          <dt className="inline font-semibold text-ink-800">Scale with layout: </dt>
+          <dd className="inline">Resize proportionally with the page and re-fit into its slot.</dd>
+        </div>
+        <div>
+          <dt className="inline font-semibold text-ink-800">Keep size: </dt>
+          <dd className="inline">
+            Stay at the same millimetres when the page size changes (useful for logos and small
+            captions).
+          </dd>
+        </div>
+        <div>
+          <dt className="inline font-semibold text-ink-800">Keep aspect ratio: </dt>
+          <dd className="inline">
+            Protect the shape from stretching; photos and frames keep their proportions.
+          </dd>
+        </div>
+        <div>
+          <dt className="inline font-semibold text-ink-800">Anchor: </dt>
+          <dd className="inline">
+            Start pins to the left/top edge, Centre keeps the middle, End pins to the right/bottom
+            edge.
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 function TextInspector({ element }: { element: TextElement }) {
   const t = useCopy("editor");
   const updateText = useEditorStore((state) => state.updateText);
   const applyTextPreset = useEditorStore((state) => state.applyTextPreset);
+  const setTextReadingDirection = useEditorStore((state) => state.setTextReadingDirection);
   const editing = useEditorStore((state) => state.editingTextId === element.id);
   const style = element.style;
+  const direction =
+    Math.abs(element.rotation - 90) < 0.5
+      ? "top-to-bottom"
+      : Math.abs(element.rotation + 90) < 0.5
+        ? "bottom-to-top"
+        : "horizontal";
   const needsEthiopicFont = containsEthiopic(element.content) && !isEthiopicFont(style.fontFamily);
 
   function patchStyle(patch: Partial<TextStyle>) {
@@ -155,6 +306,34 @@ function TextInspector({ element }: { element: TextElement }) {
           </button>
         ))}
       </div>
+      <div className="space-y-1">
+        <span className="block text-[11px] font-medium text-ink-600">
+          {t("textReadingDirection")}
+        </span>
+        <div className="flex gap-1">
+          {(
+            [
+              ["horizontal", t("textDirectionHorizontal")],
+              ["top-to-bottom", t("textDirectionTopToBottom")],
+              ["bottom-to-top", t("textDirectionBottomToTop")],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={direction === value}
+              className={`flex-1 rounded-md border px-1 py-1 text-[10px] font-medium ${
+                direction === value
+                  ? "border-brand-700 bg-brand-50 text-brand-800"
+                  : "border-line text-ink-600"
+              }`}
+              onClick={() => setTextReadingDirection(element.id, value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
       <Field label={t("lineHeight")}>
         <input
           type="range"
@@ -267,11 +446,13 @@ function CropRange({
           hint ? `${Math.round(value * 100)}%. ${hint}` : `${Math.round(value * 100)}%`
         }
         aria-describedby={disabled && hintId ? hintId : undefined}
-        onPointerDown={onBegin}
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          onBegin();
+        }}
         onPointerUp={onEnd}
         onPointerCancel={onEnd}
         onKeyUp={onEnd}
-        onBlur={onEnd}
         onChange={(event) => onChange(Number(event.target.value))}
         className="h-11 w-full touch-none accent-brand-700 disabled:opacity-45"
       />
@@ -287,6 +468,7 @@ function CropRange({
 function PhotoInspector({ element }: { element: PhotoFrameElement }) {
   const t = useCopy("editor");
   const updatePhoto = useEditorStore((state) => state.updatePhoto);
+  const showFullPhoto = useEditorStore((state) => state.showFullPhoto);
   const setPanel = useEditorStore((state) => state.setPanel);
   const asset = useEditorStore((state) =>
     element.photoId ? (state.document?.assets[element.photoId] ?? null) : null,
@@ -454,6 +636,13 @@ function PhotoInspector({ element }: { element: PhotoFrameElement }) {
           {t("removePhoto")}
         </button>
       </div>
+      <button
+        type="button"
+        className="w-full rounded-md border border-brand-300 bg-brand-50 px-2 py-1.5 text-[11px] font-semibold text-brand-800 hover:bg-brand-100"
+        onClick={() => showFullPhoto(element.id)}
+      >
+        {t("showFullPhoto")}
+      </button>
     </div>
   );
 }
@@ -505,7 +694,13 @@ function QrUrlInput({ element }: { element: { id: string; url: string } }) {
   );
 }
 
-export function EditorInspector({ inline = false }: { inline?: boolean } = {}) {
+export function EditorInspector({
+  inline = false,
+  templateMode = false,
+}: {
+  inline?: boolean;
+  templateMode?: boolean;
+} = {}) {
   const t = useCopy("editor");
   const document = useEditorStore((state) => state.document);
   const selectedIds = useEditorStore((state) => state.selectedIds);
@@ -527,6 +722,15 @@ export function EditorInspector({ inline = false }: { inline?: boolean } = {}) {
   }, [document, selectedIds]);
 
   if (!element) return null;
+  const spread = document
+    ? ([document.cover, ...document.spreads].find((entry) =>
+        entry.elements.some((candidate) => candidate.id === element.id),
+      ) ?? null)
+    : null;
+  const placement =
+    document && spread
+      ? elementPlacement(element, spreadClipRect(document, spread, "preview"))
+      : null;
   const typeLabel =
     element.type === "photo-frame"
       ? t("photo")
@@ -587,6 +791,16 @@ export function EditorInspector({ inline = false }: { inline?: boolean } = {}) {
           </button>
         </div>
       </div>
+
+      {placement?.placement === "partly-outside" ? (
+        <p className="border-amber-300 bg-amber-50 text-amber-950 mb-2 rounded-md border px-2 py-1.5 text-[10px] font-medium">
+          {t("partlyOutsidePage", { percent: Math.round(placement.visibleFraction * 100) })}
+        </p>
+      ) : placement?.placement === "completely-outside" ? (
+        <p className="mb-2 rounded-md border border-red-300 bg-red-50 px-2 py-1.5 text-[10px] font-medium text-red-950">
+          {t("completelyOutsidePage")}
+        </p>
+      ) : null}
 
       {element.type === "text" || element.type === "shape" || element.type === "sticker" ? (
         <AccentBinding element={element} />
@@ -681,6 +895,8 @@ export function EditorInspector({ inline = false }: { inline?: boolean } = {}) {
           </Field>
         </div>
       ) : null}
+
+      {templateMode ? <ResizeBehaviour element={element} /> : null}
 
       <div className="mt-3 border-t border-line pt-2.5">
         <Field label={t("opacity")}>

@@ -1,4 +1,10 @@
-import { coverWrapMm, getBinding, getSize, type ProductConfig } from "@photobook/projects";
+import {
+  getBinding,
+  getSize,
+  gutterSafeForBinding,
+  spineWidthForBinding,
+  type ProductConfig,
+} from "@photobook/projects";
 
 import type { PhotoBookDocument, Product, Spread } from "./types";
 
@@ -109,19 +115,19 @@ export function interiorGeometry(document: PhotoBookDocument): InteriorGeometry 
 
 export function coverGeometry(document: PhotoBookDocument): CoverGeometry {
   const { product } = document;
-  const wrap = coverWrapMm({
-    size: product.size,
-    binding: product.binding,
-    pageCount: product.pageCount,
-  });
-  const turnInMm = 8;
+  // Always derive from the document's product snapshot so later catalog edits
+  // cannot reflow an existing cover. Legacy documents default to 12 mm.
+  const turnInMm = product.coverTurnInMm ?? 12;
+  const spineMm = product.spineWidthMm ?? 0;
+  const widthMm = product.trimWidthMm * 2 + spineMm + product.bleedMm * 2 + turnInMm * 2;
+  const heightMm = product.trimHeightMm + product.bleedMm * 2 + turnInMm * 2;
   const x = turnInMm + product.bleedMm;
   const y = turnInMm + product.bleedMm;
   const backRect = { x, y, width: product.trimWidthMm, height: product.trimHeightMm };
   const spineRect = {
     x: backRect.x + backRect.width,
     y,
-    width: wrap.spineMm,
+    width: spineMm,
     height: product.trimHeightMm,
   };
   const frontRect = {
@@ -133,20 +139,20 @@ export function coverGeometry(document: PhotoBookDocument): CoverGeometry {
 
   return {
     kind: "cover",
-    widthMm: wrap.widthMm,
-    heightMm: wrap.heightMm,
+    widthMm,
+    heightMm,
     trimWidthMm: product.trimWidthMm,
     trimHeightMm: product.trimHeightMm,
     bleedMm: product.bleedMm,
     safeMm: product.safeMm,
     turnInMm,
-    spineWidthMm: wrap.spineMm,
+    spineWidthMm: spineMm,
     backRect,
     spineRect,
     frontRect,
     pageRects: [backRect, spineRect, frontRect],
-    viewWidthMm: wrap.widthMm,
-    viewHeightMm: wrap.heightMm,
+    viewWidthMm: widthMm,
+    viewHeightMm: heightMm,
     viewOriginXMm: 0,
     viewOriginYMm: 0,
   };
@@ -295,8 +301,12 @@ export function spreadPageCount(spread: Spread): number {
   return spread.pages.length;
 }
 
-export function productFromConfig(config: ProductConfig, paper = "Matte 170 gsm"): Product {
-  const size = getSize(config.size);
+export function productFromConfig(
+  config: ProductConfig,
+  paper = "Matte 170 gsm",
+  rules?: Parameters<typeof getSize>[1],
+): Product {
+  const size = getSize(config.size, rules);
   return {
     size: config.size,
     binding: config.binding,
@@ -307,6 +317,12 @@ export function productFromConfig(config: ProductConfig, paper = "Matte 170 gsm"
     trimHeightMm: size.trimHeightMm,
     bleedMm: size.bleedMm,
     safeMm: size.safeMm,
-    gutterMm: size.gutterMm,
+    gutterMm: gutterSafeForBinding(size, config.binding),
+    sizeLabel: size.label,
+    coverTurnInMm: size.coverTurnInMm,
+    boardOverhangMm: size.boardOverhangMm,
+    spineWidthMm: spineWidthForBinding(size, config.binding, rules),
+    priceFactor: size.priceFactor,
+    bindingLimits: size.bindingLimits,
   };
 }

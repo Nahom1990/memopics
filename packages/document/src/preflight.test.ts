@@ -11,7 +11,7 @@ import {
   photoElement,
   type PhotoBookDocument,
 } from "./index";
-import { defaultProductRules, type ProductConfig } from "@photobook/projects";
+import { seedProductRules as defaultProductRules, type ProductConfig } from "@photobook/projects";
 
 const config: ProductConfig = {
   size: "20x20",
@@ -264,7 +264,11 @@ describe("preflight rules", () => {
         content: "Spine",
       }),
     );
-    expect(codes(document)).toContain("spine-text-too-narrow");
+    expect(
+      preflight(document, defaultProductRules, { minSpineTextWidthMm: 12 }).map(
+        (issue) => issue.code,
+      ),
+    ).toContain("spine-text-too-narrow");
   });
 
   it("flags page counts that break the binding rules", () => {
@@ -276,8 +280,28 @@ describe("preflight rules", () => {
 
   it("flags a cover wrap larger than the printer sheet", () => {
     const rules = structuredClone(defaultProductRules);
-    rules.printer.maxPaperWidthMm = 120;
-    rules.printer.maxPaperHeightMm = 120;
+    rules.equipment.push({
+      key: "tiny-sheet",
+      name: "Tiny sheet printer",
+      kind: "sheet-fed",
+      status: "in_service",
+      maxWidthMm: 120,
+      maxHeightMm: 120,
+      minWidthMm: 0,
+      minHeightMm: 0,
+      marginMm: 0,
+      borderless: true,
+      rotationAllowed: true,
+      duplex: false,
+      paperMinGsm: null,
+      paperMaxGsm: null,
+      notes: "",
+      costFactor: 1,
+      sortOrder: 99,
+    });
+    for (const entry of rules.equipment) {
+      if (entry.kind === "sheet-fed" && entry.key !== "tiny-sheet") entry.status = "retired";
+    }
     const issues = preflight(cleanDocument(), rules);
     expect(issues.some((issue) => issue.code === "cover-wrap-too-large")).toBe(true);
   });

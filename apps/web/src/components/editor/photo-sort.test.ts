@@ -29,6 +29,7 @@ function photo(id: string, overrides: Partial<ProjectPhoto> = {}): ProjectPhoto 
     previewUrl: null,
     createdAt: `2026-01-${String(((Number(id.replace(/\D/g, "")) || 1) % 28) + 1).padStart(2, "0")}T00:00:00.000Z`,
     capturedAt: null,
+    blurScore: null,
     dpi: {},
     ...overrides,
   };

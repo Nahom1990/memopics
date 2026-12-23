@@ -170,6 +170,74 @@ Exit criteria: full-featured editor on desktop; usable core flow on phone; adjus
 
 ---
 
+## Phase 5B — Admin, designer mode and template system
+
+**Goal:** a secure staff back office, versioned templates, a template-mode editor, storefront preview/auto-fill and audited designer access.
+
+**Status (2026-12-12):** Phase 5B is complete: 5B.1–5B.7 implemented, documented and verified by the Phase 5B gate. Phase 6 is not started.
+
+Tasks
+- [x] 5B.1 **Admin and designer sign-in, 2FA, roles.**
+  - [x] First-admin CLI bootstrap with one-time setup link; no default credentials or admin signup.
+  - [x] Mandatory TOTP enrolment/verification, QR/manual key, hashed single-use recovery codes, step-up, audited 2FA reset.
+  - [x] Short admin sessions/idle timeout, invitations, user list/roles/disable, last-admin protection, audit viewer, CSRF/origin checks, rate limits, lockout, no enumeration, `noindex`.
+  - [x] Permission matrix and 5B.1 authorization/IDOR tests.
+- [x] 5B.2 **Admin shell.**
+  - [x] `/admin` layout, sidebar, top bar/role badge/breadcrumbs, responsive tablet/desktop and phone notice.
+  - [x] Dashboard counts/recent templates/recent projects/needs-attention, accessible and keyboard navigable.
+- [x] 5B.3 **Template data model and versioning.**
+  - [x] Immutable published template versions, one draft/one published, project template id + version, rollback, starter seed/import, ADR 0023.
+  - [x] `docs/templates-spec.md` and complete typed model: tags, gallery/preview descriptors, sizes/bindings, min/max pages, featured flag, locale-ready keys, explicit unpublished status and reversible migration `0008_template_model`.
+  - [x] Complete theme model: palette, 2–3 accent options, Latin + Amharic font pairing, text styles, background/sticker sets and default adjustment look.
+  - [x] Sample-asset licence/public-use metadata, publish blocking and audited admin override.
+  - [x] Unpublish/archive/restore and hard-delete rules; repeatable verified import of existing templates without storefront regression.
+- [x] 5B.4 **Template mode in the editor.**
+  - [x] Admin-only editor reuse, photo/text slot marking, locks, autosave/conflict handling, theme presets, layouts/backgrounds/stickers/adjustments, preflight.
+  - [x] Photo-slot options (orientation, role, priority, may-be-empty, separate sample photo).
+  - [x] Text-slot options (prompt, max characters, auto-fit, field type, `{title}`, `{date_range}`, `{place}`).
+  - [x] Explicit per-element customer-editability, page types, repeatable spreads with min/max, optional pages and min/max page rules.
+  - [x] Editable theme panel, reusable layout saving, duplicate/bulk variant, test-photo preview at 12/20/40/100 photos.
+  - [x] Full template preflight (cover, slots, safe area, sample DPI, licences, Amharic font, metadata, binding/page rules, cover-wrap limit) and 20-spread perf report.
+- [x] 5B.5 **Template management.**
+  - [x] Template list/create/search/status filter, publish/rollback, licensed asset registry, catalog group/series rename/reorder/hide, audit.
+  - [x] List filters/sort/thumbnails/last-editor/usage/bulk actions; full catalog edit form, licensed cover/gallery CDN URLs and storefront card/detail preview.
+  - [x] Publish-time preview descriptors, cache revalidation, unpublish/archive/restore, version diffs and destructive confirmations.
+  - [x] Catalog create and template assignment UI; SVG sanitisation, public-use flag, usage tracking and delete guards.
+  - [x] Admin list pagination/performance with 500 templates and required screenshots.
+  - [x] Deliberate follow-up: direct binary asset upload and rendered preview images wait for the Phase 7 renderer/media pipeline; the supported path is licensed CDN URL registration plus server-side SVG sanitisation.
+- [x] 5B.6 **Customer preview, start and auto-fill.**
+  - [x] Storefront gallery flip-through, published-version preview, start from the published version, deterministic fill from upload order.
+  - [x] Published preview descriptors, storefront revalidation and code-split preview that keeps the document/editor bundle off the initial gallery chunk.
+  - [x] Full rule-based fill: EXIF/date ordering, quality ranking, orientation matching, priorities/empty slots, repeatable/optional pages, duplicate warning and leftover photos.
+  - [x] `{date_range}`/`{place}` text fields, manual-vs-auto choice, one-step undoable “Re-fill”, `docs/autofill.md` and the <1 s performance proof.
+- [x] 5B.7 **Designer access to customer projects.**
+  - [x] Staff project list/search/open and audited staff views.
+  - [x] Explicit “Designer edit” banner, audit/history labels for staff edits, project lock/revision notice, customer activity notice, snapshot/restore and data-minimisation review.
+
+Exit criteria: all 5B.1–5B.7 tasks verified; full Phase 5B gate green; docs, screenshots and progress complete; Phase 6 not started.
+
+---
+
+## Phase 5D — Animated book viewer
+
+**Goal:** one shared, accessible, state-machine-driven book viewer used by editor preview, admin/template mode, share links and storefront flip-through.
+
+**Status (2026-12-22):** Phase 5D is complete on `phase-5d/book-viewer` (based on `phase-5c/sizes-and-adaptation` at `9d96693` because `main` `7a0480a` does not contain Phase 5B/5C). Phase 6 is not started.
+
+Tasks
+- [x] 5D.1 **Shared viewer states and transitions.** Front-closed, `SPREAD(0..n-1)`, back-closed; cover opens left; spreads/back cover pivot around the centre; reverse mirrors; interruptible retargeting; reduced-motion/instant crossfades; all motion/visual constants in `book-viewer/config.ts`.
+- [x] 5D.2 **Catalog geometry and binding details.** Hard/layflat/wire-o and size/orientation fitting; closed front/back cover centring (`-w/2`/`+w/2`); back-cover opens/closes around the centre; rigid gradient/shadow overlays; non-mirrored back faces; hardcover grooves on covers, layflat seam, wire-o coil; token-based light stage.
+- [x] 5D.3 **Reuse existing rendering.** `SpreadScene`/`SpreadView` shared with editor overview/admin; keeps dpi/resolution cap, trim clipping and Latin/Amharic fonts; dynamic code-split loading from editor, admin template editor, shared book and storefront previews without adding viewer JS/CSS to initial route chunks.
+- [x] 5D.4 **Navigation and input.** Previous/label/next bar, keyboard Left/Right/PageUp/PageDown/Home/End/Space, edge-click, pointer drag 35%/velocity snap-back, touch swipe, cover/back drag, fullscreen, page-jump popover with thumbnails, close/Escape, pinch/double-tap zoom/pan via `canvas-pan.ts`, one-time narrow-portrait rotate hint.
+- [x] 5D.5 **Loading, cache and errors.** Skeleton and slow-page spinner; ±2 preload window with bounded LRU cache/eviction; refresh-once then Retry, evict failed URL and editor project refetch.
+- [x] 5D.6 **Accessibility.** Labelled modal dialog, polite live region, real buttons, focus trap/restore, AA contrast, screen-reader page list, keyboard-only flow and axe checks; jump popover focus scope and accessible names.
+- [x] 5D.7 **Pure tested modules and spike/ADR.** Unit coverage for state machine, geometry, shadows, drag and cache; CSS 3D vs Canvas 2D/WebGL spike and ADR 0032; visual/motion constants in config.
+- [x] 5D.8 **Verification and evidence.** Playwright desktop/tablet/390px touch covering navigation, interruption, offsets, reduced motion, fullscreen, jump, non-blank pages, error retry, bindings/orientations, 60-page book, template/share; visual snapshots for hardcover/layflat/wire-o × 20×20/8×10 × front/first/middle/last/back; frame traces; axe; keyboard; docs, progress, screenshots/video in `docs/screenshots/book-viewer/`.
+
+Exit criteria: all 5D tasks verified; full unit/typecheck/lint/format/build and Phase 5D gate green; docs, ADR 0032, progress and screenshots complete; Phase 6 not started.
+
+---
+
 ## Phase 6 — Smart creation (AI service)
 
 Tasks

@@ -52,16 +52,24 @@ test.describe("Phase 5 desktop editor", () => {
     frames = await allPhotoFrames(snapshot);
     expect(frames.some((frame) => frame.crop.flipX)).toBe(true);
 
-    await page.getByRole("button", { name: "1:1", exact: true }).click();
+    await page.getByRole("button", { name: "Show full photo", exact: true }).first().click();
     snapshot = await saveAndSnapshot(page, projectId, snapshot.revision);
     frames = await allPhotoFrames(snapshot);
     expect(
       frames.some((frame) => {
         const asset = snapshot.document.assets[frame.photoId];
         if (!asset) return false;
-        const visualRatio =
-          (frame.crop.w * asset.widthPx) / Math.max(1, frame.crop.h * asset.heightPx);
-        return Math.abs(visualRatio - 1) < 0.03;
+        const frameAspect = frame.w / Math.max(0.01, frame.h);
+        const assetAspect = asset.widthPx / Math.max(1, asset.heightPx);
+        return (
+          frame.crop.w === 1 &&
+          frame.crop.h === 1 &&
+          frame.crop.zoom === 1 &&
+          frame.crop.straighten === 0 &&
+          !frame.crop.flipX &&
+          !frame.crop.flipY &&
+          Math.abs(frameAspect - assetAspect) < 0.03
+        );
       }),
     ).toBe(true);
 
@@ -104,13 +112,13 @@ test.describe("Phase 5 desktop editor", () => {
     let preview = page.getByRole("dialog", { name: /Preview of/ });
     await expect(preview).toBeVisible();
     await expectNoSeriousAxeViolations(page);
-    await expect(preview.getByRole("button", { name: "Open the book" })).toBeVisible();
-    await preview.getByRole("button", { name: "Open the book" }).click();
-    await expect(preview.getByText("Front cover").first()).toBeVisible();
+    await expect(
+      preview.getByRole("button", { name: "Choose a page, currently Front cover" }),
+    ).toBeVisible();
     const next = preview.getByRole("button", { name: "Next spread" });
     if (await next.isEnabled()) {
       await next.click();
-      await expect(preview.getByText(/Spread 1/).first()).toBeVisible();
+      await expect(preview.getByRole("button", { name: /currently Pages 1–2/ })).toBeVisible();
     }
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Escape");
@@ -130,7 +138,9 @@ test.describe("Phase 5 desktop editor", () => {
 
     const shared = await page.context().newPage();
     await shared.goto(shareUrl);
-    await expect(shared.getByRole("button", { name: "Open the book" })).toBeVisible({
+    await expect(
+      shared.getByRole("button", { name: "Choose a page, currently Front cover" }),
+    ).toBeVisible({
       timeout: 20_000,
     });
     const robots = await shared.locator('meta[name="robots"]').getAttribute("content");

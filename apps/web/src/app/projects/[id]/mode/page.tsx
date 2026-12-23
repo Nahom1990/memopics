@@ -1,4 +1,4 @@
-import { defaultProductRules } from "@photobook/projects";
+import { getProductRules } from "@photobook/projects";
 import type { Metadata } from "next";
 
 import { ModeChoice } from "@/components/projects/mode-choice";
@@ -10,5 +10,5 @@ export const metadata: Metadata = {
 
 export default async function ModePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <ModeChoice projectId={id} minimum={defaultProductRules.upload.minPhotos} />;
+  return <ModeChoice projectId={id} minimum={getProductRules().upload.minPhotos} />;
 }

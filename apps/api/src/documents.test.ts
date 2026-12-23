@@ -1,7 +1,7 @@
 import { createStarterDocument } from "@photobook/document";
 import { describe, expect, it } from "vitest";
 
-import { createTestApp, type TestApp } from "./test-helpers";
+import { createTestApp, signInUser, type TestApp } from "./test-helpers";
 
 function guestToken(response: { headers: Record<string, unknown> }): string {
   const header = response.headers["set-cookie"];
@@ -193,6 +193,136 @@ describe("project document API", () => {
       expect(body.currentRevision).toBe(1);
       expect(body.document.projectId).toBe(project.id);
       expect(body.document.revision).toBe(1);
+    } finally {
+      await test.close();
+    }
+  });
+
+  it("lets staff lock, edit, inspect and restore without leaking actor emails to the customer", async () => {
+    const test = await createTestApp();
+    try {
+      const customer = await signInUser(test.database, { role: "customer" });
+      const designer = await signInUser(test.database, {
+        role: "designer",
+        email: "designer-review@luma.test",
+      });
+      const created = await test.app.inject({
+        method: "POST",
+        url: "/v1/projects",
+        headers: {
+          cookie: customer.cookie,
+          "idempotency-key": crypto.randomUUID(),
+          origin: "http://localhost:3000",
+        },
+        payload: {
+          templateSlug: "custom-blank-classic",
+          title: "Designer review",
+          config: { size: "20x20", binding: "hardcover", cover: "photo-wrap", pageCount: 24 },
+        },
+      });
+      expect(created.statusCode).toBe(201);
+      const projectId = created.json<{ id: string }>().id;
+      const headers = { cookie: customer.cookie, origin: "http://localhost:3000" };
+
+      const saved = await test.app.inject({
+        method: "PUT",
+        url: `/v1/projects/${projectId}/document`,
+        headers: { ...headers, "if-match": "0" },
+        payload: { document: documentFor(projectId) },
+      });
+      expect(saved.statusCode).toBe(200);
+
+      const customerCannotLock = await test.app.inject({
+        method: "POST",
+        url: `/v1/projects/${projectId}/staff-lock`,
+        headers,
+      });
+      expect(customerCannotLock.statusCode).toBe(403);
+
+      const locked = await test.app.inject({
+        method: "POST",
+        url: `/v1/projects/${projectId}/staff-lock`,
+        headers: { cookie: designer.cookie, origin: "http://localhost:3000" },
+      });
+      expect(locked.statusCode).toBe(200);
+
+      const customerEditBlocked = await test.app.inject({
+        method: "PATCH",
+        url: `/v1/projects/${projectId}/document`,
+        headers: { ...headers, "if-match": "1" },
+        payload: { patches: [{ op: "replace", path: ["theme", "id"], value: "bold" }] },
+      });
+      expect(customerEditBlocked.statusCode).toBe(423);
+
+      const customerTitleBlocked = await test.app.inject({
+        method: "PATCH",
+        url: `/v1/projects/${projectId}`,
+        headers: headers,
+        payload: { title: "Changed by customer" },
+      });
+      expect(customerTitleBlocked.statusCode).toBe(423);
+
+      const designerEdit = await test.app.inject({
+        method: "PATCH",
+        url: `/v1/projects/${projectId}/document`,
+        headers: {
+          cookie: designer.cookie,
+          origin: "http://localhost:3000",
+          "if-match": "1",
+        },
+        payload: { patches: [{ op: "replace", path: ["theme", "id"], value: "bold" }] },
+      });
+      expect(designerEdit.statusCode).toBe(200);
+      expect(designerEdit.json().revision).toBe(2);
+
+      const customerVersions = await test.app.inject({
+        method: "GET",
+        url: `/v1/projects/${projectId}/versions`,
+        headers,
+      });
+      expect(customerVersions.statusCode).toBe(200);
+      expect(customerVersions.json().items[0].actorEmail).toBeNull();
+      expect(customerVersions.json().items[0].actorRole).toBeNull();
+
+      const designerVersions = await test.app.inject({
+        method: "GET",
+        url: `/v1/projects/${projectId}/versions`,
+        headers: { cookie: designer.cookie },
+      });
+      expect(designerVersions.statusCode).toBe(200);
+      expect(designerVersions.json().items[0].actorEmail).toBe("designer-review@luma.test");
+
+      const customerRestore = await test.app.inject({
+        method: "POST",
+        url: `/v1/projects/${projectId}/restore`,
+        headers,
+        payload: { revision: 1 },
+      });
+      expect(customerRestore.statusCode).toBe(403);
+
+      const restored = await test.app.inject({
+        method: "POST",
+        url: `/v1/projects/${projectId}/restore`,
+        headers: { cookie: designer.cookie, origin: "http://localhost:3000" },
+        payload: { revision: 1 },
+      });
+      expect(restored.statusCode).toBe(200);
+      expect(restored.json().revision).toBe(3);
+
+      const unlocked = await test.app.inject({
+        method: "DELETE",
+        url: `/v1/projects/${projectId}/staff-lock`,
+        headers: { cookie: designer.cookie, origin: "http://localhost:3000" },
+      });
+      expect(unlocked.statusCode).toBe(200);
+
+      const customerCanEdit = await test.app.inject({
+        method: "PATCH",
+        url: `/v1/projects/${projectId}/document`,
+        headers: { ...headers, "if-match": "3" },
+        payload: { patches: [{ op: "replace", path: ["theme", "id"], value: "minimal" }] },
+      });
+      expect(customerCanEdit.statusCode).toBe(200);
     } finally {
       await test.close();
     }

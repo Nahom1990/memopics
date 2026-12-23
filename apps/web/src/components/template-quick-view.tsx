@@ -95,6 +95,9 @@ function QuickViewContent({
   }, [template.slug, attempt]);
 
   const details = detail ? parseTemplatePrintDetails(detail.metadata) : null;
+  const availableSizeLabels = (detail?.availableSizes ?? template.availableSizes ?? []).map(
+    (size) => size.label,
+  );
   const gallery = details?.gallery.length ? details.gallery : [template.coverImageUrl];
   const price = formatMoney(template.priceFromMinor, { currency, locale });
 
@@ -148,12 +151,16 @@ function QuickViewContent({
             </div>
           ) : details ? (
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
-              {details.sizes.length > 0 ? (
+              {availableSizeLabels.length > 0 || details.sizes.length > 0 ? (
                 <div>
                   <dt className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-500">
                     {t("sizes")}
                   </dt>
-                  <dd className="mt-1 leading-relaxed text-ink-800">{details.sizes.join(" · ")}</dd>
+                  <dd className="mt-1 leading-relaxed text-ink-800">
+                    {(availableSizeLabels.length > 0 ? availableSizeLabels : details.sizes).join(
+                      " · ",
+                    )}
+                  </dd>
                 </div>
               ) : null}
               {details.bindings.length > 0 ? (

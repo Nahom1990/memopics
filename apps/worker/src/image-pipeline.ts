@@ -1,5 +1,5 @@
 import {
-  defaultProductRules,
+  getProductRules,
   detectImageType,
   dpiForAllSizes,
   normaliseExif,
@@ -340,7 +340,7 @@ export async function processPhoto(
   deps: ProcessPhotoDeps,
 ): Promise<PipelineResult> {
   configuredSharp();
-  const rules = deps.rules ?? defaultProductRules;
+  const rules = deps.rules ?? getProductRules();
   const storage = deps.storage ?? requireWorkerStorage();
   const now = deps.now ?? (() => new Date());
   const limits = deps.limits ?? {

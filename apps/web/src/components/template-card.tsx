@@ -73,6 +73,13 @@ export function TemplateCard({ template, currency, locale, onQuickView }: Templa
           </p>
         ) : null}
 
+        {template.availableSizes && template.availableSizes.length > 0 ? (
+          <p className="text-xs leading-relaxed text-ink-600">
+            <span className="font-semibold text-ink-800">{t("sizes")}: </span>
+            {template.availableSizes.map((size) => size.label).join(" · ")}
+          </p>
+        ) : null}
+
         {tags.length > 0 ? (
           <ul className="flex flex-wrap gap-1.5" aria-label={t("tags")}>
             {tags.map((tag) => (

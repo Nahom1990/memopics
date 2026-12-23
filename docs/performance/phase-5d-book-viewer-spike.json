@@ -1,0 +1,56 @@
+{
+  "generatedAt": "2026-12-22T07:30:15.990Z",
+  "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.0.0 Safari/537.36",
+  "spike": {
+    "fixture": {
+      "pagePx": [600, 600],
+      "spreadPx": [1200, 600],
+      "cycles": 5,
+      "cycleMs": 600,
+      "pageArt": "600×600 generated photo/text raster, identical asset for each renderer",
+      "webglTextures": 4,
+      "estimatedWebglTextureBytes": 5760000,
+      "canvasBackingStoreBytes": 2880000,
+      "cssFaces": 4
+    },
+    "css3d": {
+      "frames": 181,
+      "durationMs": 3012,
+      "averageFps": 57.8,
+      "p95GapMs": 16.8,
+      "maxGapMs": 116.6,
+      "longTasksMs": []
+    },
+    "canvas2d": {
+      "frames": 181,
+      "durationMs": 3016,
+      "averageFps": 60,
+      "p95GapMs": 16.7,
+      "maxGapMs": 16.8,
+      "longTasksMs": []
+    },
+    "webgl": {
+      "frames": 181,
+      "durationMs": 3016,
+      "averageFps": 60,
+      "p95GapMs": 16.7,
+      "maxGapMs": 16.8,
+      "longTasksMs": []
+    },
+    "glInfo": {
+      "vendor": "Google Inc. (Google)",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "maxTextureSize": 8192
+    },
+    "memory": {
+      "usedJSHeapSize": 3363001,
+      "totalJSHeapSize": 3815225
+    }
+  },
+  "notes": [
+    "Same 1200×600 stage and 600×600 raster pages are used for CSS 3D, Canvas 2D and WebGL.",
+    "Each cycle animates one 600 ms leaf flip; five consecutive cycles measure 3 s of rendering.",
+    "WebGL here runs on headless Chrome's software renderer if no hardware GPU is exposed; use the result for relative renderer cost, not a production GPU promise.",
+    "The shipped viewer uses CSS 3D so it can reuse the existing Konva/DOM SpreadScene without duplicating page rasterization."
+  ]
+}

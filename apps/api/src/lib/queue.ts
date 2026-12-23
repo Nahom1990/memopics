@@ -1,9 +1,16 @@
-import { CLEANUP_QUEUE, PHOTO_QUEUE, type PhotoJobData } from "@photobook/projects";
+import {
+  CLEANUP_QUEUE,
+  PHOTO_QUEUE,
+  TEMPLATE_ASSET_QUEUE,
+  type PhotoJobData,
+  type TemplateAssetJobData,
+} from "@photobook/projects";
 import { Queue, type ConnectionOptions } from "bullmq";
 
 import { env } from "../env";
 
 let photoQueue: Queue<PhotoJobData> | null | undefined;
+let templateAssetQueue: Queue<TemplateAssetJobData> | null | undefined;
 let cleanupQueue: Queue | null | undefined;
 
 function connection(): ConnectionOptions | null {
@@ -31,6 +38,15 @@ export function resolvePhotoQueue(): Queue<PhotoJobData> | null {
   return photoQueue;
 }
 
+export function resolveTemplateAssetQueue(): Queue<TemplateAssetJobData> | null {
+  if (templateAssetQueue !== undefined) return templateAssetQueue;
+  const options = queueOptions();
+  templateAssetQueue = options
+    ? new Queue<TemplateAssetJobData>(TEMPLATE_ASSET_QUEUE, options)
+    : null;
+  return templateAssetQueue;
+}
+
 export function resolveCleanupQueue(): Queue | null {
   if (cleanupQueue !== undefined) return cleanupQueue;
   const options = queueOptions();
@@ -43,6 +59,19 @@ export async function enqueuePhotoProcessing(data: PhotoJobData): Promise<boolea
   if (!queue) return false;
   await queue.add("process-photo", data, {
     jobId: `photo-${data.photoId}`,
+    attempts: 4,
+    backoff: { type: "exponential", delay: 2_000 },
+    removeOnComplete: { age: 24 * 3600, count: 5_000 },
+    removeOnFail: { age: 30 * 24 * 3600 },
+  });
+  return true;
+}
+
+export async function enqueueTemplateAssetProcessing(data: TemplateAssetJobData): Promise<boolean> {
+  const queue = resolveTemplateAssetQueue();
+  if (!queue) return false;
+  await queue.add("process-template-asset", data, {
+    jobId: `template-asset-${data.assetId}-v${data.version}`,
     attempts: 4,
     backoff: { type: "exponential", delay: 2_000 },
     removeOnComplete: { age: 24 * 3600, count: 5_000 },
@@ -71,8 +100,10 @@ export async function enqueueProjectCleanup(projectId: string): Promise<boolean>
 export async function closeQueues(): Promise<void> {
   await Promise.all([
     photoQueue ? photoQueue.close() : Promise.resolve(),
+    templateAssetQueue ? templateAssetQueue.close() : Promise.resolve(),
     cleanupQueue ? cleanupQueue.close() : Promise.resolve(),
   ]);
   photoQueue = undefined;
+  templateAssetQueue = undefined;
   cleanupQueue = undefined;
 }

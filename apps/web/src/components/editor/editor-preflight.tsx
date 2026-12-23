@@ -53,6 +53,7 @@ export function EditorPreflight({
   const setActivePage = useEditorStore((state) => state.setActivePage);
   const select = useEditorStore((state) => state.select);
   const setNotice = useEditorStore((state) => state.setNotice);
+  const sizeReview = useEditorStore((state) => state.sizeChangeReview);
   const [result, setResult] = useState<PreflightResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -144,6 +145,52 @@ export function EditorPreflight({
         </DialogHeader>
 
         <div className="max-h-[58vh] space-y-4 overflow-y-auto pr-1">
+          {sizeReview ? (
+            <section
+              aria-label="Size change review"
+              className="border-amber-300 bg-amber-50 text-amber-950 rounded-xl border p-3 text-xs"
+            >
+              <p className="font-semibold">
+                Size changed from {sizeReview.fromLabel} to {sizeReview.toLabel}
+              </p>
+              <p className="text-amber-900 mt-1">{sizeReview.summary}</p>
+              {sizeReview.flaggedPages.length > 0 ? (
+                <div className="mt-2">
+                  <p className="font-semibold">Pages flagged “needs review”</p>
+                  <ul className="mt-1 flex flex-wrap gap-1.5">
+                    {sizeReview.flaggedPages.map((entry) => (
+                      <li key={`${entry.pageKey}:${entry.spreadId ?? "none"}`}>
+                        <button
+                          type="button"
+                          className="border-amber-300 text-amber-950 hover:bg-amber-100 rounded-md border bg-white px-2 py-1 text-[11px] font-medium"
+                          onClick={() => {
+                            if (!document || !entry.spreadId) return;
+                            if (entry.spreadId === document.cover.id) {
+                              setView({ kind: "cover" });
+                            } else {
+                              const index = document.spreads.findIndex(
+                                (spread) => spread.id === entry.spreadId,
+                              );
+                              if (index >= 0) setView({ kind: "interior", index });
+                            }
+                            if (entry.pageIndex !== undefined) {
+                              setPageMode(true);
+                              setActivePage(entry.pageIndex);
+                            }
+                            onOpenChange(false);
+                          }}
+                        >
+                          {entry.label} · needs review
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <p className="text-amber-900 mt-1 text-[11px]">No pages were flagged.</p>
+              )}
+            </section>
+          ) : null}
           {loading && !result ? (
             <p className="rounded-lg bg-surface-muted p-3 text-sm text-ink-600">
               {t("preflightChecking")}

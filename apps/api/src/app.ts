@@ -1,5 +1,6 @@
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
+import multipart from "@fastify/multipart";
 import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
@@ -16,6 +17,10 @@ import { resolveDatabase } from "./db";
 import { env } from "./env";
 import { registerErrorHandler } from "./errors";
 import { adminRoutes } from "./routes/admin";
+import { adminAssetRoutes } from "./routes/admin-assets";
+import { adminTemplatePackageRoutes } from "./routes/admin-template-packages";
+import { adminTemplateRoutes } from "./routes/admin-templates";
+import { adminPrintRoutes } from "./routes/admin-print";
 import { authRoutes } from "./routes/auth";
 import { catalogRoutes } from "./routes/catalog";
 import { contentRoutes } from "./routes/content";
@@ -25,8 +30,10 @@ import { healthRoutes } from "./routes/health";
 import { preflightRoutes } from "./routes/preflight";
 import { projectRoutes } from "./routes/projects";
 import { shareRoutes } from "./routes/share";
+import { twoFactorRoutes } from "./routes/two-factor";
 import { uploadRoutes } from "./routes/uploads";
 import { closeQueues } from "./lib/queue";
+import { syncPrintSettings } from "./lib/print-settings";
 
 export interface BuildAppOptions {
   logger?: FastifyServerOptions["logger"];
@@ -64,6 +71,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   const database = resolveDatabase(options.db);
   app.decorate("db", database.db);
+  await syncPrintSettings(database.db);
   app.addHook("onClose", async () => {
     await closeQueues();
     await database.close();
@@ -97,6 +105,10 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     max: env.RATE_LIMIT_MAX,
     timeWindow: "1 minute",
     keyGenerator: (request) => request.ip,
+  });
+
+  await app.register(multipart, {
+    limits: { fileSize: 250 * 1024 * 1024, files: 1, fields: 10 },
   });
 
   await app.register(swagger, {
@@ -146,7 +158,12 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(eventRoutes, { prefix: "/v1" });
   await app.register(uploadRoutes, { prefix: "/v1" });
   await app.register(authRoutes, { prefix: "/v1/auth" });
+  await app.register(twoFactorRoutes, { prefix: "/v1/auth" });
   await app.register(adminRoutes, { prefix: "/v1/admin" });
+  await app.register(adminTemplateRoutes, { prefix: "/v1/admin" });
+  await app.register(adminPrintRoutes, { prefix: "/v1/admin" });
+  await app.register(adminAssetRoutes, { prefix: "/v1/admin" });
+  await app.register(adminTemplatePackageRoutes, { prefix: "/v1/admin" });
 
   app.get("/openapi.json", async () => app.swagger());
 

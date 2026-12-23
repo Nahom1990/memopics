@@ -33,6 +33,10 @@ const serverEnvSchema = z
       (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
       z.url().optional(),
     ),
+    ASSET_URL_IMPORT_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
     DATABASE_URL: z.url(),
     AUTH_URL: z.url(),
     AUTH_SECRET: z.string().min(32),
@@ -41,6 +45,10 @@ const serverEnvSchema = z
       .default("true")
       .transform((value) => value === "true"),
     GUEST_SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    ADMIN_SESSION_IDLE_MINUTES: z.coerce.number().int().min(5).max(720).default(30),
+    ADMIN_SESSION_MAX_HOURS: z.coerce.number().int().min(1).max(72).default(8),
+    DESIGNER_SESSION_IDLE_MINUTES: z.coerce.number().int().min(5).max(1440).default(60),
+    DESIGNER_SESSION_MAX_HOURS: z.coerce.number().int().min(1).max(168).default(12),
     GOOGLE_CLIENT_ID: optionalString,
     GOOGLE_CLIENT_SECRET: optionalString,
     EMAIL_PROVIDER: z.enum(["smtp", "resend"]).default("smtp"),

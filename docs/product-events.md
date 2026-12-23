@@ -27,6 +27,18 @@ Allow-listed names and properties:
 | `preflight_fixed`    | A later check has fewer issues           | `fixed: boolean`                          |
 | `adjustment_used`    | Preset/auto/custom adjustment committed  | `presetId`, `scope: photo \| page \| all` |
 | `share_link_created` | A read-only share link is created        | none                                      |
+| `size_changed`       | A book size change is saved server-side  | see server payload below                  |
+
+`size_changed` is written by the size-change service when it persists a new
+revision (never trusted from the browser's free-form client payload). Its
+properties record the source/target sizes and labels, mapping `mode`
+(`template-variant` or `geometric`), adaptation `tier`, mapped
+template/customer element counts, flagged page count/keys, new `revision`, and
+an `adaptation` summary (`status`, `tier`, `quality`, `issueCount`, issues).
+The generic `POST /events` allow-list accepts the same scalar size fields
+(`fromSize`, `toSize`, `mode`, `tier`, `flaggedPages`, `revision`) only for
+client-emitted events; project activity stores the same payload as a
+`size_changed` activity entry with the actor when present.
 
 Unknown names or extra property keys are rejected with `400`. The client sends
 events fire-and-forget and never blocks an edit.

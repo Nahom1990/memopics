@@ -33,10 +33,23 @@ export interface TemplateSummary {
   isCustom: boolean;
   series: GroupRef;
   groups: GroupRef[];
+  availableSizes?: Array<{ key: string; label: string }>;
+}
+
+export interface TemplateVersionInfo {
+  version: number;
+  publishedAt: string | null;
 }
 
 export interface TemplateDetail extends TemplateSummary {
   metadata: Record<string, unknown>;
+  publishedVersion: TemplateVersionInfo | null;
+  preview: {
+    version: number;
+    publishedAt: string | null;
+    document: Record<string, unknown>;
+    photos: Record<string, string>;
+  } | null;
 }
 
 export interface TemplatePrintDetails {

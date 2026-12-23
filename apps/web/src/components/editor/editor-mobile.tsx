@@ -1,5 +1,6 @@
 "use client";
 
+import { getSize } from "@photobook/projects";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -15,6 +16,7 @@ import {
   CopyIcon,
   EyeIcon,
   GridIcon,
+  HandIcon,
   HistoryIcon,
   ImagesIcon,
   LayoutIcon,
@@ -22,13 +24,16 @@ import {
   PaletteIcon,
   PlusIcon,
   RedoIcon,
+  SettingsIcon,
   StickerIcon,
   TemplateIcon,
   TextIcon,
   TrashIcon,
   UndoIcon,
+  ZoomInIcon,
 } from "./editor-icons";
 import { EditorInspector } from "./editor-inspector";
+import { useEditorPanShortcuts } from "./editor-pan-shortcuts";
 import { EditorOverview } from "./editor-overview";
 import { EditorPreflight } from "./editor-preflight";
 import { EditorPreview } from "./editor-preview";
@@ -72,6 +77,8 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
   const setView = useEditorStore((state) => state.setView);
   const setPageMode = useEditorStore((state) => state.setPageMode);
   const setActivePage = useEditorStore((state) => state.setActivePage);
+  const pageMode = useEditorStore((state) => state.pageMode);
+  const activePage = useEditorStore((state) => state.activePage);
   const jumpToHistory = useEditorStore((state) => state.jumpToHistory);
   const undo = useEditorStore((state) => state.undo);
   const redo = useEditorStore((state) => state.redo);
@@ -83,12 +90,18 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
   const addText = useEditorStore((state) => state.addText);
   const duplicateSpread = useEditorStore((state) => state.duplicateSpread);
   const removeSpread = useEditorStore((state) => state.removeSpread);
+  const panTool = useEditorStore((state) => state.panTool);
+  const togglePanTool = useEditorStore((state) => state.togglePanTool);
+  const fitToScreen = useEditorStore((state) => state.fitToScreen);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
-  const [preflightOpen, setPreflightOpen] = useState(false);
+  const preflightOpen = useEditorStore((state) => state.preflightOpen);
+  const setPreflightOpen = useEditorStore((state) => state.setPreflightOpen);
+  const setSizeDialogOpen = useEditorStore((state) => state.setSizeDialogOpen);
   const [shortcutsOpen, setShortcutsOpen] = useShortcutHelp();
+  useEditorPanShortcuts();
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const overviewButtonRef = useRef<HTMLButtonElement>(null);
@@ -162,6 +175,12 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
     else setView({ kind: "interior", index: index - 1 });
   }
 
+  function showCoverZone(index: number) {
+    setView({ kind: "cover" });
+    setPageMode(true);
+    setActivePage(index);
+  }
+
   return (
     <div
       data-editor
@@ -191,6 +210,22 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
                   : t("unsaved")}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => setSizeDialogOpen(true)}
+          disabled={project.status !== "draft" || project.staffLocked}
+          aria-label={`Change book size, ${
+            document ? (document.product.sizeLabel ?? getSize(document.product.size).label) : "Size"
+          }`}
+          title="Change book size"
+          className="inline-flex h-9 max-w-20 shrink-0 items-center rounded-full border border-line bg-surface-muted px-2 text-[10px] font-semibold text-ink-800 disabled:opacity-60"
+        >
+          <span className="truncate">
+            {document
+              ? (document.product.sizeLabel ?? getSize(document.product.size).label)
+              : "Size"}
+          </span>
+        </button>
         <button
           type="button"
           onClick={undo}
@@ -283,6 +318,36 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
         className="shrink-0 border-t border-line bg-surface-raised"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
+        {view.kind === "cover" ? (
+          <div
+            className="flex gap-1 border-b border-line px-2 py-1.5"
+            role="tablist"
+            aria-label={t("pageStripCover")}
+          >
+            {(
+              [
+                [0, t("backCover")],
+                ...(document.product.binding === "wireo" ? [] : [[1, t("spineLabel")] as const]),
+                [2, t("frontCover")],
+              ] as const
+            ).map(([index, label]) => (
+              <button
+                key={label}
+                type="button"
+                role="tab"
+                aria-selected={pageMode && activePage === index}
+                onClick={() => showCoverZone(index)}
+                className={`min-h-10 flex-1 rounded-md border px-2 text-[11px] font-semibold ${
+                  pageMode && activePage === index
+                    ? "border-brand-700 bg-brand-50 text-brand-900"
+                    : "border-line bg-surface-raised text-ink-600"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="flex gap-1.5 overflow-x-auto px-2 py-1.5">
           <div className="flex gap-1.5" role="tablist" aria-label={t("spreads")}>
             {entries.map((spread, index) => {
@@ -318,6 +383,20 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
             aria-label={t("addPage")}
           >
             <PlusIcon className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={togglePanTool}
+            aria-pressed={panTool}
+            aria-label={t("panToolHint")}
+            title={t("panToolHint")}
+            className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border ${
+              panTool
+                ? "border-brand-700 bg-brand-700 text-white"
+                : "border-line bg-surface-raised text-ink-700"
+            }`}
+          >
+            <HandIcon className="h-5 w-5" />
           </button>
         </div>
 
@@ -424,6 +503,16 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
                   <button
                     type="button"
                     onClick={() => {
+                      fitToScreen();
+                      setSheet(null);
+                    }}
+                    className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800"
+                  >
+                    <ZoomInIcon className="h-4 w-4" /> {t("zoomFit")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
                       duplicateSpread();
                       setSheet(null);
                     }}
@@ -454,6 +543,20 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
                     className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800"
                   >
                     <StickerIcon className="h-4 w-4" /> {t("stickers")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={project.status !== "draft" || project.staffLocked}
+                    onClick={() => {
+                      setSheet(null);
+                      setSizeDialogOpen(true);
+                    }}
+                    className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800 disabled:opacity-60"
+                  >
+                    <SettingsIcon className="h-4 w-4" /> Book size:{" "}
+                    {document
+                      ? (document.product.sizeLabel ?? getSize(document.product.size).label)
+                      : "—"}
                   </button>
                   <button
                     ref={overviewButtonRef}

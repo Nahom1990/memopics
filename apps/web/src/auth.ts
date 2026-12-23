@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 
 import { publicEnv, serverEnv } from "@/env";
 import { getEmailProvider } from "@/lib/email";
+import { consumeMagicLinkQuota } from "@/lib/magic-link-rate-limit";
 
 export type UserRole = "customer" | "designer" | "admin";
 
@@ -35,6 +36,20 @@ const emailProvider: EmailConfig = {
   from: serverEnv.EMAIL_FROM,
   maxAge: 15 * 60,
   async sendVerificationRequest({ identifier, url }) {
+    try {
+      const quota = await consumeMagicLinkQuota(identifier);
+      if (!quota.allowed) {
+        // Fail silently with the normal "check your email" screen so the
+        // response never reveals whether an address is registered.
+        console.warn("Magic-link send rate limit reached");
+        return;
+      }
+    } catch (error) {
+      // Auth.js and the email provider still validate and deliver; a database
+      // outage should not make sign-in harder.
+      console.error("Magic-link rate limit check failed", error);
+    }
+
     await getEmailProvider().sendMagicLink({
       to: identifier,
       url,
@@ -77,14 +92,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return true;
       }
 
-      const userId =
-        user.id ??
-        (await database
-          .select({ id: users.id })
-          .from(users)
-          .where(eq(users.email, user.email))
-          .limit(1)
-          .then((rows) => rows[0]?.id));
+      const existing = await database
+        .select({ id: users.id, disabledAt: users.disabledAt })
+        .from(users)
+        .where(eq(users.email, user.email))
+        .limit(1)
+        .then((rows) => rows[0]);
+
+      if (existing?.disabledAt) {
+        return false;
+      }
+
+      const userId = user.id ?? existing?.id;
+      if (userId) {
+        await database
+          .update(users)
+          .set({ lastSignInAt: new Date(), updatedAt: new Date() })
+          .where(eq(users.id, userId));
+      }
 
       const cookieStore = await cookies();
       const guestToken = cookieStore.get(GUEST_COOKIE_NAME)?.value;

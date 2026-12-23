@@ -1,8 +1,11 @@
+import { createTemplateDocument } from "@photobook/document";
 import { describe, expect, it } from "vitest";
 
 import {
   canvasFontFamily,
   containsEthiopic,
+  documentFontFaceCss,
+  documentFontFamilies,
   editorFontCategories,
   editorFontFaceCss,
   editorFonts,
@@ -45,6 +48,24 @@ describe("editor font catalogue", () => {
     expect(stack).not.toContain("var(");
     expect(stack).toContain('"Manrope"');
     expect(stack).toContain('"Noto Sans Ethiopic"');
+  });
+
+  it("builds preview font faces only for families used by the document", () => {
+    const document = createTemplateDocument({
+      templateId: "018f0000-0000-7000-8000-000000000002",
+      name: "Font preview check",
+      config: { size: "20x20", binding: "hardcover", cover: "softcover", pageCount: 24 },
+      now: "2026-12-11T09:00:00.000Z",
+    });
+    expect(documentFontFamilies(document)).toContain("Fraunces");
+    expect(documentFontFaceCss(document)).not.toContain("/fonts/editor/inter.woff2");
+    const title = document.cover.elements.find((element) => element.type === "text");
+    if (!title || title.type !== "text") throw new Error("Missing title fixture");
+    title.style.fontFamily = "Playfair Display";
+    const css = documentFontFaceCss(document);
+    expect(css).toContain('font-family:"Playfair Display"');
+    expect(css).toContain("/fonts/editor/playfair-display.woff2");
+    expect(css).not.toContain("/fonts/editor/inter.woff2");
   });
 
   it("injects editor-only @font-face rules for self-hosted files", () => {

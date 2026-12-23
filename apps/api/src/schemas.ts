@@ -1,4 +1,4 @@
-import { bindingKeys, coverKeys, sizeKeys } from "@photobook/projects";
+import { bindingKeys, coverKeys } from "@photobook/projects";
 import { z } from "zod";
 
 export const problemSchema = z.object({
@@ -75,12 +75,27 @@ export const templateSummarySchema = z.object({
   currency: z.string(),
   priceFormatted: z.string(),
   isCustom: z.boolean(),
+  availableSizes: z.array(z.object({ key: z.string(), label: z.string() })).default([]),
   series: groupRefSchema,
   groups: z.array(groupRefSchema),
 });
 
+export const templateVersionInfoSchema = z.object({
+  version: z.number().int(),
+  publishedAt: z.string().nullable(),
+});
+
 export const templateDetailSchema = templateSummarySchema.extend({
   metadata: z.record(z.string(), z.unknown()),
+  publishedVersion: templateVersionInfoSchema.nullable(),
+  preview: z
+    .object({
+      version: z.number().int(),
+      publishedAt: z.string().nullable(),
+      document: z.record(z.string(), z.unknown()),
+      photos: z.record(z.string(), z.string()).default({}),
+    })
+    .nullable(),
 });
 
 export const catalogTemplatesResponseSchema = z.object({
@@ -130,6 +145,7 @@ export const userSummarySchema = z.object({
   name: z.string().nullable(),
   role: z.enum(["customer", "designer", "admin"]),
   twoFactorEnabled: z.boolean(),
+  twoFactorVerified: z.boolean(),
 });
 
 export const sessionResponseSchema = z.object({
@@ -166,7 +182,7 @@ export const adminWhoamiResponseSchema = z.object({
 });
 
 export const productConfigSchema = z.object({
-  size: z.enum(sizeKeys),
+  size: z.string().min(1).max(64),
   binding: z.enum(bindingKeys),
   cover: z.enum(coverKeys),
   pageCount: z.number().int().min(4).max(400),
@@ -176,16 +192,22 @@ export const createProjectSchema = z.object({
   templateSlug: z.string().min(1).max(120).optional(),
   title: z.string().min(1).max(120).optional(),
   config: productConfigSchema,
+  autoFill: z.boolean().default(true),
 });
 
 export const updateProjectSchema = z
   .object({
     title: z.string().min(1).max(120).optional(),
     config: productConfigSchema.optional(),
+    autoFill: z.boolean().optional(),
   })
-  .refine((value) => value.title !== undefined || value.config !== undefined, {
-    message: "Provide a title or product configuration to update.",
-  });
+  .refine(
+    (value) =>
+      value.title !== undefined || value.config !== undefined || value.autoFill !== undefined,
+    {
+      message: "Provide a title, product configuration or auto-fill choice to update.",
+    },
+  );
 
 export const projectParamsSchema = z.object({
   id: z.string().uuid(),
@@ -228,6 +250,7 @@ export const photoSummarySchema = z.object({
   previewUrl: z.string().nullable(),
   createdAt: z.string(),
   capturedAt: z.string().nullable(),
+  blurScore: z.number().nullable().default(null),
   dpi: z.record(z.string(), z.unknown()),
 });
 
@@ -251,10 +274,30 @@ export const projectSummarySchema = z.object({
   lastEditedAt: z.string(),
   createdAt: z.string(),
   thumbnailUrl: z.string().nullable(),
+  autoFill: z.boolean().default(true),
+  ownerEmail: z.string().nullable().default(null),
+  staffLocked: z.boolean().default(false),
 });
 
 export const projectDetailSchema = projectSummarySchema.extend({
   photos: z.array(photoSummarySchema),
+  staffMode: z.boolean().default(false),
+  lastStaffEdit: z
+    .object({ email: z.string(), role: z.string(), at: z.string(), summary: z.string() })
+    .nullable()
+    .default(null),
+  activity: z
+    .array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        summary: z.string(),
+        actorEmail: z.string().nullable(),
+        actorRole: z.string().nullable(),
+        createdAt: z.string(),
+      }),
+    )
+    .default([]),
 });
 
 export const documentBodySchema = z.object({
@@ -277,6 +320,79 @@ export const documentResponseSchema = z.object({
   updatedAt: z.string(),
 });
 
+export const sizeChangePayloadSchema = z.object({
+  fromSize: z.string(),
+  toSize: z.string(),
+  fromLabel: z.string(),
+  toLabel: z.string(),
+  mode: z.enum(["template-variant", "geometric"]),
+  tier: z.string().nullable(),
+  mappedTemplateElements: z.number().int(),
+  mappedCustomerElements: z.number().int(),
+  flaggedPages: z.number().int(),
+  flaggedPageKeys: z.array(z.string()).default([]),
+  revision: z.number().int(),
+  adaptation: z.object({
+    status: z.enum(["adapted", "rejected"]),
+    tier: z.enum(["uniform", "constraint", "relayout"]).nullable(),
+    quality: z.object({
+      score: z.number(),
+      label: z.enum(["excellent", "good", "fair", "poor"]),
+      errors: z.number().int(),
+      warnings: z.number().int(),
+      info: z.number().int(),
+    }),
+    issueCount: z.number().int(),
+    issues: z.array(
+      z.object({
+        code: z.string(),
+        severity: z.string(),
+        message: z.string(),
+        path: z.string(),
+        elementId: z.string().optional(),
+        spreadId: z.string().optional(),
+      }),
+    ),
+  }),
+});
+
+export const sizeChangeResponseSchema = documentResponseSchema.extend({
+  project: projectDetailSchema,
+  sizeChange: sizeChangePayloadSchema,
+});
+
+export const projectSizeOptionSchema = z.object({
+  sizeKey: z.string(),
+  label: z.string(),
+  orientation: z.enum(["portrait", "landscape", "square"]),
+  trimWidthMm: z.number(),
+  trimHeightMm: z.number(),
+  current: z.boolean(),
+  available: z.boolean(),
+  offered: z.boolean(),
+  reason: z.string().nullable(),
+});
+
+export const projectSizeOptionsResponseSchema = z.object({
+  projectId: z.string(),
+  baseSizeId: z.string(),
+  currentSize: z.string(),
+  binding: z.string(),
+  coverType: z.string(),
+  pageCount: z.number().int(),
+  options: z.array(projectSizeOptionSchema),
+});
+
+export const projectSizeChangeContextResponseSchema = z.object({
+  projectId: z.string(),
+  targetSize: z.string(),
+  currentSize: z.string(),
+  baseSizeId: z.string(),
+  sourceVariantDocument: z.record(z.string(), z.unknown()).nullable(),
+  targetVariantDocument: z.record(z.string(), z.unknown()).nullable(),
+  targetVariantFlaggedPageKeys: z.array(z.string()),
+});
+
 export const documentConflictSchema = problemSchema.extend({
   currentRevision: z.number().int().min(0),
   document: z.record(z.string(), z.unknown()).nullable(),
@@ -287,8 +403,16 @@ export const documentVersionsResponseSchema = z.object({
     z.object({
       revision: z.number().int().min(1),
       createdAt: z.string(),
+      actorEmail: z.string().nullable().default(null),
+      actorRole: z.string().nullable().default(null),
+      label: z.string().default("Autosave snapshot"),
     }),
   ),
+});
+
+export const projectDetailLockSchema = z.object({
+  locked: z.boolean(),
+  lockedAt: z.string().nullable(),
 });
 
 export const preflightIssueSchema = z.object({
@@ -373,6 +497,7 @@ export const productEventNameSchema = z.enum([
   "preflight_fixed",
   "adjustment_used",
   "share_link_created",
+  "size_changed",
 ]);
 
 export const productEventBodySchema = z.object({
@@ -387,6 +512,12 @@ export const productEventBodySchema = z.object({
       fixed: z.boolean().optional(),
       pageCount: z.number().int().min(1).max(500).optional(),
       durationMs: z.number().int().min(0).max(86_400_000).optional(),
+      fromSize: z.string().max(80).optional(),
+      toSize: z.string().max(80).optional(),
+      mode: z.enum(["template-variant", "geometric"]).optional(),
+      tier: z.string().max(40).nullable().optional(),
+      flaggedPages: z.number().int().min(0).max(500).optional(),
+      revision: z.number().int().min(0).optional(),
     })
     .strict()
     .default({}),
@@ -407,6 +538,7 @@ export const projectsResponseSchema = z.object({
 export const projectConfigResponseSchema = z.object({
   rules: z.record(z.string(), z.unknown()),
   features: z.record(z.string(), z.boolean()),
+  availability: z.record(z.string(), z.boolean()).optional(),
 });
 
 export const uploadInitSchema = z.object({

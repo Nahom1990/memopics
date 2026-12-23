@@ -1,0 +1,2878 @@
+{
+  "version": 1,
+  "scenarios": {
+    "uniform-27x27": {
+      "document": {
+        "schemaVersion": 4,
+        "id": "document-adaptation-sample",
+        "projectId": "adapt-test",
+        "revision": 0,
+        "product": {
+          "size": "27x27",
+          "binding": "hardcover",
+          "coverType": "softcover",
+          "pageCount": 4,
+          "paper": "Matte 170 gsm",
+          "trimWidthMm": 270,
+          "trimHeightMm": 270,
+          "bleedMm": 3,
+          "safeMm": 5,
+          "gutterMm": 10,
+          "sizeLabel": "27 × 27 cm",
+          "coverTurnInMm": 18,
+          "boardOverhangMm": 18,
+          "spineWidthMm": 10,
+          "priceFactor": 1.35,
+          "bindingLimits": {
+            "layflat": {
+              "minPages": 20,
+              "maxPages": 120,
+              "pageStep": 2
+            },
+            "hardcover": {
+              "minPages": 24,
+              "maxPages": 200,
+              "pageStep": 2
+            },
+            "wireo": {
+              "minPages": 20,
+              "maxPages": 120,
+              "pageStep": 1
+            }
+          }
+        },
+        "theme": {
+          "id": "minimal",
+          "accentColors": ["#b85c38", "#2f4b3f", "#e7d8c9"],
+          "fontPairing": {
+            "display": "Fraunces",
+            "body": "Manrope",
+            "ethiopic": "Noto Sans Ethiopic"
+          },
+          "background": {
+            "type": "color",
+            "color": "#fffaf4",
+            "opacity": 1
+          },
+          "textStyles": {
+            "title": {
+              "fontSizePt": 30,
+              "weight": 600,
+              "color": "#2f2a27",
+              "lineHeight": 1.05
+            },
+            "subtitle": {
+              "fontSizePt": 15,
+              "weight": 500,
+              "color": "#6b5f56",
+              "letterSpacingPt": 1.2
+            },
+            "body": {
+              "fontSizePt": 11,
+              "weight": 400,
+              "color": "#3c3530",
+              "lineHeight": 1.45
+            },
+            "caption": {
+              "fontSizePt": 8,
+              "weight": 500,
+              "color": "#7a6d63",
+              "letterSpacingPt": 0.8
+            }
+          },
+          "stickerIds": ["sun", "leaf", "heart"]
+        },
+        "cover": {
+          "id": "cover",
+          "kind": "cover",
+          "pages": [
+            {
+              "id": "cover-page-0",
+              "label": "Back cover",
+              "endPaper": false,
+              "locked": false
+            },
+            {
+              "id": "cover-page-1",
+              "label": "Spine",
+              "endPaper": false,
+              "locked": false
+            },
+            {
+              "id": "cover-page-2",
+              "label": "Front cover",
+              "endPaper": false,
+              "locked": false
+            }
+          ],
+          "background": {
+            "type": "color",
+            "color": "#2f4b3f",
+            "opacity": 1
+          },
+          "elements": [
+            {
+              "id": "cover-photo-frame-0",
+              "x": 305.05,
+              "y": 25.05,
+              "w": 261.9,
+              "h": 261.9,
+              "rotation": 0,
+              "z": 0,
+              "locked": false,
+              "opacity": 1,
+              "accentSlot": null,
+              "templateSlot": null,
+              "templateSlotLabel": null,
+              "customerEditable": true,
+              "templatePhotoSlot": null,
+              "templateTextSlot": null,
+              "type": "photo-frame",
+              "photoId": "p3",
+              "crop": {
+                "x": 0,
+                "y": 0,
+                "w": 1,
+                "h": 1,
+                "zoom": 1,
+                "panX": 0.5,
+                "panY": 0.5,
+                "straighten": 0,
+                "flipX": false,
+                "flipY": false
+              },
+              "adjustments": {
+                "brightness": 0,
+                "contrast": 0,
+                "saturation": 0,
+                "warmth": 0,
+                "tint": 0,
+                "highlights": 0,
+                "shadows": 0,
+                "sharpness": 0,
+                "vignette": 0,
+                "blackAndWhite": false,
+                "presetId": null
+              },
+              "border": {
+                "widthMm": 0,
+                "color": "#ffffff"
+              },
+              "shadow": false
+            },
+            {
+              "id": "cover-text-0",
+              "x": 318.55,
+              "y": 246.45,
+              "w": 234.9,
+              "h": 24.3,
+              "rotation": 0,
+              "z": 1,
+              "locked": false,
+              "opacity": 1,
+              "accentSlot": null,
+              "templateSlot": null,
+              "templateSlotLabel": null,
+              "customerEditable": true,
+              "templatePhotoSlot": null,
+              "templateTextSlot": null,
+              "type": "text",
+              "content": "Adaptation story",
+              "style": {
+                "fontFamily": "Fraunces",
+                "fontFallbackFamily": null,
+                "fontSizePt": 29.02,
+                "weight": 600,
+                "italic": false,
+                "color": "#fffaf4",
+                "align": "left",
+                "lineHeight": 1.1,
+                "letterSpacingPt": 0,
+                "verticalAlign": "bottom",
+                "textStyle": "title",
+                "shadow": false,
+                "autoFit": false
+              }
+            }
+          ],
+          "locked": false,
+          "spineWidthMm": 10,
+          "templateType": "cover",
+          "repeatable": false,
+          "minRepeats": 0,
+          "maxRepeats": 1,
+          "optional": false
+        },
+        "spreads": [
+          {
+            "id": "spread-1",
+            "kind": "interior",
+            "pages": [
+              {
+                "id": "spread-1-page-0",
+                "label": "End paper",
+                "endPaper": true,
+                "locked": false
+              },
+              {
+                "id": "spread-1-page-1",
+                "label": "Page 2",
+                "endPaper": false,
+                "locked": false
+              }
+            ],
+            "background": {
+              "type": "color",
+              "color": "#fffaf4",
+              "opacity": 1
+            },
+            "elements": [
+              {
+                "id": "photo-left",
+                "x": 5,
+                "y": 5.897,
+                "w": 217.436,
+                "h": 163.077,
+                "rotation": 0,
+                "z": 0,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "type": "photo-frame",
+                "photoId": "p1",
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1,
+                  "zoom": 1,
+                  "panX": 0.5,
+                  "panY": 0.5,
+                  "straighten": 0,
+                  "flipX": false,
+                  "flipY": false
+                },
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "saturation": 0,
+                  "warmth": 0,
+                  "tint": 0,
+                  "highlights": 0,
+                  "shadows": 0,
+                  "sharpness": 0,
+                  "vignette": 0,
+                  "blackAndWhite": false,
+                  "presetId": null
+                },
+                "border": {
+                  "widthMm": 0,
+                  "color": "#ffffff"
+                },
+                "shadow": false
+              },
+              {
+                "id": "photo-right",
+                "x": 290.385,
+                "y": 5.897,
+                "w": 244.615,
+                "h": 163.077,
+                "rotation": 0,
+                "z": 1,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "type": "photo-frame",
+                "photoId": "p2",
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1,
+                  "zoom": 1,
+                  "panX": 0.5,
+                  "panY": 0.5,
+                  "straighten": 0,
+                  "flipX": false,
+                  "flipY": false
+                },
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "saturation": 0,
+                  "warmth": 0,
+                  "tint": 0,
+                  "highlights": 0,
+                  "shadows": 0,
+                  "sharpness": 0,
+                  "vignette": 0,
+                  "blackAndWhite": false,
+                  "presetId": null
+                },
+                "border": {
+                  "widthMm": 0,
+                  "color": "#ffffff"
+                },
+                "shadow": false
+              },
+              {
+                "id": "caption",
+                "x": 25.385,
+                "y": 230.128,
+                "w": 149.487,
+                "h": 27.179,
+                "rotation": 0,
+                "z": 2,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "type": "text",
+                "content": "A stable caption",
+                "style": {
+                  "fontFamily": "Manrope",
+                  "fontFallbackFamily": null,
+                  "fontSizePt": 16.31,
+                  "weight": 500,
+                  "italic": false,
+                  "color": "#1f2937",
+                  "align": "left",
+                  "lineHeight": 1.25,
+                  "letterSpacingPt": 0.68,
+                  "verticalAlign": "top",
+                  "textStyle": "body",
+                  "shadow": false,
+                  "autoFit": false
+                }
+              }
+            ],
+            "locked": false,
+            "templateType": "interior",
+            "repeatable": false,
+            "minRepeats": 0,
+            "maxRepeats": 1,
+            "optional": false
+          },
+          {
+            "id": "spread-2",
+            "kind": "interior",
+            "pages": [
+              {
+                "id": "spread-2-page-0",
+                "label": "Page 1",
+                "endPaper": false,
+                "locked": false
+              },
+              {
+                "id": "spread-2-page-1",
+                "label": "End paper",
+                "endPaper": true,
+                "locked": false
+              }
+            ],
+            "background": {
+              "type": "color",
+              "color": "#fffaf4",
+              "opacity": 1
+            },
+            "elements": [
+              {
+                "id": "spread-2-photo-frame-0",
+                "x": 5,
+                "y": 5.897,
+                "w": 251.41,
+                "h": 258.205,
+                "rotation": 0,
+                "z": 0,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "type": "photo-frame",
+                "photoId": "p2",
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1,
+                  "zoom": 1,
+                  "panX": 0.5,
+                  "panY": 0.5,
+                  "straighten": 0,
+                  "flipX": false,
+                  "flipY": false
+                },
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "saturation": 0,
+                  "warmth": 0,
+                  "tint": 0,
+                  "highlights": 0,
+                  "shadows": 0,
+                  "sharpness": 0,
+                  "vignette": 0,
+                  "blackAndWhite": false,
+                  "presetId": null
+                },
+                "border": {
+                  "widthMm": 0,
+                  "color": "#ffffff"
+                },
+                "shadow": false
+              }
+            ],
+            "locked": false,
+            "templateType": "interior",
+            "repeatable": false,
+            "minRepeats": 0,
+            "maxRepeats": 1,
+            "optional": false
+          }
+        ],
+        "assets": {
+          "p1": {
+            "photoId": "p1",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1600,
+            "heightPx": 1200,
+            "dpi": 300,
+            "faceBoxes": [
+              {
+                "x": 0.04,
+                "y": 0.35,
+                "w": 0.18,
+                "h": 0.28
+              }
+            ]
+          },
+          "p2": {
+            "photoId": "p2",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1200,
+            "heightPx": 1600,
+            "dpi": 300,
+            "faceBoxes": [
+              {
+                "x": 0.42,
+                "y": 0.25,
+                "w": 0.16,
+                "h": 0.24
+              }
+            ]
+          },
+          "p3": {
+            "photoId": "p3",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1600,
+            "heightPx": 1200,
+            "dpi": 300
+          },
+          "p4": {
+            "photoId": "p4",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1200,
+            "heightPx": 1600,
+            "dpi": 300
+          }
+        },
+        "milestones": [],
+        "createdAt": "2026-12-18T00:00:00.000Z",
+        "updatedAt": "2026-12-18T00:00:00.000Z"
+      },
+      "report": {
+        "version": 1,
+        "status": "adapted",
+        "tier": "uniform",
+        "deterministic": true,
+        "source": {
+          "key": "20x20",
+          "label": "20 × 20 cm",
+          "binding": "hardcover",
+          "cover": "softcover",
+          "pageCount": 4,
+          "trimWidthMm": 200,
+          "trimHeightMm": 200,
+          "safeMm": 5,
+          "gutterMm": 10,
+          "spineWidthMm": 10
+        },
+        "target": {
+          "key": "27x27",
+          "label": "27 × 27 cm",
+          "binding": "hardcover",
+          "cover": "softcover",
+          "pageCount": 4,
+          "trimWidthMm": 270,
+          "trimHeightMm": 270,
+          "safeMm": 5,
+          "gutterMm": 10,
+          "spineWidthMm": 10
+        },
+        "selectedLayoutIds": [],
+        "metrics": {
+          "aspectDelta": 0,
+          "scaleX": 1.359,
+          "scaleY": 1.3684,
+          "uniformScale": 1.359,
+          "typographyScale": 1.3637,
+          "safeMarginMm": 5,
+          "marginDeltaMm": 0,
+          "spineDeltaMm": 0,
+          "spreadWideFrames": 0,
+          "faceCount": 3,
+          "faceSafeCount": 3,
+          "cropsAdjusted": 0,
+          "constraintViolations": 0
+        },
+        "quality": {
+          "score": 100,
+          "label": "excellent",
+          "errors": 0,
+          "warnings": 0,
+          "info": 0
+        },
+        "issues": [],
+        "elements": [
+          {
+            "elementId": "photo-left",
+            "spreadId": "spread-1",
+            "type": "photo-frame",
+            "action": "scaled",
+            "before": {
+              "x": 5,
+              "y": 5,
+              "w": 160,
+              "h": 120
+            },
+            "after": {
+              "x": 5,
+              "y": 5.897,
+              "w": 217.436,
+              "h": 163.077
+            },
+            "scaleX": 1.359,
+            "scaleY": 1.359,
+            "fontSizeScale": 1.359,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": true,
+            "issues": []
+          },
+          {
+            "elementId": "photo-right",
+            "spreadId": "spread-1",
+            "type": "photo-frame",
+            "action": "scaled",
+            "before": {
+              "x": 215,
+              "y": 5,
+              "w": 180,
+              "h": 120
+            },
+            "after": {
+              "x": 290.385,
+              "y": 5.897,
+              "w": 244.615,
+              "h": 163.077
+            },
+            "scaleX": 1.359,
+            "scaleY": 1.359,
+            "fontSizeScale": 1.359,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": true,
+            "issues": []
+          },
+          {
+            "elementId": "caption",
+            "spreadId": "spread-1",
+            "type": "text",
+            "action": "scaled",
+            "before": {
+              "x": 20,
+              "y": 170,
+              "w": 110,
+              "h": 20
+            },
+            "after": {
+              "x": 25.385,
+              "y": 230.128,
+              "w": 149.487,
+              "h": 27.179
+            },
+            "scaleX": 1.359,
+            "scaleY": 1.3589,
+            "fontSizeScale": 1.359,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": null,
+            "issues": []
+          },
+          {
+            "elementId": "spread-2-photo-frame-0",
+            "spreadId": "spread-2",
+            "type": "photo-frame",
+            "action": "scaled",
+            "before": {
+              "x": 5,
+              "y": 5,
+              "w": 185,
+              "h": 190
+            },
+            "after": {
+              "x": 5,
+              "y": 5.897,
+              "w": 251.41,
+              "h": 258.205
+            },
+            "scaleX": 1.359,
+            "scaleY": 1.359,
+            "fontSizeScale": 1.359,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": true,
+            "issues": []
+          },
+          {
+            "elementId": "cover-photo-frame-0",
+            "spreadId": "cover",
+            "type": "photo-frame",
+            "action": "scaled",
+            "before": {
+              "x": 234,
+              "y": 24,
+              "w": 194,
+              "h": 194
+            },
+            "after": {
+              "x": 305.05,
+              "y": 25.05,
+              "w": 261.9,
+              "h": 261.9
+            },
+            "scaleX": 1.35,
+            "scaleY": 1.35,
+            "fontSizeScale": 1.3193,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": null,
+            "issues": []
+          },
+          {
+            "elementId": "cover-text-0",
+            "spreadId": "cover",
+            "type": "text",
+            "action": "scaled",
+            "before": {
+              "x": 244,
+              "y": 188,
+              "w": 174,
+              "h": 18
+            },
+            "after": {
+              "x": 318.55,
+              "y": 246.45,
+              "w": 234.9,
+              "h": 24.3
+            },
+            "scaleX": 1.35,
+            "scaleY": 1.35,
+            "fontSizeScale": 1.3193,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": null,
+            "issues": []
+          }
+        ]
+      }
+    },
+    "constraint-a5": {
+      "document": {
+        "schemaVersion": 4,
+        "id": "document-adaptation-sample",
+        "projectId": "adapt-test",
+        "revision": 0,
+        "product": {
+          "size": "a5",
+          "binding": "hardcover",
+          "coverType": "softcover",
+          "pageCount": 4,
+          "paper": "Matte 170 gsm",
+          "trimWidthMm": 148,
+          "trimHeightMm": 210,
+          "bleedMm": 3,
+          "safeMm": 5,
+          "gutterMm": 10,
+          "sizeLabel": "A5 portrait",
+          "coverTurnInMm": 18,
+          "boardOverhangMm": 18,
+          "spineWidthMm": 10,
+          "priceFactor": 0.9,
+          "bindingLimits": {
+            "layflat": {
+              "minPages": 20,
+              "maxPages": 120,
+              "pageStep": 2
+            },
+            "hardcover": {
+              "minPages": 24,
+              "maxPages": 200,
+              "pageStep": 2
+            },
+            "wireo": {
+              "minPages": 20,
+              "maxPages": 120,
+              "pageStep": 1
+            }
+          }
+        },
+        "theme": {
+          "id": "minimal",
+          "accentColors": ["#b85c38", "#2f4b3f", "#e7d8c9"],
+          "fontPairing": {
+            "display": "Fraunces",
+            "body": "Manrope",
+            "ethiopic": "Noto Sans Ethiopic"
+          },
+          "background": {
+            "type": "color",
+            "color": "#fffaf4",
+            "opacity": 1
+          },
+          "textStyles": {
+            "title": {
+              "fontSizePt": 30,
+              "weight": 600,
+              "color": "#2f2a27",
+              "lineHeight": 1.05
+            },
+            "subtitle": {
+              "fontSizePt": 15,
+              "weight": 500,
+              "color": "#6b5f56",
+              "letterSpacingPt": 1.2
+            },
+            "body": {
+              "fontSizePt": 11,
+              "weight": 400,
+              "color": "#3c3530",
+              "lineHeight": 1.45
+            },
+            "caption": {
+              "fontSizePt": 8,
+              "weight": 500,
+              "color": "#7a6d63",
+              "letterSpacingPt": 0.8
+            }
+          },
+          "stickerIds": ["sun", "leaf", "heart"]
+        },
+        "cover": {
+          "id": "cover",
+          "kind": "cover",
+          "pages": [
+            {
+              "id": "cover-page-0",
+              "label": "Back cover",
+              "endPaper": false,
+              "locked": false
+            },
+            {
+              "id": "cover-page-1",
+              "label": "Spine",
+              "endPaper": false,
+              "locked": false
+            },
+            {
+              "id": "cover-page-2",
+              "label": "Front cover",
+              "endPaper": false,
+              "locked": false
+            }
+          ],
+          "background": {
+            "type": "color",
+            "color": "#2f4b3f",
+            "opacity": 1
+          },
+          "elements": [
+            {
+              "id": "cover-photo-frame-0",
+              "x": 181.22,
+              "y": 24.15,
+              "w": 143.56,
+              "h": 203.7,
+              "rotation": 0,
+              "z": 0,
+              "locked": false,
+              "opacity": 1,
+              "accentSlot": null,
+              "templateSlot": null,
+              "templateSlotLabel": null,
+              "customerEditable": true,
+              "templatePhotoSlot": null,
+              "templateTextSlot": null,
+              "type": "photo-frame",
+              "photoId": "p3",
+              "crop": {
+                "x": 0,
+                "y": 0,
+                "w": 1,
+                "h": 1,
+                "zoom": 1,
+                "panX": 0.5,
+                "panY": 0.5,
+                "straighten": 0,
+                "flipX": false,
+                "flipY": false
+              },
+              "adjustments": {
+                "brightness": 0,
+                "contrast": 0,
+                "saturation": 0,
+                "warmth": 0,
+                "tint": 0,
+                "highlights": 0,
+                "shadows": 0,
+                "sharpness": 0,
+                "vignette": 0,
+                "blackAndWhite": false,
+                "presetId": null
+              },
+              "border": {
+                "widthMm": 0,
+                "color": "#ffffff"
+              },
+              "shadow": false
+            },
+            {
+              "id": "cover-text-0",
+              "x": 188.62,
+              "y": 199.14,
+              "w": 128.76,
+              "h": 13.32,
+              "rotation": 0,
+              "z": 1,
+              "locked": false,
+              "opacity": 1,
+              "accentSlot": null,
+              "templateSlot": null,
+              "templateSlotLabel": null,
+              "customerEditable": true,
+              "templatePhotoSlot": null,
+              "templateTextSlot": null,
+              "type": "text",
+              "content": "Adaptation story",
+              "style": {
+                "fontFamily": "Fraunces",
+                "fontFallbackFamily": null,
+                "fontSizePt": 19.31,
+                "weight": 600,
+                "italic": false,
+                "color": "#fffaf4",
+                "align": "left",
+                "lineHeight": 1.1,
+                "letterSpacingPt": 0,
+                "verticalAlign": "bottom",
+                "textStyle": "title",
+                "shadow": false,
+                "autoFit": false
+              }
+            }
+          ],
+          "locked": false,
+          "spineWidthMm": 10,
+          "templateType": "cover",
+          "repeatable": false,
+          "minRepeats": 0,
+          "maxRepeats": 1,
+          "optional": false
+        },
+        "spreads": [
+          {
+            "id": "spread-1",
+            "kind": "interior",
+            "pages": [
+              {
+                "id": "spread-1-page-0",
+                "label": "End paper",
+                "endPaper": true,
+                "locked": false
+              },
+              {
+                "id": "spread-1-page-1",
+                "label": "Page 2",
+                "endPaper": false,
+                "locked": false
+              }
+            ],
+            "background": {
+              "type": "color",
+              "color": "#fffaf4",
+              "opacity": 1
+            },
+            "elements": [
+              {
+                "id": "photo-left",
+                "x": 5,
+                "y": 5,
+                "w": 117.333,
+                "h": 126.316,
+                "rotation": 0,
+                "z": 0,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "type": "photo-frame",
+                "photoId": "p1",
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 0.6966635263941227,
+                  "h": 1,
+                  "zoom": 1,
+                  "panX": 0.5,
+                  "panY": 0.5,
+                  "straighten": 0,
+                  "flipX": false,
+                  "flipY": false
+                },
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "saturation": 0,
+                  "warmth": 0,
+                  "tint": 0,
+                  "highlights": 0,
+                  "shadows": 0,
+                  "sharpness": 0,
+                  "vignette": 0,
+                  "blackAndWhite": false,
+                  "presetId": null
+                },
+                "border": {
+                  "widthMm": 0,
+                  "color": "#ffffff"
+                },
+                "shadow": false
+              },
+              {
+                "id": "photo-right",
+                "x": 159,
+                "y": 5,
+                "w": 132,
+                "h": 126.316,
+                "rotation": 0,
+                "z": 1,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "type": "photo-frame",
+                "photoId": "p2",
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1,
+                  "zoom": 1,
+                  "panX": 0.5,
+                  "panY": 0.5,
+                  "straighten": 0,
+                  "flipX": false,
+                  "flipY": false
+                },
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "saturation": 0,
+                  "warmth": 0,
+                  "tint": 0,
+                  "highlights": 0,
+                  "shadows": 0,
+                  "sharpness": 0,
+                  "vignette": 0,
+                  "blackAndWhite": false,
+                  "presetId": null
+                },
+                "border": {
+                  "widthMm": 0,
+                  "color": "#ffffff"
+                },
+                "shadow": false
+              },
+              {
+                "id": "caption",
+                "x": 16,
+                "y": 181.877,
+                "w": 80.667,
+                "h": 14.667,
+                "rotation": 0,
+                "z": 2,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "type": "text",
+                "content": "A stable caption",
+                "style": {
+                  "fontFamily": "Manrope",
+                  "fontFallbackFamily": null,
+                  "fontSizePt": 10.54,
+                  "weight": 500,
+                  "italic": false,
+                  "color": "#1f2937",
+                  "align": "left",
+                  "lineHeight": 1.25,
+                  "letterSpacingPt": 0.44,
+                  "verticalAlign": "top",
+                  "textStyle": "body",
+                  "shadow": false,
+                  "autoFit": false
+                }
+              }
+            ],
+            "locked": false,
+            "templateType": "interior",
+            "repeatable": false,
+            "minRepeats": 0,
+            "maxRepeats": 1,
+            "optional": false
+          },
+          {
+            "id": "spread-2",
+            "kind": "interior",
+            "pages": [
+              {
+                "id": "spread-2-page-0",
+                "label": "Page 1",
+                "endPaper": false,
+                "locked": false
+              },
+              {
+                "id": "spread-2-page-1",
+                "label": "End paper",
+                "endPaper": true,
+                "locked": false
+              }
+            ],
+            "background": {
+              "type": "color",
+              "color": "#fffaf4",
+              "opacity": 1
+            },
+            "elements": [
+              {
+                "id": "spread-2-photo-frame-0",
+                "x": 5,
+                "y": 5,
+                "w": 135.667,
+                "h": 200,
+                "rotation": 0,
+                "z": 0,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "type": "photo-frame",
+                "photoId": "p2",
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1,
+                  "zoom": 1,
+                  "panX": 0.5,
+                  "panY": 0.5,
+                  "straighten": 0,
+                  "flipX": false,
+                  "flipY": false
+                },
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "saturation": 0,
+                  "warmth": 0,
+                  "tint": 0,
+                  "highlights": 0,
+                  "shadows": 0,
+                  "sharpness": 0,
+                  "vignette": 0,
+                  "blackAndWhite": false,
+                  "presetId": null
+                },
+                "border": {
+                  "widthMm": 0,
+                  "color": "#ffffff"
+                },
+                "shadow": false
+              }
+            ],
+            "locked": false,
+            "templateType": "interior",
+            "repeatable": false,
+            "minRepeats": 0,
+            "maxRepeats": 1,
+            "optional": false
+          }
+        ],
+        "assets": {
+          "p1": {
+            "photoId": "p1",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1600,
+            "heightPx": 1200,
+            "dpi": 300,
+            "faceBoxes": [
+              {
+                "x": 0.04,
+                "y": 0.35,
+                "w": 0.18,
+                "h": 0.28
+              }
+            ]
+          },
+          "p2": {
+            "photoId": "p2",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1200,
+            "heightPx": 1600,
+            "dpi": 300,
+            "faceBoxes": [
+              {
+                "x": 0.42,
+                "y": 0.25,
+                "w": 0.16,
+                "h": 0.24
+              }
+            ]
+          },
+          "p3": {
+            "photoId": "p3",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1600,
+            "heightPx": 1200,
+            "dpi": 300
+          },
+          "p4": {
+            "photoId": "p4",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1200,
+            "heightPx": 1600,
+            "dpi": 300
+          }
+        },
+        "milestones": [],
+        "createdAt": "2026-12-18T00:00:00.000Z",
+        "updatedAt": "2026-12-18T00:00:00.000Z"
+      },
+      "report": {
+        "version": 1,
+        "status": "adapted",
+        "tier": "constraint",
+        "deterministic": true,
+        "source": {
+          "key": "20x20",
+          "label": "20 × 20 cm",
+          "binding": "hardcover",
+          "cover": "softcover",
+          "pageCount": 4,
+          "trimWidthMm": 200,
+          "trimHeightMm": 200,
+          "safeMm": 5,
+          "gutterMm": 10,
+          "spineWidthMm": 10
+        },
+        "target": {
+          "key": "a5",
+          "label": "A5 portrait",
+          "binding": "hardcover",
+          "cover": "softcover",
+          "pageCount": 4,
+          "trimWidthMm": 148,
+          "trimHeightMm": 210,
+          "safeMm": 5,
+          "gutterMm": 10,
+          "spineWidthMm": 10
+        },
+        "selectedLayoutIds": [],
+        "metrics": {
+          "aspectDelta": 0.3499,
+          "scaleX": 0.7333,
+          "scaleY": 1.0526,
+          "uniformScale": null,
+          "typographyScale": 0.8786,
+          "safeMarginMm": 5,
+          "marginDeltaMm": 0,
+          "spineDeltaMm": 0,
+          "spreadWideFrames": 0,
+          "faceCount": 3,
+          "faceSafeCount": 3,
+          "cropsAdjusted": 1,
+          "constraintViolations": 0
+        },
+        "quality": {
+          "score": 100,
+          "label": "excellent",
+          "errors": 0,
+          "warnings": 0,
+          "info": 0
+        },
+        "issues": [],
+        "elements": [
+          {
+            "elementId": "photo-left",
+            "spreadId": "spread-1",
+            "type": "photo-frame",
+            "action": "scaled",
+            "before": {
+              "x": 5,
+              "y": 5,
+              "w": 160,
+              "h": 120
+            },
+            "after": {
+              "x": 5,
+              "y": 5,
+              "w": 117.333,
+              "h": 126.316
+            },
+            "scaleX": 0.7333,
+            "scaleY": 1.0526,
+            "fontSizeScale": 0.8786,
+            "constraintsSatisfied": true,
+            "cropAdjusted": true,
+            "faceSafe": true,
+            "issues": []
+          },
+          {
+            "elementId": "photo-right",
+            "spreadId": "spread-1",
+            "type": "photo-frame",
+            "action": "scaled",
+            "before": {
+              "x": 215,
+              "y": 5,
+              "w": 180,
+              "h": 120
+            },
+            "after": {
+              "x": 159,
+              "y": 5,
+              "w": 132,
+              "h": 126.316
+            },
+            "scaleX": 0.7333,
+            "scaleY": 1.0526,
+            "fontSizeScale": 0.8786,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": true,
+            "issues": []
+          },
+          {
+            "elementId": "caption",
+            "spreadId": "spread-1",
+            "type": "text",
+            "action": "scaled",
+            "before": {
+              "x": 20,
+              "y": 170,
+              "w": 110,
+              "h": 20
+            },
+            "after": {
+              "x": 16,
+              "y": 181.877,
+              "w": 80.667,
+              "h": 14.667
+            },
+            "scaleX": 0.7333,
+            "scaleY": 0.7333,
+            "fontSizeScale": 0.8786,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": null,
+            "issues": []
+          },
+          {
+            "elementId": "spread-2-photo-frame-0",
+            "spreadId": "spread-2",
+            "type": "photo-frame",
+            "action": "scaled",
+            "before": {
+              "x": 5,
+              "y": 5,
+              "w": 185,
+              "h": 190
+            },
+            "after": {
+              "x": 5,
+              "y": 5,
+              "w": 135.667,
+              "h": 200
+            },
+            "scaleX": 0.7333,
+            "scaleY": 1.0526,
+            "fontSizeScale": 0.8786,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": true,
+            "issues": []
+          },
+          {
+            "elementId": "cover-photo-frame-0",
+            "spreadId": "cover",
+            "type": "photo-frame",
+            "action": "scaled",
+            "before": {
+              "x": 234,
+              "y": 24,
+              "w": 194,
+              "h": 194
+            },
+            "after": {
+              "x": 181.22,
+              "y": 24.15,
+              "w": 143.56,
+              "h": 203.7
+            },
+            "scaleX": 0.74,
+            "scaleY": 1.05,
+            "fontSizeScale": 0.8778,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": null,
+            "issues": []
+          },
+          {
+            "elementId": "cover-text-0",
+            "spreadId": "cover",
+            "type": "text",
+            "action": "scaled",
+            "before": {
+              "x": 244,
+              "y": 188,
+              "w": 174,
+              "h": 18
+            },
+            "after": {
+              "x": 188.62,
+              "y": 199.14,
+              "w": 128.76,
+              "h": 13.32
+            },
+            "scaleX": 0.74,
+            "scaleY": 0.74,
+            "fontSizeScale": 0.8778,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": null,
+            "issues": []
+          }
+        ]
+      }
+    },
+    "relayout-a5": {
+      "document": {
+        "schemaVersion": 4,
+        "id": "document-adaptation-sample",
+        "projectId": "adapt-test",
+        "revision": 0,
+        "product": {
+          "size": "a5",
+          "binding": "hardcover",
+          "coverType": "softcover",
+          "pageCount": 4,
+          "paper": "Matte 170 gsm",
+          "trimWidthMm": 148,
+          "trimHeightMm": 210,
+          "bleedMm": 3,
+          "safeMm": 5,
+          "gutterMm": 10,
+          "sizeLabel": "A5 portrait",
+          "coverTurnInMm": 18,
+          "boardOverhangMm": 18,
+          "spineWidthMm": 10,
+          "priceFactor": 0.9,
+          "bindingLimits": {
+            "layflat": {
+              "minPages": 20,
+              "maxPages": 120,
+              "pageStep": 2
+            },
+            "hardcover": {
+              "minPages": 24,
+              "maxPages": 200,
+              "pageStep": 2
+            },
+            "wireo": {
+              "minPages": 20,
+              "maxPages": 120,
+              "pageStep": 1
+            }
+          }
+        },
+        "theme": {
+          "id": "minimal",
+          "accentColors": ["#b85c38", "#2f4b3f", "#e7d8c9"],
+          "fontPairing": {
+            "display": "Fraunces",
+            "body": "Manrope",
+            "ethiopic": "Noto Sans Ethiopic"
+          },
+          "background": {
+            "type": "color",
+            "color": "#fffaf4",
+            "opacity": 1
+          },
+          "textStyles": {
+            "title": {
+              "fontSizePt": 30,
+              "weight": 600,
+              "color": "#2f2a27",
+              "lineHeight": 1.05
+            },
+            "subtitle": {
+              "fontSizePt": 15,
+              "weight": 500,
+              "color": "#6b5f56",
+              "letterSpacingPt": 1.2
+            },
+            "body": {
+              "fontSizePt": 11,
+              "weight": 400,
+              "color": "#3c3530",
+              "lineHeight": 1.45
+            },
+            "caption": {
+              "fontSizePt": 8,
+              "weight": 500,
+              "color": "#7a6d63",
+              "letterSpacingPt": 0.8
+            }
+          },
+          "stickerIds": ["sun", "leaf", "heart"]
+        },
+        "cover": {
+          "id": "cover",
+          "kind": "cover",
+          "pages": [
+            {
+              "id": "cover-page-0",
+              "label": "Back cover",
+              "endPaper": false,
+              "locked": false
+            },
+            {
+              "id": "cover-page-1",
+              "label": "Spine",
+              "endPaper": false,
+              "locked": false
+            },
+            {
+              "id": "cover-page-2",
+              "label": "Front cover",
+              "endPaper": false,
+              "locked": false
+            }
+          ],
+          "background": {
+            "type": "color",
+            "color": "#2f4b3f",
+            "opacity": 1
+          },
+          "elements": [
+            {
+              "id": "cover-photo-frame-0",
+              "x": 181.22,
+              "y": 24.15,
+              "w": 143.56,
+              "h": 203.7,
+              "rotation": 0,
+              "z": 0,
+              "locked": false,
+              "opacity": 1,
+              "accentSlot": null,
+              "templateSlot": null,
+              "templateSlotLabel": null,
+              "customerEditable": true,
+              "templatePhotoSlot": null,
+              "templateTextSlot": null,
+              "type": "photo-frame",
+              "photoId": "p3",
+              "crop": {
+                "x": 0,
+                "y": 0,
+                "w": 1,
+                "h": 1,
+                "zoom": 1,
+                "panX": 0.5,
+                "panY": 0.5,
+                "straighten": 0,
+                "flipX": false,
+                "flipY": false
+              },
+              "adjustments": {
+                "brightness": 0,
+                "contrast": 0,
+                "saturation": 0,
+                "warmth": 0,
+                "tint": 0,
+                "highlights": 0,
+                "shadows": 0,
+                "sharpness": 0,
+                "vignette": 0,
+                "blackAndWhite": false,
+                "presetId": null
+              },
+              "border": {
+                "widthMm": 0,
+                "color": "#ffffff"
+              },
+              "shadow": false
+            },
+            {
+              "id": "cover-text-0",
+              "x": 188.62,
+              "y": 199.14,
+              "w": 128.76,
+              "h": 13.32,
+              "rotation": 0,
+              "z": 1,
+              "locked": false,
+              "opacity": 1,
+              "accentSlot": null,
+              "templateSlot": null,
+              "templateSlotLabel": null,
+              "customerEditable": true,
+              "templatePhotoSlot": null,
+              "templateTextSlot": null,
+              "type": "text",
+              "content": "Adaptation story",
+              "style": {
+                "fontFamily": "Fraunces",
+                "fontFallbackFamily": null,
+                "fontSizePt": 19.31,
+                "weight": 600,
+                "italic": false,
+                "color": "#fffaf4",
+                "align": "left",
+                "lineHeight": 1.1,
+                "letterSpacingPt": 0,
+                "verticalAlign": "bottom",
+                "textStyle": "title",
+                "shadow": false,
+                "autoFit": false
+              }
+            }
+          ],
+          "locked": false,
+          "spineWidthMm": 10,
+          "templateType": "cover",
+          "repeatable": false,
+          "minRepeats": 0,
+          "maxRepeats": 1,
+          "optional": false
+        },
+        "spreads": [
+          {
+            "id": "spread-1",
+            "kind": "interior",
+            "pages": [
+              {
+                "id": "spread-1-page-0",
+                "label": "End paper",
+                "endPaper": true,
+                "locked": false
+              },
+              {
+                "id": "spread-1-page-1",
+                "label": "Page 2",
+                "endPaper": false,
+                "locked": false
+              }
+            ],
+            "background": {
+              "type": "color",
+              "color": "#fffaf4",
+              "opacity": 1
+            },
+            "elements": [
+              {
+                "id": "photo-left",
+                "x": 15.01,
+                "y": 17,
+                "w": 130.416,
+                "h": 176,
+                "rotation": 0,
+                "z": 0,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "type": "photo-frame",
+                "photoId": "p1",
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 0.5557500000000001,
+                  "h": 1,
+                  "zoom": 1,
+                  "panX": 0.5,
+                  "panY": 0.5,
+                  "straighten": 0,
+                  "flipX": false,
+                  "flipY": false
+                },
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "saturation": 0,
+                  "warmth": 0,
+                  "tint": 0,
+                  "highlights": 0,
+                  "shadows": 0,
+                  "sharpness": 0,
+                  "vignette": 0,
+                  "blackAndWhite": false,
+                  "presetId": null
+                },
+                "border": {
+                  "widthMm": 0,
+                  "color": "#ffffff"
+                },
+                "shadow": false
+              },
+              {
+                "id": "photo-right",
+                "x": 145.782,
+                "y": 17,
+                "w": 140,
+                "h": 176,
+                "rotation": 0,
+                "z": 1,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "resizeConstraints": {
+                  "minWidthMm": 140,
+                  "preserveAspectRatio": false,
+                  "allowScale": true,
+                  "allowRelayout": true,
+                  "anchor": "center"
+                },
+                "type": "photo-frame",
+                "photoId": "p2",
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1,
+                  "zoom": 1,
+                  "panX": 0.5,
+                  "panY": 0.5,
+                  "straighten": 0,
+                  "flipX": false,
+                  "flipY": false
+                },
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "saturation": 0,
+                  "warmth": 0,
+                  "tint": 0,
+                  "highlights": 0,
+                  "shadows": 0,
+                  "sharpness": 0,
+                  "vignette": 0,
+                  "blackAndWhite": false,
+                  "presetId": null
+                },
+                "border": {
+                  "widthMm": 0,
+                  "color": "#ffffff"
+                },
+                "shadow": false
+              },
+              {
+                "id": "caption",
+                "x": 16,
+                "y": 181.877,
+                "w": 80.667,
+                "h": 14.667,
+                "rotation": 0,
+                "z": 2,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "type": "text",
+                "content": "A stable caption",
+                "style": {
+                  "fontFamily": "Manrope",
+                  "fontFallbackFamily": null,
+                  "fontSizePt": 10.54,
+                  "weight": 500,
+                  "italic": false,
+                  "color": "#1f2937",
+                  "align": "left",
+                  "lineHeight": 1.25,
+                  "letterSpacingPt": 0.44,
+                  "verticalAlign": "top",
+                  "textStyle": "body",
+                  "shadow": false,
+                  "autoFit": false
+                }
+              }
+            ],
+            "locked": false,
+            "layoutId": "spread-2-1",
+            "templateType": "interior",
+            "repeatable": false,
+            "minRepeats": 0,
+            "maxRepeats": 1,
+            "optional": false
+          },
+          {
+            "id": "spread-2",
+            "kind": "interior",
+            "pages": [
+              {
+                "id": "spread-2-page-0",
+                "label": "Page 1",
+                "endPaper": false,
+                "locked": false
+              },
+              {
+                "id": "spread-2-page-1",
+                "label": "End paper",
+                "endPaper": true,
+                "locked": false
+              }
+            ],
+            "background": {
+              "type": "color",
+              "color": "#fffaf4",
+              "opacity": 1
+            },
+            "elements": [
+              {
+                "id": "spread-2-photo-frame-0",
+                "x": 5,
+                "y": 5,
+                "w": 177.32,
+                "h": 200,
+                "rotation": 0,
+                "z": 0,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "type": "photo-frame",
+                "photoId": "p2",
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1,
+                  "zoom": 1,
+                  "panX": 0.5,
+                  "panY": 0.5,
+                  "straighten": 0,
+                  "flipX": false,
+                  "flipY": false
+                },
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "saturation": 0,
+                  "warmth": 0,
+                  "tint": 0,
+                  "highlights": 0,
+                  "shadows": 0,
+                  "sharpness": 0,
+                  "vignette": 0,
+                  "blackAndWhite": false,
+                  "presetId": null
+                },
+                "border": {
+                  "widthMm": 0,
+                  "color": "#ffffff"
+                },
+                "shadow": false
+              }
+            ],
+            "locked": false,
+            "layoutId": "spread-1-5",
+            "templateType": "interior",
+            "repeatable": false,
+            "minRepeats": 0,
+            "maxRepeats": 1,
+            "optional": false
+          }
+        ],
+        "assets": {
+          "p1": {
+            "photoId": "p1",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1600,
+            "heightPx": 1200,
+            "dpi": 300,
+            "faceBoxes": [
+              {
+                "x": 0.04,
+                "y": 0.35,
+                "w": 0.18,
+                "h": 0.28
+              }
+            ]
+          },
+          "p2": {
+            "photoId": "p2",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1200,
+            "heightPx": 1600,
+            "dpi": 300,
+            "faceBoxes": [
+              {
+                "x": 0.42,
+                "y": 0.25,
+                "w": 0.16,
+                "h": 0.24
+              }
+            ]
+          },
+          "p3": {
+            "photoId": "p3",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1600,
+            "heightPx": 1200,
+            "dpi": 300
+          },
+          "p4": {
+            "photoId": "p4",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1200,
+            "heightPx": 1600,
+            "dpi": 300
+          }
+        },
+        "milestones": [],
+        "createdAt": "2026-12-18T00:00:00.000Z",
+        "updatedAt": "2026-12-18T00:00:00.000Z"
+      },
+      "report": {
+        "version": 1,
+        "status": "adapted",
+        "tier": "relayout",
+        "deterministic": true,
+        "source": {
+          "key": "20x20",
+          "label": "20 × 20 cm",
+          "binding": "hardcover",
+          "cover": "softcover",
+          "pageCount": 4,
+          "trimWidthMm": 200,
+          "trimHeightMm": 200,
+          "safeMm": 5,
+          "gutterMm": 10,
+          "spineWidthMm": 10
+        },
+        "target": {
+          "key": "a5",
+          "label": "A5 portrait",
+          "binding": "hardcover",
+          "cover": "softcover",
+          "pageCount": 4,
+          "trimWidthMm": 148,
+          "trimHeightMm": 210,
+          "safeMm": 5,
+          "gutterMm": 10,
+          "spineWidthMm": 10
+        },
+        "selectedLayoutIds": ["spread-2-1", "spread-1-5"],
+        "metrics": {
+          "aspectDelta": 0.3499,
+          "scaleX": 0.7333,
+          "scaleY": 1.0526,
+          "uniformScale": null,
+          "typographyScale": 0.8786,
+          "safeMarginMm": 5,
+          "marginDeltaMm": 0,
+          "spineDeltaMm": 0,
+          "spreadWideFrames": 0,
+          "faceCount": 3,
+          "faceSafeCount": 3,
+          "cropsAdjusted": 1,
+          "constraintViolations": 0
+        },
+        "quality": {
+          "score": 100,
+          "label": "excellent",
+          "errors": 0,
+          "warnings": 0,
+          "info": 2
+        },
+        "issues": [
+          {
+            "code": "constraint-clamped",
+            "severity": "info",
+            "path": "spread-1.elements.photo-right",
+            "message": "photo-right was adjusted to satisfy its resize constraints.",
+            "elementId": "photo-right",
+            "spreadId": "spread-1"
+          },
+          {
+            "code": "relayout-applied",
+            "severity": "info",
+            "path": "spreads",
+            "message": "Re-layout applied: 1 element constraint(s) required a library layout."
+          }
+        ],
+        "elements": [
+          {
+            "elementId": "photo-left",
+            "spreadId": "spread-1",
+            "type": "photo-frame",
+            "action": "relaid-out",
+            "before": {
+              "x": 5,
+              "y": 5,
+              "w": 160,
+              "h": 120
+            },
+            "after": {
+              "x": 15.01,
+              "y": 17,
+              "w": 130.416,
+              "h": 176
+            },
+            "scaleX": 0.8151,
+            "scaleY": 1.4667,
+            "fontSizeScale": 0.8786,
+            "constraintsSatisfied": true,
+            "cropAdjusted": true,
+            "faceSafe": true,
+            "issues": []
+          },
+          {
+            "elementId": "photo-right",
+            "spreadId": "spread-1",
+            "type": "photo-frame",
+            "action": "relaid-out",
+            "before": {
+              "x": 300,
+              "y": 20,
+              "w": 80,
+              "h": 100
+            },
+            "after": {
+              "x": 145.782,
+              "y": 17,
+              "w": 140,
+              "h": 176
+            },
+            "scaleX": 1.75,
+            "scaleY": 1.76,
+            "fontSizeScale": 0.8786,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": true,
+            "issues": [
+              {
+                "code": "constraint-clamped",
+                "severity": "info",
+                "path": "spread-1.elements.photo-right",
+                "message": "photo-right was adjusted to satisfy its resize constraints.",
+                "elementId": "photo-right",
+                "spreadId": "spread-1"
+              }
+            ]
+          },
+          {
+            "elementId": "caption",
+            "spreadId": "spread-1",
+            "type": "text",
+            "action": "relaid-out",
+            "before": {
+              "x": 20,
+              "y": 170,
+              "w": 110,
+              "h": 20
+            },
+            "after": {
+              "x": 16,
+              "y": 181.877,
+              "w": 80.667,
+              "h": 14.667
+            },
+            "scaleX": 0.7333,
+            "scaleY": 0.7333,
+            "fontSizeScale": 0.8786,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": null,
+            "issues": []
+          },
+          {
+            "elementId": "spread-2-photo-frame-0",
+            "spreadId": "spread-2",
+            "type": "photo-frame",
+            "action": "relaid-out",
+            "before": {
+              "x": 5,
+              "y": 5,
+              "w": 185,
+              "h": 190
+            },
+            "after": {
+              "x": 5,
+              "y": 5,
+              "w": 177.32,
+              "h": 200
+            },
+            "scaleX": 0.9585,
+            "scaleY": 1.0526,
+            "fontSizeScale": 0.8786,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": true,
+            "issues": []
+          },
+          {
+            "elementId": "cover-photo-frame-0",
+            "spreadId": "cover",
+            "type": "photo-frame",
+            "action": "scaled",
+            "before": {
+              "x": 234,
+              "y": 24,
+              "w": 194,
+              "h": 194
+            },
+            "after": {
+              "x": 181.22,
+              "y": 24.15,
+              "w": 143.56,
+              "h": 203.7
+            },
+            "scaleX": 0.74,
+            "scaleY": 1.05,
+            "fontSizeScale": 0.8778,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": null,
+            "issues": []
+          },
+          {
+            "elementId": "cover-text-0",
+            "spreadId": "cover",
+            "type": "text",
+            "action": "scaled",
+            "before": {
+              "x": 244,
+              "y": 188,
+              "w": 174,
+              "h": 18
+            },
+            "after": {
+              "x": 188.62,
+              "y": 199.14,
+              "w": 128.76,
+              "h": 13.32
+            },
+            "scaleX": 0.74,
+            "scaleY": 0.74,
+            "fontSizeScale": 0.8778,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": null,
+            "issues": []
+          }
+        ]
+      }
+    },
+    "cover-spine-26mm": {
+      "document": {
+        "schemaVersion": 4,
+        "id": "document-adaptation-sample",
+        "projectId": "adapt-test",
+        "revision": 0,
+        "product": {
+          "size": "27x27",
+          "binding": "hardcover",
+          "coverType": "softcover",
+          "pageCount": 4,
+          "paper": "Matte 170 gsm",
+          "trimWidthMm": 270,
+          "trimHeightMm": 270,
+          "bleedMm": 3,
+          "safeMm": 5,
+          "gutterMm": 10,
+          "sizeLabel": "27 × 27 cm",
+          "coverTurnInMm": 18,
+          "boardOverhangMm": 18,
+          "spineWidthMm": 26,
+          "priceFactor": 1.35,
+          "bindingLimits": {
+            "layflat": {
+              "minPages": 20,
+              "maxPages": 120,
+              "pageStep": 2
+            },
+            "hardcover": {
+              "minPages": 24,
+              "maxPages": 200,
+              "pageStep": 2
+            },
+            "wireo": {
+              "minPages": 20,
+              "maxPages": 120,
+              "pageStep": 1
+            }
+          }
+        },
+        "theme": {
+          "id": "minimal",
+          "accentColors": ["#b85c38", "#2f4b3f", "#e7d8c9"],
+          "fontPairing": {
+            "display": "Fraunces",
+            "body": "Manrope",
+            "ethiopic": "Noto Sans Ethiopic"
+          },
+          "background": {
+            "type": "color",
+            "color": "#fffaf4",
+            "opacity": 1
+          },
+          "textStyles": {
+            "title": {
+              "fontSizePt": 30,
+              "weight": 600,
+              "color": "#2f2a27",
+              "lineHeight": 1.05
+            },
+            "subtitle": {
+              "fontSizePt": 15,
+              "weight": 500,
+              "color": "#6b5f56",
+              "letterSpacingPt": 1.2
+            },
+            "body": {
+              "fontSizePt": 11,
+              "weight": 400,
+              "color": "#3c3530",
+              "lineHeight": 1.45
+            },
+            "caption": {
+              "fontSizePt": 8,
+              "weight": 500,
+              "color": "#7a6d63",
+              "letterSpacingPt": 0.8
+            }
+          },
+          "stickerIds": ["sun", "leaf", "heart"]
+        },
+        "cover": {
+          "id": "cover",
+          "kind": "cover",
+          "pages": [
+            {
+              "id": "cover-page-0",
+              "label": "Back cover",
+              "endPaper": false,
+              "locked": false
+            },
+            {
+              "id": "cover-page-1",
+              "label": "Spine",
+              "endPaper": false,
+              "locked": false
+            },
+            {
+              "id": "cover-page-2",
+              "label": "Front cover",
+              "endPaper": false,
+              "locked": false
+            }
+          ],
+          "background": {
+            "type": "color",
+            "color": "#2f4b3f",
+            "opacity": 1
+          },
+          "elements": [
+            {
+              "id": "cover-photo-frame-0",
+              "x": 321.05,
+              "y": 25.05,
+              "w": 261.9,
+              "h": 261.9,
+              "rotation": 0,
+              "z": 0,
+              "locked": false,
+              "opacity": 1,
+              "accentSlot": null,
+              "templateSlot": null,
+              "templateSlotLabel": null,
+              "customerEditable": true,
+              "templatePhotoSlot": null,
+              "templateTextSlot": null,
+              "type": "photo-frame",
+              "photoId": "p3",
+              "crop": {
+                "x": 0,
+                "y": 0,
+                "w": 1,
+                "h": 1,
+                "zoom": 1,
+                "panX": 0.5,
+                "panY": 0.5,
+                "straighten": 0,
+                "flipX": false,
+                "flipY": false
+              },
+              "adjustments": {
+                "brightness": 0,
+                "contrast": 0,
+                "saturation": 0,
+                "warmth": 0,
+                "tint": 0,
+                "highlights": 0,
+                "shadows": 0,
+                "sharpness": 0,
+                "vignette": 0,
+                "blackAndWhite": false,
+                "presetId": null
+              },
+              "border": {
+                "widthMm": 0,
+                "color": "#ffffff"
+              },
+              "shadow": false
+            },
+            {
+              "id": "cover-text-0",
+              "x": 334.55,
+              "y": 246.45,
+              "w": 234.9,
+              "h": 24.3,
+              "rotation": 0,
+              "z": 1,
+              "locked": false,
+              "opacity": 1,
+              "accentSlot": null,
+              "templateSlot": null,
+              "templateSlotLabel": null,
+              "customerEditable": true,
+              "templatePhotoSlot": null,
+              "templateTextSlot": null,
+              "type": "text",
+              "content": "Adaptation story",
+              "style": {
+                "fontFamily": "Fraunces",
+                "fontFallbackFamily": null,
+                "fontSizePt": 29.02,
+                "weight": 600,
+                "italic": false,
+                "color": "#fffaf4",
+                "align": "left",
+                "lineHeight": 1.1,
+                "letterSpacingPt": 0,
+                "verticalAlign": "bottom",
+                "textStyle": "title",
+                "shadow": false,
+                "autoFit": false
+              }
+            }
+          ],
+          "locked": false,
+          "spineWidthMm": 26,
+          "templateType": "cover",
+          "repeatable": false,
+          "minRepeats": 0,
+          "maxRepeats": 1,
+          "optional": false
+        },
+        "spreads": [
+          {
+            "id": "spread-1",
+            "kind": "interior",
+            "pages": [
+              {
+                "id": "spread-1-page-0",
+                "label": "End paper",
+                "endPaper": true,
+                "locked": false
+              },
+              {
+                "id": "spread-1-page-1",
+                "label": "Page 2",
+                "endPaper": false,
+                "locked": false
+              }
+            ],
+            "background": {
+              "type": "color",
+              "color": "#fffaf4",
+              "opacity": 1
+            },
+            "elements": [
+              {
+                "id": "photo-left",
+                "x": 5,
+                "y": 5.897,
+                "w": 217.436,
+                "h": 163.077,
+                "rotation": 0,
+                "z": 0,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "type": "photo-frame",
+                "photoId": "p1",
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1,
+                  "zoom": 1,
+                  "panX": 0.5,
+                  "panY": 0.5,
+                  "straighten": 0,
+                  "flipX": false,
+                  "flipY": false
+                },
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "saturation": 0,
+                  "warmth": 0,
+                  "tint": 0,
+                  "highlights": 0,
+                  "shadows": 0,
+                  "sharpness": 0,
+                  "vignette": 0,
+                  "blackAndWhite": false,
+                  "presetId": null
+                },
+                "border": {
+                  "widthMm": 0,
+                  "color": "#ffffff"
+                },
+                "shadow": false
+              },
+              {
+                "id": "photo-right",
+                "x": 290.385,
+                "y": 5.897,
+                "w": 244.615,
+                "h": 163.077,
+                "rotation": 0,
+                "z": 1,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "type": "photo-frame",
+                "photoId": "p2",
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1,
+                  "zoom": 1,
+                  "panX": 0.5,
+                  "panY": 0.5,
+                  "straighten": 0,
+                  "flipX": false,
+                  "flipY": false
+                },
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "saturation": 0,
+                  "warmth": 0,
+                  "tint": 0,
+                  "highlights": 0,
+                  "shadows": 0,
+                  "sharpness": 0,
+                  "vignette": 0,
+                  "blackAndWhite": false,
+                  "presetId": null
+                },
+                "border": {
+                  "widthMm": 0,
+                  "color": "#ffffff"
+                },
+                "shadow": false
+              },
+              {
+                "id": "caption",
+                "x": 25.385,
+                "y": 230.128,
+                "w": 149.487,
+                "h": 27.179,
+                "rotation": 0,
+                "z": 2,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "type": "text",
+                "content": "A stable caption",
+                "style": {
+                  "fontFamily": "Manrope",
+                  "fontFallbackFamily": null,
+                  "fontSizePt": 16.31,
+                  "weight": 500,
+                  "italic": false,
+                  "color": "#1f2937",
+                  "align": "left",
+                  "lineHeight": 1.25,
+                  "letterSpacingPt": 0.68,
+                  "verticalAlign": "top",
+                  "textStyle": "body",
+                  "shadow": false,
+                  "autoFit": false
+                }
+              }
+            ],
+            "locked": false,
+            "templateType": "interior",
+            "repeatable": false,
+            "minRepeats": 0,
+            "maxRepeats": 1,
+            "optional": false
+          },
+          {
+            "id": "spread-2",
+            "kind": "interior",
+            "pages": [
+              {
+                "id": "spread-2-page-0",
+                "label": "Page 1",
+                "endPaper": false,
+                "locked": false
+              },
+              {
+                "id": "spread-2-page-1",
+                "label": "End paper",
+                "endPaper": true,
+                "locked": false
+              }
+            ],
+            "background": {
+              "type": "color",
+              "color": "#fffaf4",
+              "opacity": 1
+            },
+            "elements": [
+              {
+                "id": "spread-2-photo-frame-0",
+                "x": 5,
+                "y": 5.897,
+                "w": 251.41,
+                "h": 258.205,
+                "rotation": 0,
+                "z": 0,
+                "locked": false,
+                "opacity": 1,
+                "accentSlot": null,
+                "templateSlot": null,
+                "templateSlotLabel": null,
+                "customerEditable": true,
+                "templatePhotoSlot": null,
+                "templateTextSlot": null,
+                "type": "photo-frame",
+                "photoId": "p2",
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1,
+                  "zoom": 1,
+                  "panX": 0.5,
+                  "panY": 0.5,
+                  "straighten": 0,
+                  "flipX": false,
+                  "flipY": false
+                },
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "saturation": 0,
+                  "warmth": 0,
+                  "tint": 0,
+                  "highlights": 0,
+                  "shadows": 0,
+                  "sharpness": 0,
+                  "vignette": 0,
+                  "blackAndWhite": false,
+                  "presetId": null
+                },
+                "border": {
+                  "widthMm": 0,
+                  "color": "#ffffff"
+                },
+                "shadow": false
+              }
+            ],
+            "locked": false,
+            "templateType": "interior",
+            "repeatable": false,
+            "minRepeats": 0,
+            "maxRepeats": 1,
+            "optional": false
+          }
+        ],
+        "assets": {
+          "p1": {
+            "photoId": "p1",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1600,
+            "heightPx": 1200,
+            "dpi": 300,
+            "faceBoxes": [
+              {
+                "x": 0.04,
+                "y": 0.35,
+                "w": 0.18,
+                "h": 0.28
+              }
+            ]
+          },
+          "p2": {
+            "photoId": "p2",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1200,
+            "heightPx": 1600,
+            "dpi": 300,
+            "faceBoxes": [
+              {
+                "x": 0.42,
+                "y": 0.25,
+                "w": 0.16,
+                "h": 0.24
+              }
+            ]
+          },
+          "p3": {
+            "photoId": "p3",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1600,
+            "heightPx": 1200,
+            "dpi": 300
+          },
+          "p4": {
+            "photoId": "p4",
+            "originalKey": "",
+            "editKey": "",
+            "widthPx": 1200,
+            "heightPx": 1600,
+            "dpi": 300
+          }
+        },
+        "milestones": [],
+        "createdAt": "2026-12-18T00:00:00.000Z",
+        "updatedAt": "2026-12-18T00:00:00.000Z"
+      },
+      "report": {
+        "version": 1,
+        "status": "adapted",
+        "tier": "uniform",
+        "deterministic": true,
+        "source": {
+          "key": "20x20",
+          "label": "20 × 20 cm",
+          "binding": "hardcover",
+          "cover": "softcover",
+          "pageCount": 4,
+          "trimWidthMm": 200,
+          "trimHeightMm": 200,
+          "safeMm": 5,
+          "gutterMm": 10,
+          "spineWidthMm": 10
+        },
+        "target": {
+          "key": "27x27",
+          "label": "27 × 27 cm",
+          "binding": "hardcover",
+          "cover": "softcover",
+          "pageCount": 4,
+          "trimWidthMm": 270,
+          "trimHeightMm": 270,
+          "safeMm": 5,
+          "gutterMm": 10,
+          "spineWidthMm": 26
+        },
+        "selectedLayoutIds": [],
+        "metrics": {
+          "aspectDelta": 0,
+          "scaleX": 1.359,
+          "scaleY": 1.3684,
+          "uniformScale": 1.359,
+          "typographyScale": 1.3637,
+          "safeMarginMm": 5,
+          "marginDeltaMm": 0,
+          "spineDeltaMm": 16,
+          "spreadWideFrames": 0,
+          "faceCount": 3,
+          "faceSafeCount": 3,
+          "cropsAdjusted": 0,
+          "constraintViolations": 0
+        },
+        "quality": {
+          "score": 100,
+          "label": "excellent",
+          "errors": 0,
+          "warnings": 0,
+          "info": 1
+        },
+        "issues": [
+          {
+            "code": "cover-spine-adapted",
+            "severity": "info",
+            "path": "cover.spineWidthMm",
+            "message": "Cover spine adapted from 10 mm to 26 mm.",
+            "spreadId": "cover"
+          }
+        ],
+        "elements": [
+          {
+            "elementId": "photo-left",
+            "spreadId": "spread-1",
+            "type": "photo-frame",
+            "action": "scaled",
+            "before": {
+              "x": 5,
+              "y": 5,
+              "w": 160,
+              "h": 120
+            },
+            "after": {
+              "x": 5,
+              "y": 5.897,
+              "w": 217.436,
+              "h": 163.077
+            },
+            "scaleX": 1.359,
+            "scaleY": 1.359,
+            "fontSizeScale": 1.359,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": true,
+            "issues": []
+          },
+          {
+            "elementId": "photo-right",
+            "spreadId": "spread-1",
+            "type": "photo-frame",
+            "action": "scaled",
+            "before": {
+              "x": 215,
+              "y": 5,
+              "w": 180,
+              "h": 120
+            },
+            "after": {
+              "x": 290.385,
+              "y": 5.897,
+              "w": 244.615,
+              "h": 163.077
+            },
+            "scaleX": 1.359,
+            "scaleY": 1.359,
+            "fontSizeScale": 1.359,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": true,
+            "issues": []
+          },
+          {
+            "elementId": "caption",
+            "spreadId": "spread-1",
+            "type": "text",
+            "action": "scaled",
+            "before": {
+              "x": 20,
+              "y": 170,
+              "w": 110,
+              "h": 20
+            },
+            "after": {
+              "x": 25.385,
+              "y": 230.128,
+              "w": 149.487,
+              "h": 27.179
+            },
+            "scaleX": 1.359,
+            "scaleY": 1.3589,
+            "fontSizeScale": 1.359,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": null,
+            "issues": []
+          },
+          {
+            "elementId": "spread-2-photo-frame-0",
+            "spreadId": "spread-2",
+            "type": "photo-frame",
+            "action": "scaled",
+            "before": {
+              "x": 5,
+              "y": 5,
+              "w": 185,
+              "h": 190
+            },
+            "after": {
+              "x": 5,
+              "y": 5.897,
+              "w": 251.41,
+              "h": 258.205
+            },
+            "scaleX": 1.359,
+            "scaleY": 1.359,
+            "fontSizeScale": 1.359,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": true,
+            "issues": []
+          },
+          {
+            "elementId": "cover-photo-frame-0",
+            "spreadId": "cover",
+            "type": "photo-frame",
+            "action": "scaled",
+            "before": {
+              "x": 234,
+              "y": 24,
+              "w": 194,
+              "h": 194
+            },
+            "after": {
+              "x": 321.05,
+              "y": 25.05,
+              "w": 261.9,
+              "h": 261.9
+            },
+            "scaleX": 1.35,
+            "scaleY": 1.35,
+            "fontSizeScale": 1.3193,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": null,
+            "issues": []
+          },
+          {
+            "elementId": "cover-text-0",
+            "spreadId": "cover",
+            "type": "text",
+            "action": "scaled",
+            "before": {
+              "x": 244,
+              "y": 188,
+              "w": 174,
+              "h": 18
+            },
+            "after": {
+              "x": 334.55,
+              "y": 246.45,
+              "w": 234.9,
+              "h": 24.3
+            },
+            "scaleX": 1.35,
+            "scaleY": 1.35,
+            "fontSizeScale": 1.3193,
+            "constraintsSatisfied": true,
+            "cropAdjusted": false,
+            "faceSafe": null,
+            "issues": []
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { defaultProductRules, type ProductRules, type SizeKey } from "./rules";
+import { getProductRules, type ProductRules, type SizeKey } from "./rules";
 
 export type DpiStatus = "good" | "caution" | "low";
 
@@ -12,7 +12,7 @@ export function effectiveDpi(pixels: number, printedMm: number): number {
   return pixels / (printedMm / 25.4);
 }
 
-export function dpiStatus(dpi: number, rules: ProductRules = defaultProductRules): DpiStatus {
+export function dpiStatus(dpi: number, rules: ProductRules = getProductRules()): DpiStatus {
   if (dpi >= rules.dpi.good) return "good";
   if (dpi >= rules.dpi.caution) return "caution";
   return "low";
@@ -22,7 +22,7 @@ export function dpiForSize(
   widthPx: number,
   heightPx: number,
   size: SizeKey,
-  rules: ProductRules = defaultProductRules,
+  rules: ProductRules = getProductRules(),
 ): DpiResult {
   const rule = rules.sizes.find((entry) => entry.key === size);
   if (!rule) return { dpi: 0, status: "low" };
@@ -35,9 +35,9 @@ export function dpiForSize(
 export function dpiForAllSizes(
   widthPx: number,
   heightPx: number,
-  rules: ProductRules = defaultProductRules,
+  rules: ProductRules = getProductRules(),
 ): Record<SizeKey, DpiResult> {
   return Object.fromEntries(
     rules.sizes.map((size) => [size.key, dpiForSize(widthPx, heightPx, size.key, rules)]),
-  ) as Record<SizeKey, DpiResult>;
+  );
 }

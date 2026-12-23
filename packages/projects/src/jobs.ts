@@ -1,9 +1,15 @@
 export const PHOTO_QUEUE = "luma-photo";
 export const CLEANUP_QUEUE = "luma-cleanup";
+export const TEMPLATE_ASSET_QUEUE = "luma-template-asset";
 
 export interface PhotoJobData {
   photoId: string;
   projectId: string;
+}
+
+export interface TemplateAssetJobData {
+  assetId: string;
+  version: number;
 }
 
 export interface CleanupJobData {

@@ -1,10 +1,25 @@
+import {
+  computePrintabilityMatrix,
+  matrixKey,
+  migrateTemplateVariants,
+  templateVariantIsOffered,
+} from "@photobook/document";
 import { formatMoney } from "@photobook/pricing";
 import type { Database } from "@photobook/db";
-import { catalogGroups, series, templates, templateGroups } from "@photobook/db/schema";
-import { and, asc, count, eq, exists, gt, ilike, inArray, or, sql } from "drizzle-orm";
+import {
+  catalogGroups,
+  series,
+  templates,
+  templateGroups,
+  templateVersions,
+} from "@photobook/db/schema";
+import { and, asc, count, desc, eq, exists, gt, ilike, inArray, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 
 import { env } from "../env";
+import { loadAssetsByIds, signAssetVariant } from "../lib/admin-assets";
+import { loadPrintOfferState } from "../lib/print-offers";
+import { resolveTemplatePreviewPhotos } from "../lib/template-preview";
 import { decodeCursor, encodeCursor, HttpError, requireDatabase } from "../lib/http";
 import {
   catalogGroupsResponseSchema,
@@ -16,6 +31,17 @@ import {
   templateParamsSchema,
   type CatalogTemplatesQuery,
 } from "../schemas";
+
+function galleryAssetItems(value: unknown): Array<{ assetId: string; alt: string }> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const item = entry as Record<string, unknown>;
+    return typeof item.assetId === "string" && typeof item.alt === "string"
+      ? [{ assetId: item.assetId, alt: item.alt }]
+      : [];
+  });
+}
 
 function priceFormatted(amountMinor: number, currency: string): string {
   try {
@@ -53,6 +79,45 @@ async function groupRowsForTemplates(
   }
 
   return map;
+}
+
+type OfferedSizeVersion = {
+  document: Record<string, unknown>;
+  baseSizeId: string | null;
+  variants: Record<string, unknown> | null;
+};
+
+function offeredSizesForVersion(
+  version: OfferedSizeVersion,
+  offerAutoAdaptedSizes: boolean,
+  offerState: Awaited<ReturnType<typeof loadPrintOfferState>>,
+): Array<{ key: string; label: string }> {
+  const document = version.document as {
+    product?: { size?: string; binding?: string; coverType?: string };
+  };
+  const baseSizeId = version.baseSizeId ?? document.product?.size ?? "20x20";
+  const binding = document.product?.binding ?? "";
+  const cover = document.product?.coverType ?? "";
+  const variants = migrateTemplateVariants(version.variants);
+  const matrix = computePrintabilityMatrix(offerState.rules);
+  const keys = [baseSizeId];
+  for (const [sizeKey, variant] of Object.entries(variants)) {
+    if (sizeKey === baseSizeId) continue;
+    if (templateVariantIsOffered(variant, offerAutoAdaptedSizes)) keys.push(sizeKey);
+  }
+  const result: Array<{ key: string; label: string }> = [];
+  for (const sizeKey of keys) {
+    const size = offerState.rules.sizes.find((entry) => entry.key === sizeKey);
+    if (!size || !size.enabled || !size.allowedBindings.includes(binding as never)) continue;
+    const combination = offerState.combinations.find(
+      (entry) =>
+        entry.sizeKey === sizeKey && entry.bindingKey === binding && entry.coverKey === cover,
+    );
+    const printable = matrix[matrixKey(sizeKey, binding as never, cover as never)];
+    if (!combination?.enabled || !printable?.applicable || !printable.printable) continue;
+    result.push({ key: size.key, label: size.label });
+  }
+  return result;
 }
 
 function buildTemplateConditions(query: CatalogTemplatesQuery) {
@@ -217,9 +282,11 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
           name: templates.name,
           description: templates.description,
           coverImageUrl: templates.coverImageUrl,
+          coverAssetId: templates.coverAssetId,
           priceFromMinor: templates.priceFromMinor,
           currency: templates.currency,
           isCustom: templates.isCustom,
+          offerAutoAdaptedSizes: templates.offerAutoAdaptedSizes,
           sortOrder: templates.sortOrder,
           seriesKey: series.key,
           seriesSlug: series.slug,
@@ -238,26 +305,64 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
         page.map((row) => row.id),
       );
       const last = page.at(-1);
+      const [coverAssets, pageVersions, offerState] = await Promise.all([
+        loadAssetsByIds(
+          db,
+          page.flatMap((row) => (row.coverAssetId ? [row.coverAssetId] : [])),
+        ),
+        page.length > 0
+          ? db
+              .select({
+                templateId: templateVersions.templateId,
+                document: templateVersions.document,
+                baseSizeId: templateVersions.baseSizeId,
+                variants: templateVersions.variants,
+              })
+              .from(templateVersions)
+              .where(
+                and(
+                  inArray(
+                    templateVersions.templateId,
+                    page.map((row) => row.id),
+                  ),
+                  eq(templateVersions.status, "published"),
+                ),
+              )
+          : Promise.resolve([]),
+        loadPrintOfferState(db),
+      ]);
+      const publishedVersionByTemplate = new Map(
+        pageVersions.map((entry) => [entry.templateId, entry]),
+      );
 
       return {
-        items: page.map((row) => ({
-          id: row.id,
-          key: row.key,
-          slug: row.slug,
-          name: row.name,
-          description: row.description,
-          coverImageUrl: row.coverImageUrl,
-          priceFromMinor: row.priceFromMinor,
-          currency: row.currency.trim(),
-          priceFormatted: priceFormatted(row.priceFromMinor, row.currency),
-          isCustom: row.isCustom,
-          series: {
-            key: row.seriesKey,
-            slug: row.seriesSlug,
-            name: row.seriesName,
-          },
-          groups: groupMap.get(row.id) ?? [],
-        })),
+        items: await Promise.all(
+          page.map(async (row) => {
+            const cover = row.coverAssetId ? coverAssets.get(row.coverAssetId) : null;
+            const publishedVersion = publishedVersionByTemplate.get(row.id);
+            return {
+              id: row.id,
+              key: row.key,
+              slug: row.slug,
+              name: row.name,
+              description: row.description,
+              coverImageUrl: cover ? await signAssetVariant(cover, "card") : row.coverImageUrl,
+              priceFromMinor: row.priceFromMinor,
+              currency: row.currency.trim(),
+              priceFormatted: priceFormatted(row.priceFromMinor, row.currency),
+              isCustom: row.isCustom,
+              availableSizes: publishedVersion
+                ? offeredSizesForVersion(publishedVersion, row.offerAutoAdaptedSizes, offerState)
+                : [],
+              series: {
+                key: row.seriesKey,
+                slug: row.seriesSlug,
+                name: row.seriesName,
+              },
+              groups: groupMap.get(row.id) ?? [],
+            };
+          }),
+        ),
         nextCursor:
           hasMore && last ? encodeCursor({ sortOrder: last.sortOrder, id: last.id }) : null,
         total,
@@ -285,9 +390,15 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
           name: templates.name,
           description: templates.description,
           coverImageUrl: templates.coverImageUrl,
+          coverAssetId: templates.coverAssetId,
+          coverAlt: templates.coverAlt,
+          coverFocusX: templates.coverFocusX,
+          coverFocusY: templates.coverFocusY,
+          galleryAssets: templates.galleryAssets,
           priceFromMinor: templates.priceFromMinor,
           currency: templates.currency,
           isCustom: templates.isCustom,
+          offerAutoAdaptedSizes: templates.offerAutoAdaptedSizes,
           metadata: templates.metadata,
           seriesKey: series.key,
           seriesSlug: series.slug,
@@ -308,7 +419,44 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
         throw new HttpError(404, "Template not found.");
       }
 
-      const groupMap = await groupRowsForTemplates(db, [row.id]);
+      const gallery = galleryAssetItems(row.galleryAssets);
+      const mediaAssets = await loadAssetsByIds(db, [
+        ...(row.coverAssetId ? [row.coverAssetId] : []),
+        ...gallery.map((item) => item.assetId),
+      ]);
+      const cover = row.coverAssetId ? mediaAssets.get(row.coverAssetId) : null;
+      const galleryUrls = (
+        await Promise.all(
+          gallery.map(async (item) => {
+            const asset = mediaAssets.get(item.assetId);
+            return asset ? signAssetVariant(asset, "detail") : "";
+          }),
+        )
+      ).filter(Boolean);
+
+      const [groupMap, publishedVersion, offerState] = await Promise.all([
+        groupRowsForTemplates(db, [row.id]),
+        db
+          .select({
+            version: templateVersions.version,
+            publishedAt: templateVersions.publishedAt,
+            document: templateVersions.document,
+            baseSizeId: templateVersions.baseSizeId,
+            variants: templateVersions.variants,
+          })
+          .from(templateVersions)
+          .where(
+            and(eq(templateVersions.templateId, row.id), eq(templateVersions.status, "published")),
+          )
+          .orderBy(desc(templateVersions.version))
+          .limit(1)
+          .then((rows) => rows[0] ?? null),
+        loadPrintOfferState(db),
+      ]);
+
+      const availableSizes = publishedVersion
+        ? offeredSizesForVersion(publishedVersion, row.offerAutoAdaptedSizes, offerState)
+        : [];
 
       return {
         id: row.id,
@@ -316,18 +464,33 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
         slug: row.slug,
         name: row.name,
         description: row.description,
-        coverImageUrl: row.coverImageUrl,
+        coverImageUrl: cover ? await signAssetVariant(cover, "card") : row.coverImageUrl,
         priceFromMinor: row.priceFromMinor,
         currency: row.currency.trim(),
         priceFormatted: priceFormatted(row.priceFromMinor, row.currency),
         isCustom: row.isCustom,
-        metadata: row.metadata,
+        metadata: galleryUrls.length > 0 ? { ...row.metadata, gallery: galleryUrls } : row.metadata,
         series: {
           key: row.seriesKey,
           slug: row.seriesSlug,
           name: row.seriesName,
         },
         groups: groupMap.get(row.id) ?? [],
+        availableSizes,
+        publishedVersion: publishedVersion
+          ? {
+              version: publishedVersion.version,
+              publishedAt: publishedVersion.publishedAt?.toISOString() ?? null,
+            }
+          : null,
+        preview: publishedVersion
+          ? {
+              version: publishedVersion.version,
+              publishedAt: publishedVersion.publishedAt?.toISOString() ?? null,
+              document: publishedVersion.document,
+              photos: await resolveTemplatePreviewPhotos(db, publishedVersion.document),
+            }
+          : null,
       };
     },
   );

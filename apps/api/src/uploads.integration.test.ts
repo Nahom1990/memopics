@@ -1,7 +1,10 @@
 import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import { createDatabase, type DatabaseHandle } from "@photobook/db";
+import type { TestDatabase } from "@photobook/db/test-utils";
 import { migrateUp, type MigrationClient } from "@photobook/db/migrate";
 import { seedDatabase } from "@photobook/db/seed";
+import { templateAssetVersions, templateAssets } from "@photobook/db/schema";
+import { eq } from "drizzle-orm";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import type { FastifyInstance } from "fastify";
 import { GenericContainer, Wait, type StartedTestContainer } from "testcontainers";
@@ -201,5 +204,108 @@ describe.skipIf(!enabled)("multipart uploads against PostgreSQL, MinIO and Valke
       payload: { filename: "intruder.png", mimeType: "image/png", sizeBytes: body.length },
     });
     expect(idorUpload.statusCode).toBe(404);
+  });
+  it("uploads an asset library file, completes it and serves signed derivatives", async () => {
+    const { signInUser } = await import("./test-helpers");
+    const admin = await signInUser(handle as unknown as TestDatabase, {
+      role: "admin",
+      twoFactorEnabled: true,
+    });
+    const origin = "http://127.0.0.1:3000";
+    const body = Buffer.from(
+      "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000000020001e221bc330000000049454e44ae426082",
+      "hex",
+    );
+
+    const init = await app.inject({
+      method: "POST",
+      url: "/v1/admin/assets/uploads",
+      headers: { cookie: admin.cookie, origin, "content-type": "application/json" },
+      payload: {
+        filename: "template-sample.png",
+        mimeType: "image/png",
+        sizeBytes: body.length,
+        name: "Template sample",
+        kind: "sample_photo",
+        licence: "CC0 1.0",
+        tags: ["paper"],
+        publicUse: true,
+      },
+    });
+    expect(init.statusCode).toBe(201);
+    const upload = init.json<{
+      assetId: string;
+      uploadId: string;
+      version: number;
+      parts: Array<{ partNumber: number; url: string }>;
+    }>();
+    const part = upload.parts[0];
+    if (!part) throw new Error("Missing presigned asset part");
+    const put = await fetch(part.url, {
+      method: "PUT",
+      headers: { "content-type": "image/png" },
+      body,
+    });
+    expect(put.ok).toBe(true);
+
+    const complete = await app.inject({
+      method: "POST",
+      url: `/v1/admin/assets/uploads/${upload.uploadId}/complete`,
+      headers: { cookie: admin.cookie, origin },
+      payload: { parts: [] },
+    });
+    expect(complete.statusCode).toBe(200);
+    expect(complete.json().processingState).toBe("processing");
+
+    const [version] = await handle.db
+      .select()
+      .from(templateAssetVersions)
+      .where(eq(templateAssetVersions.assetId, upload.assetId));
+    if (!version) throw new Error("Missing asset version");
+    const bucket = process.env.S3_BUCKET_ORIGINALS ?? "luma-originals";
+    await handle.db
+      .update(templateAssets)
+      .set({
+        processingState: "ready",
+        storageBucket: bucket,
+        storageKey: version.objectKey,
+        widthPx: 1,
+        heightPx: 1,
+        derivatives: {
+          thumb: {
+            bucket,
+            key: version.objectKey,
+            mimeType: "image/png",
+            width: 1,
+            height: 1,
+            sizeBytes: body.length,
+          },
+        },
+      })
+      .where(eq(templateAssets.id, upload.assetId));
+
+    const detail = await app.inject({
+      method: "GET",
+      url: `/v1/admin/assets/${upload.assetId}`,
+      headers: { cookie: admin.cookie },
+    });
+    expect(detail.statusCode).toBe(200);
+    const asset = detail.json<{
+      asset: { thumbUrl: string; processingState: string; licence: string };
+    }>().asset;
+    expect(asset.processingState).toBe("ready");
+    expect(asset.licence).toBe("CC0 1.0");
+    expect(asset.thumbUrl).toContain("X-Amz-Signature");
+    const signed = await fetch(asset.thumbUrl);
+    expect(signed.ok).toBe(true);
+    expect(signed.headers.get("content-type")).toContain("image/png");
+
+    const customer = await signInUser(handle as unknown as TestDatabase, { role: "customer" });
+    const denied = await app.inject({
+      method: "GET",
+      url: "/v1/admin/assets",
+      headers: { cookie: customer.cookie },
+    });
+    expect(denied.statusCode).toBe(403);
   });
 });

@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     environment: "node",
     testTimeout: 120_000,
+    hookTimeout: 120_000,
     env: { LOG_LEVEL: "silent" },
     coverage: {
       provider: "v8",

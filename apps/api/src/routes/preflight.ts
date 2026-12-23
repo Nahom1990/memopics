@@ -12,6 +12,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 
 import { validateIncomingDocument } from "../lib/document-validation";
 import { HttpError, requireDatabase } from "../lib/http";
+import { syncPrintSettings } from "../lib/print-settings";
 import { loadProject, requireProjectAccess } from "../lib/project-service";
 import {
   preflightBodySchema,
@@ -36,6 +37,7 @@ export const preflightRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (request, reply) => {
       const db = requireDatabase(app);
+      await syncPrintSettings(db);
       const session = await resolveApiSession(db, request.headers.cookie);
       const project = await loadProject(db, request.params.id);
       requireProjectAccess(project, session);

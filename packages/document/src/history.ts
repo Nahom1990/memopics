@@ -136,6 +136,28 @@ export class DocumentHistory {
     return { document: this.current, entry, patches: result.patches };
   }
 
+  replaceDocument(next: PhotoBookDocument, label: string): ExecuteResult {
+    const [document, patches, inversePatches] = produceWithPatches(this.current, (draft) => {
+      syncDraft(draft as unknown as JsonObject, next as unknown as JsonObject);
+    });
+    const updated = document as PhotoBookDocument;
+    if (patches.length === 0) {
+      return { document: this.current, entry: null, patches: [] };
+    }
+    const entry: HistoryEntry = {
+      id: historyId(),
+      label,
+      at: new Date().toISOString(),
+      patches,
+      inversePatches,
+    };
+    this.past.push(entry);
+    if (this.past.length > this.limit) this.past.shift();
+    this.future = [];
+    this.current = updated;
+    return { document: updated, entry, patches };
+  }
+
   undo(): boolean {
     const entry = this.past.pop();
     if (!entry) return false;
@@ -225,6 +247,12 @@ export class DocumentHistory {
   /** Adopt the server's revision without discarding local undo/redo history. */
   markSavedDocument(document: PhotoBookDocument, at = new Date().toISOString()): void {
     this.current = document;
+    this.lastSaved = document;
+    this.lastSavedAt = at;
+  }
+
+  /** Mark a completed save as the new base without replacing newer local edits. */
+  markSavedBase(document: PhotoBookDocument, at = new Date().toISOString()): void {
     this.lastSaved = document;
     this.lastSavedAt = at;
   }

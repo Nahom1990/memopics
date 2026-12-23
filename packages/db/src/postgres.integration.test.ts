@@ -34,17 +34,17 @@ describe.skipIf(!enabled)("real PostgreSQL integration", () => {
 
   it("applies migrations, seeds and rolls back on PostgreSQL 16", async () => {
     const result = await seedDatabase(handle.db);
-    expect(result).toMatchObject({ groups: 18, series: 14, templates: 31 });
+    expect(result).toMatchObject({ groups: 18, series: 14, templates: 34 });
 
     const count = await client.query<{ total: string }>(
       "SELECT count(*)::text AS total FROM templates",
     );
-    expect(count.rows[0]?.total).toBe("31");
+    expect(count.rows[0]?.total).toBe("34");
 
     const uuid = await client.query<{ id: string }>("SELECT luma_uuidv7() AS id");
     expect(uuid.rows[0]?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab]/);
 
-    await migrateDown(client, 5);
+    await migrateDown(client, 9);
     const tables = await client.query<{ users: string | null }>(
       "SELECT to_regclass('public.users')::text AS users",
     );

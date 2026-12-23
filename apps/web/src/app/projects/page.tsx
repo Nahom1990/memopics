@@ -1,4 +1,4 @@
-import { defaultProductRules } from "@photobook/projects";
+import { getProductRules } from "@photobook/projects";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -22,7 +22,7 @@ export default async function ProjectsPage() {
         </h1>
         <p className="mt-4 text-base leading-relaxed text-ink-700">{t("body")}</p>
       </div>
-      <ProjectsList minimum={defaultProductRules.upload.minPhotos} />
+      <ProjectsList minimum={getProductRules().upload.minPhotos} />
     </div>
   );
 }

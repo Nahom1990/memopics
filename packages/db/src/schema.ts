@@ -4,6 +4,7 @@ import {
   boolean,
   char,
   check,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -31,7 +32,42 @@ export const userRoleEnum = pgEnum("user_role", ["customer", "designer", "admin"
 
 export const catalogGroupKindEnum = pgEnum("catalog_group_kind", ["group", "subgroup"]);
 
-export const templateStatusEnum = pgEnum("template_status", ["draft", "published", "archived"]);
+export const templateStatusEnum = pgEnum("template_status", [
+  "draft",
+  "published",
+  "unpublished",
+  "archived",
+]);
+
+export const templateVersionStatusEnum = pgEnum("template_version_status", [
+  "draft",
+  "published",
+  "archived",
+]);
+
+export const templateAssetKindEnum = pgEnum("template_asset_kind", [
+  "sticker",
+  "background",
+  "sample_photo",
+  "logo",
+  "font",
+  "cover_image",
+]);
+
+export const templateAssetProcessingStateEnum = pgEnum("template_asset_processing_state", [
+  "uploading",
+  "processing",
+  "ready",
+  "failed",
+]);
+
+export const templateAssetUploadStateEnum = pgEnum("template_asset_upload_state", [
+  "initiated",
+  "uploading",
+  "completed",
+  "aborted",
+  "expired",
+]);
 
 export const projectStatusEnum = pgEnum("project_status", ["draft", "archived"]);
 
@@ -63,8 +99,10 @@ export const users = pgTable(
     image: text("image"),
     role: userRoleEnum("role").default("customer").notNull(),
     twoFactorEnabled: boolean("two_factor_enabled").default(false).notNull(),
-    // Scaffold only. Encrypt this value with a KMS-backed key in Phase 9.
+    // AES-256-GCM ciphertext. The plaintext TOTP secret never leaves the auth package.
     twoFactorSecret: text("two_factor_secret"),
+    lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -103,6 +141,9 @@ export const sessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     expires: timestamp("expires", { withTimezone: true }).notNull(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
+    twoFactorVerifiedAt: timestamp("two_factor_verified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index("sessions_user_id_idx").on(table.userId)],
 );
@@ -115,6 +156,75 @@ export const verificationTokens = pgTable(
     expires: timestamp("expires", { withTimezone: true }).notNull(),
   },
   (table) => [primaryKey({ columns: [table.identifier, table.token] })],
+);
+
+export const twoFactorRecoveryCodes = pgTable(
+  "two_factor_recovery_codes",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("two_factor_recovery_codes_hash_unique").on(table.userId, table.codeHash),
+    index("two_factor_recovery_codes_user_id_idx").on(table.userId),
+  ],
+);
+
+export const adminSetupTokens = pgTable(
+  "admin_setup_tokens",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("admin_setup_tokens_token_hash_unique").on(table.tokenHash),
+    index("admin_setup_tokens_user_id_idx").on(table.userId),
+    index("admin_setup_tokens_expires_at_idx").on(table.expiresAt),
+  ],
+);
+
+export const adminInvitations = pgTable(
+  "admin_invitations",
+  {
+    id: id(),
+    email: text("email").notNull(),
+    role: userRoleEnum("role").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    invitedBy: uuid("invited_by").references(() => users.id, { onDelete: "set null" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedBy: uuid("accepted_by").references(() => users.id, { onDelete: "set null" }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("admin_invitations_token_hash_unique").on(table.tokenHash),
+    index("admin_invitations_email_idx").on(table.email),
+    index("admin_invitations_expires_at_idx").on(table.expiresAt),
+  ],
+);
+
+export const authAttempts = pgTable(
+  "auth_attempts",
+  {
+    identifier: text("identifier").primaryKey(),
+    failureCount: integer("failure_count").default(0).notNull(),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    lastFailureAt: timestamp("last_failure_at", { withTimezone: true }),
+    updatedAt: updatedAt(),
+  },
+  (table) => [index("auth_attempts_locked_until_idx").on(table.lockedUntil)],
 );
 
 export const guestSessions = pgTable(
@@ -194,6 +304,7 @@ export const themes = pgTable(
     fontPairing: jsonb("font_pairing").$type<Record<string, unknown>>().default({}).notNull(),
     backgroundSet: jsonb("background_set").$type<unknown[]>().default([]).notNull(),
     stickerSet: jsonb("sticker_set").$type<unknown[]>().default([]).notNull(),
+    defaultLook: jsonb("default_look").$type<Record<string, unknown>>().default({}).notNull(),
     isActive: boolean("is_active").default(true).notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -217,11 +328,29 @@ export const templates = pgTable(
     name: text("name").notNull(),
     description: text("description"),
     coverImageUrl: text("cover_image_url").notNull(),
+    coverAssetId: uuid("cover_asset_id").references((): AnyPgColumn => templateAssets.id, {
+      onDelete: "set null",
+    }),
+    coverAlt: text("cover_alt"),
+    coverFocusX: integer("cover_focus_x").default(50).notNull(),
+    coverFocusY: integer("cover_focus_y").default(50).notNull(),
+    galleryAssets: jsonb("gallery_assets").$type<unknown[]>().default([]).notNull(),
     priceFromMinor: integer("price_from_minor").notNull(),
     currency: char("currency", { length: 3 }).default("ETB").notNull(),
     status: templateStatusEnum("status").default("published").notNull(),
     isCustom: boolean("is_custom").default(false).notNull(),
     sortOrder: integer("sort_order").default(0).notNull(),
+    tags: jsonb("tags").$type<unknown[]>().default([]).notNull(),
+    gallery: jsonb("gallery").$type<unknown[]>().default([]).notNull(),
+    availableSizes: jsonb("available_sizes").$type<unknown[]>().default([]).notNull(),
+    availableBindings: jsonb("available_bindings").$type<unknown[]>().default([]).notNull(),
+    /** Offer auto-adapted size variants in the storefront; off by default. */
+    offerAutoAdaptedSizes: boolean("offer_auto_adapted_sizes").default(false).notNull(),
+    minPages: integer("min_pages").default(4).notNull(),
+    maxPages: integer("max_pages").default(400).notNull(),
+    featured: boolean("featured").default(false).notNull(),
+    translationKey: text("translation_key"),
+    assetIds: jsonb("asset_ids").$type<unknown[]>().default([]).notNull(),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}).notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -232,6 +361,10 @@ export const templates = pgTable(
     index("templates_series_id_idx").on(table.seriesId),
     index("templates_status_sort_idx").on(table.status, table.sortOrder),
     check("templates_price_nonnegative", sql`${table.priceFromMinor} >= 0`),
+    check(
+      "templates_page_range",
+      sql`${table.minPages} >= 4 AND ${table.maxPages} >= ${table.minPages} AND ${table.maxPages} <= 400`,
+    ),
   ],
 );
 
@@ -252,6 +385,226 @@ export const templateGroups = pgTable(
   ],
 );
 
+export const templateVersions = pgTable(
+  "template_versions",
+  {
+    id: id(),
+    templateId: uuid("template_id")
+      .notNull()
+      .references(() => templates.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    status: templateVersionStatusEnum("status").default("draft").notNull(),
+    document: jsonb("document").$type<Record<string, unknown>>().notNull(),
+    /** Base catalog size key whose document is stored in `document`. */
+    baseSizeId: text("base_size_id").default("20x20").notNull(),
+    /** Map of sizeKey -> validated TemplateSizeVariant (document + page metadata). */
+    variants: jsonb("variants").$type<Record<string, unknown>>().default({}).notNull(),
+    changeSummary: text("change_summary"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    publishedBy: uuid("published_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    previewAssets: jsonb("preview_assets").$type<unknown[]>().default([]).notNull(),
+  },
+  (table) => [
+    uniqueIndex("template_versions_template_version_unique").on(table.templateId, table.version),
+    uniqueIndex("template_versions_one_draft")
+      .on(table.templateId)
+      .where(sql`${table.status} = 'draft'`),
+    uniqueIndex("template_versions_one_published")
+      .on(table.templateId)
+      .where(sql`${table.status} = 'published'`),
+    index("template_versions_template_status_idx").on(table.templateId, table.status),
+    check("template_versions_version_positive", sql`${table.version} > 0`),
+  ],
+);
+
+export const templateAssets = pgTable(
+  "template_assets",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    kind: templateAssetKindEnum("kind").notNull(),
+    url: text("url").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).default(0).notNull(),
+    widthPx: integer("width_px"),
+    heightPx: integer("height_px"),
+    licence: text("licence").notNull(),
+    licenceUrl: text("licence_url"),
+    attribution: text("attribution"),
+    tags: jsonb("tags").$type<unknown[]>().default([]).notNull(),
+    publicUse: boolean("public_use").default(true).notNull(),
+    sanitised: boolean("sanitised").default(false).notNull(),
+    source: text("source"),
+    originalFilename: text("original_filename"),
+    storageBucket: text("storage_bucket"),
+    storageKey: text("storage_key"),
+    detectedMimeType: text("detected_mime_type"),
+    checksumSha256: text("checksum_sha256"),
+    processingState: templateAssetProcessingStateEnum("processing_state")
+      .default("ready")
+      .notNull(),
+    currentVersion: integer("current_version").default(1).notNull(),
+    failureReason: text("failure_reason"),
+    dpi: jsonb("dpi").$type<Record<string, unknown>>().default({}).notNull(),
+    warnings: jsonb("warnings").$type<unknown[]>().default([]).notNull(),
+    derivatives: jsonb("derivatives").$type<Record<string, unknown>>().default({}).notNull(),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}).notNull(),
+    isActive: boolean("is_active").default(true).notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    index("template_assets_kind_active_idx").on(table.kind, table.isActive),
+    index("template_assets_created_at_idx").on(table.createdAt),
+    index("template_assets_processing_state_idx").on(table.processingState),
+    check("template_assets_size_nonnegative", sql`${table.sizeBytes} >= 0`),
+    check(
+      "template_assets_dimensions_positive",
+      sql`(${table.widthPx} IS NULL OR ${table.widthPx} > 0) AND (${table.heightPx} IS NULL OR ${table.heightPx} > 0)`,
+    ),
+    check("template_assets_licence_present", sql`length(btrim(${table.licence})) > 0`),
+    check("template_assets_version_positive", sql`${table.currentVersion} > 0`),
+  ],
+);
+
+export const templateAssetVersions = pgTable(
+  "template_asset_versions",
+  {
+    id: id(),
+    assetId: uuid("asset_id")
+      .notNull()
+      .references(() => templateAssets.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    originalFilename: text("original_filename").notNull(),
+    bucket: text("bucket").notNull(),
+    objectKey: text("object_key").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).default(0).notNull(),
+    widthPx: integer("width_px"),
+    heightPx: integer("height_px"),
+    checksumSha256: text("checksum_sha256"),
+    derivatives: jsonb("derivatives").$type<Record<string, unknown>>().default({}).notNull(),
+    warnings: jsonb("warnings").$type<unknown[]>().default([]).notNull(),
+    dpi: jsonb("dpi").$type<Record<string, unknown>>().default({}).notNull(),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}).notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex("template_asset_versions_asset_version_unique").on(table.assetId, table.version),
+    index("template_asset_versions_asset_created_idx").on(table.assetId, table.createdAt),
+    check("template_asset_versions_version_positive", sql`${table.version} > 0`),
+  ],
+);
+
+export const templateAssetUploads = pgTable(
+  "template_asset_uploads",
+  {
+    id: id(),
+    assetId: uuid("asset_id")
+      .notNull()
+      .references(() => templateAssets.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    s3UploadId: text("s3_upload_id").notNull(),
+    bucket: text("bucket").notNull(),
+    objectKey: text("object_key").notNull(),
+    partSizeBytes: bigint("part_size_bytes", { mode: "number" }).notNull(),
+    totalParts: integer("total_parts").notNull(),
+    declaredSizeBytes: bigint("declared_size_bytes", { mode: "number" }).notNull(),
+    declaredMimeType: text("declared_mime_type").notNull(),
+    state: templateAssetUploadStateEnum("state").default("initiated").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    index("template_asset_uploads_asset_idx").on(table.assetId),
+    index("template_asset_uploads_state_expires_idx").on(table.state, table.expiresAt),
+    check("template_asset_uploads_version_positive", sql`${table.version} > 0`),
+    check("template_asset_uploads_parts_positive", sql`${table.totalParts} > 0`),
+  ],
+);
+
+export const printSizes = pgTable("print_sizes", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`luma_uuidv7()`),
+  key: text("key").notNull().unique(),
+  label: text("label").notNull(),
+  displayName: text("display_name").notNull(),
+  trimWidthMm: doublePrecision("trim_width_mm").notNull(),
+  trimHeightMm: doublePrecision("trim_height_mm").notNull(),
+  orientation: text("orientation").notNull(),
+  aspectClass: text("aspect_class").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  marketingLabel: text("marketing_label").notNull().default(""),
+  enabled: boolean("enabled").notNull().default(true),
+  bleedMm: doublePrecision("bleed_mm").notNull().default(3),
+  safeMm: doublePrecision("safe_mm").notNull().default(5),
+  gutterMm: doublePrecision("gutter_mm").notNull().default(10),
+  gutterSafeMm: jsonb("gutter_safe_mm").$type<Record<string, number>>().notNull().default({}),
+  allowedBindings: jsonb("allowed_bindings").$type<string[]>().notNull().default([]),
+  bindingLimits: jsonb("binding_limits").$type<Record<string, unknown>>().notNull().default({}),
+  spineWidthMmByBinding: jsonb("spine_width_mm_by_binding")
+    .$type<Record<string, number>>()
+    .notNull()
+    .default({}),
+  coverTurnInMm: doublePrecision("cover_turn_in_mm").notNull().default(18),
+  boardOverhangMm: doublePrecision("board_overhang_mm").notNull().default(18),
+  priceFactor: doublePrecision("price_factor").notNull().default(1),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const printEquipment = pgTable("print_equipment", {
+  id: uuid("id")
+    .primaryKey()
+    .default(sql`luma_uuidv7()`),
+  key: text("key").notNull().unique(),
+  name: text("name").notNull(),
+  kind: text("kind").notNull(),
+  status: text("status").notNull().default("planned"),
+  maxWidthMm: doublePrecision("max_width_mm"),
+  maxHeightMm: doublePrecision("max_height_mm"),
+  minWidthMm: doublePrecision("min_width_mm"),
+  minHeightMm: doublePrecision("min_height_mm"),
+  marginMm: doublePrecision("margin_mm").notNull().default(0),
+  borderless: boolean("borderless").notNull().default(false),
+  rotationAllowed: boolean("rotation_allowed").notNull().default(true),
+  duplex: boolean("duplex").notNull().default(false),
+  paperMinGsm: doublePrecision("paper_min_gsm"),
+  paperMaxGsm: doublePrecision("paper_max_gsm"),
+  notes: text("notes").notNull().default(""),
+  costFactor: doublePrecision("cost_factor").notNull().default(1),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const printCombinations = pgTable(
+  "print_combinations",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`luma_uuidv7()`),
+    sizeKey: text("size_key").notNull(),
+    bindingKey: text("binding_key").notNull(),
+    coverKey: text("cover_key").notNull(),
+    enabled: boolean("enabled").notNull().default(false),
+    updatedBy: uuid("updated_by"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("print_combinations_unique").on(table.sizeKey, table.bindingKey, table.coverKey),
+  ],
+);
+
 export const siteSettings = pgTable("site_settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").$type<unknown>().notNull(),
@@ -268,10 +621,18 @@ export const projects = pgTable(
       onDelete: "set null",
     }),
     templateId: uuid("template_id").references(() => templates.id, { onDelete: "set null" }),
+    templateVersionId: uuid("template_version_id").references(() => templateVersions.id, {
+      onDelete: "set null",
+    }),
     title: text("title").notNull(),
     status: projectStatusEnum("status").default("draft").notNull(),
     productConfig: jsonb("product_config").$type<Record<string, unknown>>().default({}).notNull(),
     lastEditedAt: timestamp("last_edited_at", { withTimezone: true }).defaultNow().notNull(),
+    staffLockUserId: uuid("staff_lock_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    staffLockAt: timestamp("staff_lock_at", { withTimezone: true }),
+    autoFill: boolean("auto_fill").default(true).notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -297,6 +658,11 @@ export const projectProductConfigs = pgTable(
     bindingKey: text("binding_key").notNull(),
     coverKey: text("cover_key").notNull(),
     pageCount: integer("page_count").notNull(),
+    sizeSnapshot: jsonb("size_snapshot").$type<Record<string, unknown>>().default({}).notNull(),
+    productionSnapshot: jsonb("production_snapshot")
+      .$type<Record<string, unknown>>()
+      .default({})
+      .notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -408,6 +774,8 @@ export const documentVersions = pgTable(
       .references(() => documents.id, { onDelete: "cascade" }),
     revision: integer("revision").notNull(),
     document: jsonb("document").$type<Record<string, unknown>>().notNull(),
+    actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    actorRole: text("actor_role"),
     createdAt: createdAt(),
   },
   (table) => [
@@ -415,6 +783,23 @@ export const documentVersions = pgTable(
     index("document_versions_document_id_idx").on(table.documentId),
     check("document_versions_revision_positive", sql`${table.revision} > 0`),
   ],
+);
+
+export const projectActivity = pgTable(
+  "project_activity",
+  {
+    id: id(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    actorRole: text("actor_role"),
+    summary: text("summary").notNull(),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index("project_activity_project_created_idx").on(table.projectId, table.createdAt)],
 );
 
 export const projectShareLinks = pgTable(
@@ -563,12 +948,20 @@ export const schema = {
   accounts,
   sessions,
   verificationTokens,
+  twoFactorRecoveryCodes,
+  adminSetupTokens,
+  adminInvitations,
+  authAttempts,
   guestSessions,
   catalogGroups,
   series,
   themes,
   templates,
   templateGroups,
+  templateVersions,
+  templateAssets,
+  templateAssetVersions,
+  templateAssetUploads,
   siteSettings,
   projects,
   projectProductConfigs,
@@ -576,6 +969,7 @@ export const schema = {
   photoDerivatives,
   documents,
   documentVersions,
+  projectActivity,
   projectShareLinks,
   productEvents,
   uploadSessions,
@@ -592,6 +986,10 @@ export type GuestSession = typeof guestSessions.$inferSelect;
 export type CatalogGroup = typeof catalogGroups.$inferSelect;
 export type Series = typeof series.$inferSelect;
 export type Template = typeof templates.$inferSelect;
+export type TemplateVersion = typeof templateVersions.$inferSelect;
+export type TemplateAsset = typeof templateAssets.$inferSelect;
+export type TemplateAssetVersion = typeof templateAssetVersions.$inferSelect;
+export type TemplateAssetUpload = typeof templateAssetUploads.$inferSelect;
 export type SiteSetting = typeof siteSettings.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type ProjectProductConfig = typeof projectProductConfigs.$inferSelect;
@@ -599,6 +997,7 @@ export type Photo = typeof photos.$inferSelect;
 export type PhotoDerivative = typeof photoDerivatives.$inferSelect;
 export type Document = typeof documents.$inferSelect;
 export type DocumentVersion = typeof documentVersions.$inferSelect;
+export type ProjectActivity = typeof projectActivity.$inferSelect;
 export type ProjectShareLink = typeof projectShareLinks.$inferSelect;
 export type ProductEvent = typeof productEvents.$inferSelect;
 export type UploadSession = typeof uploadSessions.$inferSelect;

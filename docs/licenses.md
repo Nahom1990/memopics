@@ -155,3 +155,29 @@ engineering record, not legal advice.
 - The Playwright browser is not vendored; CI installs Chrome.
 - The proprietary `LICENSE` does not override the licences of third-party
   dependencies.
+
+## Template starter artwork (Phase 5B)
+
+The three polished starters added in Phase 5B use original placeholders authored
+for this repository. No third-party photography is included.
+
+| Template                        | Artwork family                      | Files                                                                    | Licence                   |
+| ------------------------------- | ----------------------------------- | ------------------------------------------------------------------------ | ------------------------- |
+| Wanderlight — Travel Journal    | Original Luma travel illustrations  | `apps/web/public/templates/italy-in-pages.*`, `travel-by-country-hero.*` | Proprietary, studio-owned |
+| Little Days — Baby's First Year | Original Luma baby illustrations    | `apps/web/public/templates/baby-first-year.*`, `baby-hero.*`             | Proprietary, studio-owned |
+| Ever After — Wedding Story      | Original Luma wedding illustrations | `apps/web/public/templates/wedding-celebration.*`, `honeymoon-hero.*`    | Proprietary, studio-owned |
+
+The SVGs and WebP derivatives are generated from the same original source and
+carry no embedded third-party marks.
+
+### Runtime asset registry
+
+Templates may link assets through the admin **Assets** registry. Each record
+must store a licence, licence URL where applicable, attribution and a
+**public-use** flag. Publishing refuses linked assets that are unlicensed,
+non-public or inactive. Registering an SVG runs sanitisation first. The registry
+does not replace this document: if an asset is not original or openly licensed,
+record its source and terms here before enabling public use.
+
+Amharic starter copy uses the Ethiopic-capable font pairing in the template
+theme (`Noto Serif Ethiopic` / `Noto Sans Ethiopic`; see the font table above).

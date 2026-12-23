@@ -3,12 +3,16 @@ import { featureFlags, photos } from "@photobook/db/schema";
 import { asc, eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
+import { computePrintabilityMatrix, matrixKey } from "@photobook/document";
 import { publicProductRules } from "@photobook/projects";
 
 import { env } from "../env";
-import { requireDatabase } from "../lib/http";
+import { loadPrintOfferState } from "../lib/print-offers";
+import { HttpError, requireDatabase } from "../lib/http";
 import { withIdempotency } from "../lib/idempotency";
 import {
+  auditStaffProjectView,
   createProject,
   listProjects,
   loadProject,
@@ -17,18 +21,29 @@ import {
   photoSummary,
   projectDetail,
   purgeProject,
+  recordProjectActivity,
   requireProjectAccess,
   updateProject,
 } from "../lib/project-service";
 import { enqueueProjectCleanup } from "../lib/queue";
 import {
+  changeProjectSize,
+  projectSizeChangeContext,
+  projectSizeOptions,
+} from "../lib/size-change-service";
+import {
   createProjectSchema,
   deleteResponseSchema,
+  documentConflictSchema,
   problemResponses,
+  productConfigSchema,
   projectConfigResponseSchema,
+  projectSizeChangeContextResponseSchema,
+  projectSizeOptionsResponseSchema,
   projectDetailSchema,
   projectParamsSchema,
   projectsResponseSchema,
+  sizeChangeResponseSchema,
   updateProjectSchema,
 } from "../schemas";
 
@@ -67,10 +82,23 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
     async (_request, reply) => {
       const db = requireDatabase(app);
       const flags = await db.select().from(featureFlags);
-      reply.header("cache-control", "public, max-age=60");
+      const state = await loadPrintOfferState(db);
+      const matrix = computePrintabilityMatrix(state.rules);
+      const enabled = new Set(
+        state.combinations
+          .filter((entry) => entry.enabled)
+          .map((entry) => matrixKey(entry.sizeKey, entry.bindingKey, entry.coverKey)),
+      );
+      const availability = Object.fromEntries(
+        Object.entries(matrix)
+          .filter(([, result]) => result.applicable)
+          .map(([key, result]) => [key, result.printable && enabled.has(key)]),
+      );
+      reply.header("cache-control", "no-store");
       return {
-        rules: publicProductRules(),
+        rules: publicProductRules(state.rules),
         features: Object.fromEntries(flags.map((flag) => [flag.key, flag.enabled])),
+        availability,
       };
     },
   );
@@ -116,6 +144,7 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
             templateSlug: request.body.templateSlug,
             title: request.body.title,
             config: request.body.config,
+            autoFill: request.body.autoFill,
           },
           env.PROJECT_MAX_PER_OWNER,
         );
@@ -142,8 +171,12 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
       const session = await resolveApiSession(db, request.headers.cookie);
       const row = await loadProject(db, request.params.id);
       requireProjectAccess(row, session);
+      await auditStaffProjectView(db, row, session, "project.staff_view", request.id);
       reply.header("cache-control", "no-store");
-      return projectDetail(db, row);
+      return projectDetail(db, row, {
+        userId: session.kind === "user" ? session.userId : undefined,
+        role: session.kind === "user" ? session.role : undefined,
+      });
     },
   );
 
@@ -163,8 +196,136 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
       const session = await resolveApiSession(db, request.headers.cookie);
       const row = await loadProject(db, request.params.id);
       requireProjectAccess(row, session);
+      const staff =
+        session.kind === "user" && (session.role === "designer" || session.role === "admin");
+      if (row.project.staffLockAt && !staff) {
+        throw new HttpError(
+          423,
+          "A designer is reviewing this book. Editing is paused until they unlock it.",
+        );
+      }
       await updateProject(db, request.params.id, request.body);
-      return projectDetail(db, await loadProject(db, request.params.id));
+      if (
+        session.kind === "user" &&
+        (session.role === "designer" || session.role === "admin") &&
+        row.project.userId !== session.userId
+      ) {
+        await recordProjectActivity(db, {
+          projectId: row.project.id,
+          type: "designer_edit",
+          summary: `Updated ${Object.keys(request.body).join(", ")}`,
+          actorUserId: session.userId,
+          actorRole: session.role,
+          metadata: { fields: Object.keys(request.body) },
+        });
+      }
+      return projectDetail(db, await loadProject(db, request.params.id), {
+        userId: session.kind === "user" ? session.userId : undefined,
+        role: session.kind === "user" ? session.role : undefined,
+      });
+    },
+  );
+
+  app.get(
+    "/projects/:id/size-change/options",
+    {
+      schema: {
+        tags: ["projects"],
+        summary: "List allowed and disabled book sizes for a project with reasons",
+        params: projectParamsSchema,
+        response: { 200: projectSizeOptionsResponseSchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const session = await resolveApiSession(db, request.headers.cookie);
+      const row = await loadProject(db, request.params.id);
+      requireProjectAccess(row, session);
+      const result = await projectSizeOptions(db, request.params.id);
+      reply.header("cache-control", "no-store");
+      return result;
+    },
+  );
+
+  app.get(
+    "/projects/:id/size-change/context",
+    {
+      schema: {
+        tags: ["projects"],
+        summary: "Load the approved template variants needed to map one size change",
+        params: projectParamsSchema,
+        querystring: z.object({ size: z.string().min(1).max(64) }),
+        response: { 200: projectSizeChangeContextResponseSchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const session = await resolveApiSession(db, request.headers.cookie);
+      const row = await loadProject(db, request.params.id);
+      requireProjectAccess(row, session);
+      const result = await projectSizeChangeContext(db, request.params.id, request.query.size);
+      reply.header("cache-control", "no-store");
+      return result;
+    },
+  );
+
+  app.post(
+    "/projects/:id/size-change",
+    {
+      schema: {
+        tags: ["projects"],
+        summary: "Change the book size with validated geometric/template-variant mapping",
+        description:
+          "Never changes binding, cover type, page count or document content inventory. Returns the mapped document as one new revision.",
+        params: projectParamsSchema,
+        body: z.object({
+          config: productConfigSchema,
+          document: z.unknown().optional(),
+          baseRevision: z.number().int().min(0).optional(),
+        }),
+        response: {
+          ...problemResponses,
+          200: sizeChangeResponseSchema,
+          409: documentConflictSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const session = await resolveApiSession(db, request.headers.cookie);
+      const row = await loadProject(db, request.params.id);
+      requireProjectAccess(row, session);
+      const staff =
+        session.kind === "user" && (session.role === "designer" || session.role === "admin");
+      if (row.project.staffLockAt && !staff) {
+        throw new HttpError(
+          423,
+          "A designer is reviewing this book. Editing is paused until they unlock it.",
+        );
+      }
+      const result = await changeProjectSize(
+        db,
+        request.params.id,
+        request.body.config,
+        {
+          userId: session.kind === "user" ? session.userId : null,
+          role: session.kind === "user" ? session.role : null,
+        },
+        {
+          ...(request.body.document !== undefined ? { document: request.body.document } : {}),
+          ...(request.body.baseRevision !== undefined
+            ? { expectedRevision: request.body.baseRevision }
+            : {}),
+        },
+      );
+      const mappedRow = await loadProject(db, request.params.id);
+      const project = await projectDetail(db, mappedRow, {
+        userId: session.kind === "user" ? session.userId : undefined,
+        role: session.kind === "user" ? session.role : undefined,
+      });
+      reply.header("etag", `"${result.revision}"`);
+      reply.header("cache-control", "no-store");
+      return { ...result, project };
     },
   );
 
@@ -183,6 +344,14 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
       const session = await resolveApiSession(db, request.headers.cookie);
       const row = await loadProject(db, request.params.id);
       requireProjectAccess(row, session);
+      const staff =
+        session.kind === "user" && (session.role === "designer" || session.role === "admin");
+      if (row.project.staffLockAt && !staff) {
+        throw new HttpError(
+          423,
+          "A designer is reviewing this book. Editing is paused until they unlock it.",
+        );
+      }
       await markProjectDeleted(db, request.params.id);
       const queued = await enqueueProjectCleanup(request.params.id).catch(() => false);
       if (!queued) {

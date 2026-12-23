@@ -1,0 +1,274 @@
+{
+  "size": {
+    "key": "20x20",
+    "label": "20 × 20 cm",
+    "displayName": "20 × 20 cm",
+    "trimWidthMm": 200,
+    "trimHeightMm": 200,
+    "orientation": "square"
+  },
+  "attribution": {
+    "generator": "scripts/adapt-contact-sheet.mts",
+    "sampleDocument": "packages/document/src/adaptation-fixtures.ts#adaptationSampleDocument",
+    "sampleAssets": [
+      {
+        "id": "p1",
+        "widthPx": 1600,
+        "heightPx": 1200,
+        "source": "synthetic fixture asset, no external photograph",
+        "faceBoxes": [
+          {
+            "x": 0.04,
+            "y": 0.35,
+            "w": 0.18,
+            "h": 0.28
+          }
+        ]
+      },
+      {
+        "id": "p2",
+        "widthPx": 1200,
+        "heightPx": 1600,
+        "source": "synthetic fixture asset, no external photograph",
+        "faceBoxes": [
+          {
+            "x": 0.42,
+            "y": 0.25,
+            "w": 0.16,
+            "h": 0.24
+          }
+        ]
+      },
+      {
+        "id": "p3",
+        "widthPx": 1600,
+        "heightPx": 1200,
+        "source": "synthetic fixture asset, no external photograph",
+        "faceBoxes": []
+      },
+      {
+        "id": "p4",
+        "widthPx": 1200,
+        "heightPx": 1600,
+        "source": "synthetic fixture asset, no external photograph",
+        "faceBoxes": []
+      }
+    ],
+    "layouts": {
+      "package": "@photobook/layout",
+      "selectedIds": [],
+      "source": "workspace layout library"
+    },
+    "fonts": {
+      "embedded": [],
+      "diagnosticLabels": "system sans-serif (DejaVu Sans/Arial fallback) in generated SVG"
+    },
+    "notes": "Adaptation renders geometry and synthetic photo placeholders only; no customer media, licensed fonts or external photos are embedded."
+  },
+  "report": {
+    "version": 1,
+    "status": "adapted",
+    "tier": "uniform",
+    "deterministic": true,
+    "source": {
+      "key": "20x20",
+      "label": "20 × 20 cm",
+      "binding": "hardcover",
+      "cover": "softcover",
+      "pageCount": 4,
+      "trimWidthMm": 200,
+      "trimHeightMm": 200,
+      "safeMm": 5,
+      "gutterMm": 10,
+      "spineWidthMm": 10
+    },
+    "target": {
+      "key": "20x20",
+      "label": "20 × 20 cm",
+      "binding": "hardcover",
+      "cover": "softcover",
+      "pageCount": 4,
+      "trimWidthMm": 200,
+      "trimHeightMm": 200,
+      "safeMm": 5,
+      "gutterMm": 10,
+      "spineWidthMm": 10
+    },
+    "selectedLayoutIds": [],
+    "metrics": {
+      "aspectDelta": 0,
+      "scaleX": 1,
+      "scaleY": 1,
+      "uniformScale": 1,
+      "typographyScale": 1,
+      "safeMarginMm": 5,
+      "marginDeltaMm": 0,
+      "spineDeltaMm": 0,
+      "spreadWideFrames": 0,
+      "faceCount": 3,
+      "faceSafeCount": 3,
+      "cropsAdjusted": 0,
+      "constraintViolations": 0
+    },
+    "quality": {
+      "score": 100,
+      "label": "excellent",
+      "errors": 0,
+      "warnings": 0,
+      "info": 0
+    },
+    "issues": [],
+    "elements": [
+      {
+        "elementId": "photo-left",
+        "spreadId": "spread-1",
+        "type": "photo-frame",
+        "action": "unchanged",
+        "before": {
+          "x": 5,
+          "y": 5,
+          "w": 160,
+          "h": 120
+        },
+        "after": {
+          "x": 5,
+          "y": 5,
+          "w": 160,
+          "h": 120
+        },
+        "scaleX": 1,
+        "scaleY": 1,
+        "fontSizeScale": 1,
+        "constraintsSatisfied": true,
+        "cropAdjusted": false,
+        "faceSafe": true,
+        "issues": []
+      },
+      {
+        "elementId": "photo-right",
+        "spreadId": "spread-1",
+        "type": "photo-frame",
+        "action": "unchanged",
+        "before": {
+          "x": 215,
+          "y": 5,
+          "w": 180,
+          "h": 120
+        },
+        "after": {
+          "x": 215,
+          "y": 5,
+          "w": 180,
+          "h": 120
+        },
+        "scaleX": 1,
+        "scaleY": 1,
+        "fontSizeScale": 1,
+        "constraintsSatisfied": true,
+        "cropAdjusted": false,
+        "faceSafe": true,
+        "issues": []
+      },
+      {
+        "elementId": "caption",
+        "spreadId": "spread-1",
+        "type": "text",
+        "action": "unchanged",
+        "before": {
+          "x": 20,
+          "y": 170,
+          "w": 110,
+          "h": 20
+        },
+        "after": {
+          "x": 20,
+          "y": 170,
+          "w": 110,
+          "h": 20
+        },
+        "scaleX": 1,
+        "scaleY": 1,
+        "fontSizeScale": 1,
+        "constraintsSatisfied": true,
+        "cropAdjusted": false,
+        "faceSafe": null,
+        "issues": []
+      },
+      {
+        "elementId": "spread-2-photo-frame-0",
+        "spreadId": "spread-2",
+        "type": "photo-frame",
+        "action": "unchanged",
+        "before": {
+          "x": 5,
+          "y": 5,
+          "w": 185,
+          "h": 190
+        },
+        "after": {
+          "x": 5,
+          "y": 5,
+          "w": 185,
+          "h": 190
+        },
+        "scaleX": 1,
+        "scaleY": 1,
+        "fontSizeScale": 1,
+        "constraintsSatisfied": true,
+        "cropAdjusted": false,
+        "faceSafe": true,
+        "issues": []
+      },
+      {
+        "elementId": "cover-photo-frame-0",
+        "spreadId": "cover",
+        "type": "photo-frame",
+        "action": "scaled",
+        "before": {
+          "x": 234,
+          "y": 24,
+          "w": 194,
+          "h": 194
+        },
+        "after": {
+          "x": 234,
+          "y": 24,
+          "w": 194,
+          "h": 194
+        },
+        "scaleX": 1,
+        "scaleY": 1,
+        "fontSizeScale": 1,
+        "constraintsSatisfied": true,
+        "cropAdjusted": false,
+        "faceSafe": null,
+        "issues": []
+      },
+      {
+        "elementId": "cover-text-0",
+        "spreadId": "cover",
+        "type": "text",
+        "action": "scaled",
+        "before": {
+          "x": 244,
+          "y": 188,
+          "w": 174,
+          "h": 18
+        },
+        "after": {
+          "x": 244,
+          "y": 188,
+          "w": 174,
+          "h": 18
+        },
+        "scaleX": 1,
+        "scaleY": 1,
+        "fontSizeScale": 1,
+        "constraintsSatisfied": true,
+        "cropAdjusted": false,
+        "faceSafe": null,
+        "issues": []
+      }
+    ]
+  }
+}

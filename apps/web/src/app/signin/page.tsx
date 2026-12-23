@@ -12,22 +12,37 @@ export const metadata = {
 
 const emailSchema = z.email();
 
+function safeCallback(value: FormDataEntryValue | string | undefined): string {
+  const callback = typeof value === "string" ? value : "";
+  return callback.startsWith("/") && !callback.startsWith("//") ? callback : "/";
+}
+
 async function signInWithEmail(formData: FormData) {
   "use server";
   const parsed = emailSchema.safeParse(String(formData.get("email") ?? "").trim());
   if (!parsed.success) {
     return;
   }
-  await signIn("email", { email: parsed.data, redirectTo: "/" });
+  await signIn("email", {
+    email: parsed.data,
+    redirectTo: safeCallback(formData.get("callbackUrl") ?? undefined),
+  });
 }
 
-async function signInWithGoogle() {
+async function signInWithGoogle(formData: FormData) {
   "use server";
-  await signIn("google", { redirectTo: "/" });
+  await signIn("google", {
+    redirectTo: safeCallback(formData.get("callbackUrl") ?? undefined),
+  });
 }
 
-export default async function SignInPage() {
-  const t = await getTranslations("auth");
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ callbackUrl?: string }>;
+}) {
+  const [t, params] = await Promise.all([getTranslations("auth"), searchParams]);
+  const callbackUrl = safeCallback(params.callbackUrl);
 
   return (
     <div className="mx-auto flex max-w-md flex-col justify-center px-gutter py-16">
@@ -38,6 +53,7 @@ export default async function SignInPage() {
         </CardHeader>
         <CardContent className="space-y-6">
           <form action={signInWithEmail} className="space-y-3">
+            <input type="hidden" name="callbackUrl" value={callbackUrl} />
             <label className="block text-sm font-medium text-ink-800" htmlFor="email">
               {t("emailLabel")}
             </label>
@@ -62,6 +78,7 @@ export default async function SignInPage() {
                 <span className="h-px flex-1 bg-line" />
               </div>
               <form action={signInWithGoogle}>
+                <input type="hidden" name="callbackUrl" value={callbackUrl} />
                 <Button type="submit" variant="secondary" className="w-full">
                   {t("googleButton")}
                 </Button>

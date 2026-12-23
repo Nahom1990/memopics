@@ -107,7 +107,16 @@ async function normalizedBoxes(
       const stages = (konva?.stages ?? []).filter(
         (stage) => Boolean(stage.container().closest('[role="dialog"]')) === inDialog,
       );
-      const stage = stages.at(-1);
+      const leftStage = inDialog
+        ? stages.find((entry) => {
+            const face = entry
+              .container()
+              .closest("[data-face-role]")
+              ?.getAttribute("data-face-role");
+            return face?.endsWith("left");
+          })
+        : undefined;
+      const stage = leftStage ?? stages.at(-1);
       if (!stage) return [];
       const raw = ids.flatMap((id) => {
         const node = stage.findOne(`#${id}`);
@@ -118,12 +127,14 @@ async function normalizedBoxes(
       if (inDialog) {
         const width = (stage as unknown as { width(): number }).width();
         const height = (stage as unknown as { height(): number }).height();
+        const role = stage.container().closest("[data-face-role]")?.getAttribute("data-face-role");
+        const factor = role?.endsWith("left") || role?.endsWith("right") ? 0.5 : 1;
         if (width < 1 || height < 1) return [];
         return raw.map((box) => ({
           ...box,
-          x: box.x / width,
+          x: (box.x / width) * factor,
           y: box.y / height,
-          w: box.w / width,
+          w: (box.w / width) * factor,
           h: box.h / height,
         }));
       }
@@ -145,10 +156,10 @@ async function normalizedBoxes(
 async function openPreviewAtSpread1(page: Page): Promise<Locator> {
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   const preview = page.getByRole("dialog", { name: /Preview of/ });
-  await preview.getByRole("button", { name: "Open the book" }).click();
   await preview.getByRole("button", { name: "Next spread" }).click();
-  await expect(preview.getByText(/Spread 1/).first()).toBeVisible();
-  await page.waitForTimeout(500);
+  await expect(preview.getByRole("button", { name: /currently Page/ })).toBeVisible();
+  await expect(preview).toHaveAttribute("data-transition", "none");
+  await page.waitForTimeout(150);
   return preview;
 }
 

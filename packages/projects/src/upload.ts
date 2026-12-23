@@ -1,4 +1,4 @@
-import { defaultProductRules, type ProductRules } from "./rules";
+import { getProductRules, type ProductRules } from "./rules";
 
 export interface UploadPartPlan {
   partNumber: number;
@@ -8,8 +8,8 @@ export interface UploadPartPlan {
 
 export function planUploadParts(
   totalBytes: number,
-  partSizeBytes: number = defaultProductRules.upload.partSizeBytes,
-  maxPartCount: number = defaultProductRules.upload.maxPartCount,
+  partSizeBytes: number = getProductRules().upload.partSizeBytes,
+  maxPartCount: number = getProductRules().upload.maxPartCount,
 ): UploadPartPlan[] {
   if (!Number.isSafeInteger(totalBytes) || totalBytes <= 0) {
     throw new Error("File size must be a positive integer.");
@@ -43,10 +43,10 @@ export interface RetryOptions {
 export function retryDelayMs(
   attempt: number,
   options: RetryOptions = {
-    attempts: defaultProductRules.upload.retryAttempts,
-    baseMs: defaultProductRules.upload.retryBaseMs,
-    maxMs: defaultProductRules.upload.retryMaxMs,
-    jitter: defaultProductRules.upload.retryJitter,
+    attempts: getProductRules().upload.retryAttempts,
+    baseMs: getProductRules().upload.retryBaseMs,
+    maxMs: getProductRules().upload.retryMaxMs,
+    jitter: getProductRules().upload.retryJitter,
   },
   random: () => number = Math.random,
 ): number {
@@ -65,10 +65,10 @@ export interface RetryDecision {
 export function retryDecision(
   attempt: number,
   options: RetryOptions = {
-    attempts: defaultProductRules.upload.retryAttempts,
-    baseMs: defaultProductRules.upload.retryBaseMs,
-    maxMs: defaultProductRules.upload.retryMaxMs,
-    jitter: defaultProductRules.upload.retryJitter,
+    attempts: getProductRules().upload.retryAttempts,
+    baseMs: getProductRules().upload.retryBaseMs,
+    maxMs: getProductRules().upload.retryMaxMs,
+    jitter: getProductRules().upload.retryJitter,
   },
   random: () => number = Math.random,
 ): RetryDecision {
@@ -78,7 +78,7 @@ export function retryDecision(
 
 export function validateFileForUpload(
   input: { sizeBytes: number; mimeType: string; currentPhotoCount: number },
-  rules: ProductRules = defaultProductRules,
+  rules: ProductRules = getProductRules(),
 ): string | null {
   const accepted = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
   if (!accepted.has(input.mimeType.toLowerCase())) {

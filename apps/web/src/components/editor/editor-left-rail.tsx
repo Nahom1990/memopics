@@ -56,6 +56,7 @@ export function EditorLeftRail({ project }: { project: ProjectDetail }) {
               id={`editor-tab-${tab.id}`}
               type="button"
               role="tab"
+              aria-label={t(tab.label)}
               aria-selected={selected}
               aria-controls={`editor-panel-${tab.id}`}
               tabIndex={selected ? 0 : -1}

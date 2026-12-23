@@ -1,5 +1,11 @@
 import { ArrowRightIcon } from "@photobook/ui";
-import { defaultProductConfig, defaultProductRules } from "@photobook/projects";
+import {
+  defaultProductConfig,
+  effectivePageLimits,
+  getBinding,
+  type ProductConfig,
+  type ProductRules,
+} from "@photobook/projects";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -7,6 +13,7 @@ import { ProjectConfigurator } from "@/components/start/project-configurator";
 import { ButtonLink } from "@/components/button-link";
 import { fetchTemplate } from "@/lib/catalog-service";
 import { parseTemplatePrintDetails } from "@/lib/catalog-types";
+import { loadPrintCatalogState } from "@/lib/print-rules-server";
 
 export const metadata: Metadata = {
   title: "Start designing",
@@ -43,10 +50,45 @@ export default async function StartPage({ searchParams }: StartPageProps) {
     );
   }
 
-  const initialConfig = defaultProductConfig(
-    parseTemplatePrintDetails(template.metadata),
-    defaultProductRules,
-  );
+  const state = await loadPrintCatalogState();
+  const { rules, availability } = state;
+  const allowedSizes = template.availableSizes?.map((size) => size.key);
+  const allowed = (sizeKey: string) => !allowedSizes || allowedSizes.includes(sizeKey);
+  let initialConfig = defaultProductConfig(parseTemplatePrintDetails(template.metadata), rules);
+  if (
+    !allowed(initialConfig.size) ||
+    !availability[`${initialConfig.size}|${initialConfig.binding}|${initialConfig.cover}`]
+  ) {
+    const candidateSizes = rules.sizes
+      .filter((size) => size.enabled && allowed(size.key))
+      .sort((left, right) => left.sortOrder - right.sortOrder);
+    const candidate = candidateSizes
+      .flatMap((size) => size.allowedBindings.map((binding) => ({ size: size.key, binding })))
+      .map(({ size, binding }) => ({
+        size,
+        binding,
+        cover:
+          rules.covers.find(
+            (entry) =>
+              entry.allowedBindings.includes(binding) &&
+              availability[`${size}|${binding}|${entry.key}`],
+          )?.key ?? "softcover",
+      }))
+      .find((entry) => availability[`${entry.size}|${entry.binding}|${entry.cover}`]);
+    if (candidate) {
+      const bindingRule = getBinding(candidate.binding, rules);
+      const limits = effectivePageLimits(
+        rules.sizes.find((size) => size.key === candidate.size)!,
+        bindingRule,
+      );
+      initialConfig = {
+        size: candidate.size,
+        binding: candidate.binding,
+        cover: candidate.cover,
+        pageCount: limits.minPages,
+      } satisfies ProductConfig;
+    }
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-gutter py-10 sm:py-16">
@@ -90,9 +132,13 @@ export default async function StartPage({ searchParams }: StartPageProps) {
             name: template.name,
             description: template.description,
             coverImageUrl: template.coverImageUrl,
+            priceFromMinor: template.priceFromMinor,
+            currency: template.currency,
           }}
-          rules={defaultProductRules}
+          rules={state.publicRules as unknown as ProductRules}
           initialConfig={initialConfig}
+          availability={availability}
+          allowedSizes={allowedSizes}
         />
       </div>
 
