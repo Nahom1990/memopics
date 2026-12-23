@@ -6071,6 +6071,594 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/pricing/active": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read the active price list and active manual payment bank accounts */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              list: {
+                key: string;
+                name: string;
+              };
+              version: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published";
+                changeSummary: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                isActive: boolean;
+              };
+              document: {
+                papers: {
+                  key: string;
+                  name: string;
+                  /** @default 170 */
+                  gsm: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                  /** @default {} */
+                  prices: {
+                    [key: string]: {
+                      sheetMinor: number;
+                      /** @default null */
+                      spreadMinor: number | null;
+                    };
+                  };
+                }[];
+                bindings: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectBinding: "layflat" | "hardcover" | "wireo";
+                  baseFeeMinor: number;
+                  /** @default false */
+                  usesSpreadPricing: boolean;
+                  minPages: number;
+                  maxPages: number;
+                  pageStep: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                covers: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectCover: "softcover" | "photo-wrap" | "linen";
+                  feeMinor: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                premiumBoard: {
+                  /** @default false */
+                  enabled: boolean;
+                  name: string;
+                  rateMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                };
+                extras: {
+                  key: string;
+                  name: string;
+                  /** @default  */
+                  description: string;
+                  priceMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                settings: {
+                  currency: string;
+                  locale: string;
+                  depositPercent: number;
+                  balancePercent: number;
+                  /** @enum {string} */
+                  rounding: "none" | "nearest_100" | "nearest_1000";
+                  pricesReviewed: boolean;
+                };
+              };
+              bankAccounts: {
+                id: string;
+                bankName: string;
+                accountName: string;
+                accountNumber: string;
+                branch: string;
+                instructions: string;
+                active: boolean;
+                sortOrder: number;
+              }[];
+              warnings: {
+                /** @enum {string} */
+                code: "prices_unreviewed";
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/quotes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Quote a photo book configuration against the active price list
+     * @description Returns an integer-santim itemised quote. The combination must be offerable in the print catalog and every paper, binding, cover and extra must be active.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            pageCount: number;
+            size: string;
+            /** @enum {string} */
+            binding: "layflat" | "hardcover" | "wireo";
+            /** @enum {string} */
+            cover: "softcover" | "photo-wrap" | "linen";
+            paperKey?: string;
+            bindingVariantKey?: string;
+            coverVariantKey?: string;
+            /** @default false */
+            premiumBoard?: boolean;
+            /** @default [] */
+            extras?: string[];
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              currency: string;
+              locale: string;
+              pageCount: number;
+              sheets: number;
+              lines: {
+                /** @enum {string} */
+                code: "paper" | "binding" | "cover" | "premium_board" | "extra";
+                key: string;
+                label: string;
+                quantity: number;
+                unitMinor: number;
+                amountMinor: number;
+                /** @enum {string} */
+                basis: "per_book" | "per_page" | "per_spread" | "per_sheet" | "flat";
+              }[];
+              subtotalMinor: number;
+              roundingMinor: number;
+              totalMinor: number;
+              depositMinor: number;
+              balanceMinor: number;
+              selections: {
+                paperKey: string;
+                bindingVariantKey: string;
+                coverVariantKey: string;
+                premiumBoard: boolean;
+                extras: string[];
+              };
+              warnings: {
+                /** @enum {string} */
+                code: "prices_unreviewed";
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              issues?: {
+                code: string;
+                /** @enum {string} */
+                severity: "error" | "warning";
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/projects/{id}/share": {
     parameters: {
       query?: never;
@@ -22377,6 +22965,4545 @@ export interface paths {
           content: {
             "application/json": {
               [key: string]: unknown;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/v1/admin/pricing": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pricing workspace overview for admins and granted designers */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              access: {
+                /** @enum {string} */
+                role: "designer" | "admin";
+                canViewPrices: boolean;
+                canEdit: boolean;
+              };
+              active: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published";
+                changeSummary: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                isActive: boolean;
+              } | null;
+              draft: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published";
+                changeSummary: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                isActive: boolean;
+              } | null;
+              activeDocument: {
+                papers: {
+                  key: string;
+                  name: string;
+                  /** @default 170 */
+                  gsm: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                  /** @default {} */
+                  prices: {
+                    [key: string]: {
+                      sheetMinor: number;
+                      /** @default null */
+                      spreadMinor: number | null;
+                    };
+                  };
+                }[];
+                bindings: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectBinding: "layflat" | "hardcover" | "wireo";
+                  baseFeeMinor: number;
+                  /** @default false */
+                  usesSpreadPricing: boolean;
+                  minPages: number;
+                  maxPages: number;
+                  pageStep: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                covers: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectCover: "softcover" | "photo-wrap" | "linen";
+                  feeMinor: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                premiumBoard: {
+                  /** @default false */
+                  enabled: boolean;
+                  name: string;
+                  rateMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                };
+                extras: {
+                  key: string;
+                  name: string;
+                  /** @default  */
+                  description: string;
+                  priceMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                settings: {
+                  currency: string;
+                  locale: string;
+                  depositPercent: number;
+                  balancePercent: number;
+                  /** @enum {string} */
+                  rounding: "none" | "nearest_100" | "nearest_1000";
+                  pricesReviewed: boolean;
+                };
+              } | null;
+              draftDocument: {
+                papers: {
+                  key: string;
+                  name: string;
+                  /** @default 170 */
+                  gsm: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                  /** @default {} */
+                  prices: {
+                    [key: string]: {
+                      sheetMinor: number;
+                      /** @default null */
+                      spreadMinor: number | null;
+                    };
+                  };
+                }[];
+                bindings: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectBinding: "layflat" | "hardcover" | "wireo";
+                  baseFeeMinor: number;
+                  /** @default false */
+                  usesSpreadPricing: boolean;
+                  minPages: number;
+                  maxPages: number;
+                  pageStep: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                covers: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectCover: "softcover" | "photo-wrap" | "linen";
+                  feeMinor: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                premiumBoard: {
+                  /** @default false */
+                  enabled: boolean;
+                  name: string;
+                  rateMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                };
+                extras: {
+                  key: string;
+                  name: string;
+                  /** @default  */
+                  description: string;
+                  priceMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                settings: {
+                  currency: string;
+                  locale: string;
+                  depositPercent: number;
+                  balancePercent: number;
+                  /** @enum {string} */
+                  rounding: "none" | "nearest_100" | "nearest_1000";
+                  pricesReviewed: boolean;
+                };
+              } | null;
+              validation: {
+                active: {
+                  code: string;
+                  /** @enum {string} */
+                  severity: "error" | "warning";
+                  path: string;
+                  message: string;
+                }[];
+                draft: {
+                  code: string;
+                  /** @enum {string} */
+                  severity: "error" | "warning";
+                  path: string;
+                  message: string;
+                }[];
+              };
+              versions: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published";
+                changeSummary: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                isActive: boolean;
+              }[];
+              sizes: {
+                key: string;
+                label: string;
+              }[];
+              designers: {
+                id: string;
+                email: string;
+                name: string | null;
+              }[];
+              bankAccounts: {
+                id: string;
+                bankName: string;
+                accountName: string;
+                accountNumber: string;
+                branch: string;
+                instructions: string;
+                active: boolean;
+                sortOrder: number;
+                createdAt: string;
+                updatedAt: string;
+              }[];
+              grants: {
+                id: string;
+                userId: string;
+                email: string;
+                name: string | null;
+                canViewPrices: boolean;
+                grantedBy: string | null;
+                grantedByEmail: string | null;
+                createdAt: string;
+                updatedAt: string;
+              }[];
+              audit: {
+                id: string;
+                action: string;
+                entityType: string;
+                entityId: string | null;
+                actorEmail: string | null;
+                metadata: {
+                  [key: string]: unknown;
+                };
+                createdAt: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/pricing/draft": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read the current mutable price-list draft */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              draft: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published";
+                changeSummary: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                isActive: boolean;
+              } | null;
+              document: {
+                papers: {
+                  key: string;
+                  name: string;
+                  /** @default 170 */
+                  gsm: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                  /** @default {} */
+                  prices: {
+                    [key: string]: {
+                      sheetMinor: number;
+                      /** @default null */
+                      spreadMinor: number | null;
+                    };
+                  };
+                }[];
+                bindings: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectBinding: "layflat" | "hardcover" | "wireo";
+                  baseFeeMinor: number;
+                  /** @default false */
+                  usesSpreadPricing: boolean;
+                  minPages: number;
+                  maxPages: number;
+                  pageStep: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                covers: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectCover: "softcover" | "photo-wrap" | "linen";
+                  feeMinor: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                premiumBoard: {
+                  /** @default false */
+                  enabled: boolean;
+                  name: string;
+                  rateMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                };
+                extras: {
+                  key: string;
+                  name: string;
+                  /** @default  */
+                  description: string;
+                  priceMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                settings: {
+                  currency: string;
+                  locale: string;
+                  depositPercent: number;
+                  balancePercent: number;
+                  /** @enum {string} */
+                  rounding: "none" | "nearest_100" | "nearest_1000";
+                  pricesReviewed: boolean;
+                };
+              } | null;
+              validation: {
+                code: string;
+                /** @enum {string} */
+                severity: "error" | "warning";
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    /** Create or replace the mutable price-list draft */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            document: {
+              papers: {
+                key: string;
+                name: string;
+                /** @default 170 */
+                gsm?: number;
+                /** @default true */
+                active?: boolean;
+                /** @default 0 */
+                sortOrder?: number;
+                /** @default {} */
+                prices?: {
+                  [key: string]: {
+                    sheetMinor: number;
+                    /** @default null */
+                    spreadMinor?: number | null;
+                  };
+                };
+              }[];
+              bindings: {
+                key: string;
+                name: string;
+                /** @enum {string} */
+                projectBinding: "layflat" | "hardcover" | "wireo";
+                baseFeeMinor: number;
+                /** @default false */
+                usesSpreadPricing?: boolean;
+                minPages: number;
+                maxPages: number;
+                pageStep: number;
+                /** @default true */
+                active?: boolean;
+                /** @default false */
+                isDefault?: boolean;
+                /** @default 0 */
+                sortOrder?: number;
+              }[];
+              covers: {
+                key: string;
+                name: string;
+                /** @enum {string} */
+                projectCover: "softcover" | "photo-wrap" | "linen";
+                feeMinor: number;
+                /** @default true */
+                active?: boolean;
+                /** @default false */
+                isDefault?: boolean;
+                /** @default 0 */
+                sortOrder?: number;
+              }[];
+              premiumBoard: {
+                /** @default false */
+                enabled?: boolean;
+                name: string;
+                rateMinor: number;
+                /** @enum {string} */
+                basis: "per_book" | "per_page" | "per_spread";
+              };
+              extras: {
+                key: string;
+                name: string;
+                /** @default  */
+                description?: string;
+                priceMinor: number;
+                /** @enum {string} */
+                basis: "per_book" | "per_page" | "per_spread";
+                /** @default true */
+                active?: boolean;
+                /** @default 0 */
+                sortOrder?: number;
+              }[];
+              settings: {
+                currency: string;
+                locale: string;
+                depositPercent: number;
+                balancePercent: number;
+                /** @enum {string} */
+                rounding: "none" | "nearest_100" | "nearest_1000";
+                pricesReviewed: boolean;
+              };
+            };
+            changeSummary?: string | null;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              draft: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published";
+                changeSummary: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                isActive: boolean;
+              };
+              document: {
+                papers: {
+                  key: string;
+                  name: string;
+                  /** @default 170 */
+                  gsm: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                  /** @default {} */
+                  prices: {
+                    [key: string]: {
+                      sheetMinor: number;
+                      /** @default null */
+                      spreadMinor: number | null;
+                    };
+                  };
+                }[];
+                bindings: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectBinding: "layflat" | "hardcover" | "wireo";
+                  baseFeeMinor: number;
+                  /** @default false */
+                  usesSpreadPricing: boolean;
+                  minPages: number;
+                  maxPages: number;
+                  pageStep: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                covers: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectCover: "softcover" | "photo-wrap" | "linen";
+                  feeMinor: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                premiumBoard: {
+                  /** @default false */
+                  enabled: boolean;
+                  name: string;
+                  rateMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                };
+                extras: {
+                  key: string;
+                  name: string;
+                  /** @default  */
+                  description: string;
+                  priceMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                settings: {
+                  currency: string;
+                  locale: string;
+                  depositPercent: number;
+                  balancePercent: number;
+                  /** @enum {string} */
+                  rounding: "none" | "nearest_100" | "nearest_1000";
+                  pricesReviewed: boolean;
+                };
+              };
+              validation: {
+                code: string;
+                /** @enum {string} */
+                severity: "error" | "warning";
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              issues?: {
+                code: string;
+                /** @enum {string} */
+                severity: "error" | "warning";
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    /** Discard the mutable price-list draft */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              deleted: boolean;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/pricing/publish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Publish the draft and make it the active immutable price list */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            changeSummary?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              version: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published";
+                changeSummary: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                isActive: boolean;
+              };
+              activeDocument: {
+                papers: {
+                  key: string;
+                  name: string;
+                  /** @default 170 */
+                  gsm: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                  /** @default {} */
+                  prices: {
+                    [key: string]: {
+                      sheetMinor: number;
+                      /** @default null */
+                      spreadMinor: number | null;
+                    };
+                  };
+                }[];
+                bindings: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectBinding: "layflat" | "hardcover" | "wireo";
+                  baseFeeMinor: number;
+                  /** @default false */
+                  usesSpreadPricing: boolean;
+                  minPages: number;
+                  maxPages: number;
+                  pageStep: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                covers: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectCover: "softcover" | "photo-wrap" | "linen";
+                  feeMinor: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                premiumBoard: {
+                  /** @default false */
+                  enabled: boolean;
+                  name: string;
+                  rateMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                };
+                extras: {
+                  key: string;
+                  name: string;
+                  /** @default  */
+                  description: string;
+                  priceMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                settings: {
+                  currency: string;
+                  locale: string;
+                  depositPercent: number;
+                  balancePercent: number;
+                  /** @enum {string} */
+                  rounding: "none" | "nearest_100" | "nearest_1000";
+                  pricesReviewed: boolean;
+                };
+              };
+              validation: {
+                code: string;
+                /** @enum {string} */
+                severity: "error" | "warning";
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              issues?: {
+                code: string;
+                /** @enum {string} */
+                severity: "error" | "warning";
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/pricing/versions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List price-list versions newest first */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              items: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published";
+                changeSummary: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                isActive: boolean;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/pricing/versions/{versionId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read one immutable price-list version document */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          versionId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              version: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published";
+                changeSummary: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                isActive: boolean;
+              };
+              document: {
+                papers: {
+                  key: string;
+                  name: string;
+                  /** @default 170 */
+                  gsm: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                  /** @default {} */
+                  prices: {
+                    [key: string]: {
+                      sheetMinor: number;
+                      /** @default null */
+                      spreadMinor: number | null;
+                    };
+                  };
+                }[];
+                bindings: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectBinding: "layflat" | "hardcover" | "wireo";
+                  baseFeeMinor: number;
+                  /** @default false */
+                  usesSpreadPricing: boolean;
+                  minPages: number;
+                  maxPages: number;
+                  pageStep: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                covers: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectCover: "softcover" | "photo-wrap" | "linen";
+                  feeMinor: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                premiumBoard: {
+                  /** @default false */
+                  enabled: boolean;
+                  name: string;
+                  rateMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                };
+                extras: {
+                  key: string;
+                  name: string;
+                  /** @default  */
+                  description: string;
+                  priceMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                settings: {
+                  currency: string;
+                  locale: string;
+                  depositPercent: number;
+                  balancePercent: number;
+                  /** @enum {string} */
+                  rounding: "none" | "nearest_100" | "nearest_1000";
+                  pricesReviewed: boolean;
+                };
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/pricing/diff": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Diff two price-list versions */
+    get: {
+      parameters: {
+        query: {
+          from: string;
+          to: string;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              from: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published";
+                changeSummary: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                isActive: boolean;
+              };
+              to: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published";
+                changeSummary: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                isActive: boolean;
+              };
+              entries: {
+                path: string;
+                /** @enum {string} */
+                kind: "added" | "removed" | "changed";
+                before?: unknown;
+                after?: unknown;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/pricing/versions/{versionId}/restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Restore a published version into the mutable draft */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          versionId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            changeSummary?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              draft: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published";
+                changeSummary: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                isActive: boolean;
+              };
+              document: {
+                papers: {
+                  key: string;
+                  name: string;
+                  /** @default 170 */
+                  gsm: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                  /** @default {} */
+                  prices: {
+                    [key: string]: {
+                      sheetMinor: number;
+                      /** @default null */
+                      spreadMinor: number | null;
+                    };
+                  };
+                }[];
+                bindings: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectBinding: "layflat" | "hardcover" | "wireo";
+                  baseFeeMinor: number;
+                  /** @default false */
+                  usesSpreadPricing: boolean;
+                  minPages: number;
+                  maxPages: number;
+                  pageStep: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                covers: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectCover: "softcover" | "photo-wrap" | "linen";
+                  feeMinor: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                premiumBoard: {
+                  /** @default false */
+                  enabled: boolean;
+                  name: string;
+                  rateMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                };
+                extras: {
+                  key: string;
+                  name: string;
+                  /** @default  */
+                  description: string;
+                  priceMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                settings: {
+                  currency: string;
+                  locale: string;
+                  depositPercent: number;
+                  balancePercent: number;
+                  /** @enum {string} */
+                  rounding: "none" | "nearest_100" | "nearest_1000";
+                  pricesReviewed: boolean;
+                };
+              };
+              validation: {
+                code: string;
+                /** @enum {string} */
+                severity: "error" | "warning";
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              issues?: {
+                code: string;
+                /** @enum {string} */
+                severity: "error" | "warning";
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/pricing/export.csv": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Export paper pricing as CSV */
+    get: {
+      parameters: {
+        query?: {
+          versionId?: string;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/pricing/import.csv": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Import paper pricing from CSV into the draft */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            csv: string;
+            changeSummary?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              draft: {
+                id: string;
+                version: number;
+                /** @enum {string} */
+                status: "draft" | "published";
+                changeSummary: string | null;
+                createdBy: string | null;
+                publishedBy: string | null;
+                createdAt: string;
+                updatedAt: string;
+                publishedAt: string | null;
+                isActive: boolean;
+              };
+              document: {
+                papers: {
+                  key: string;
+                  name: string;
+                  /** @default 170 */
+                  gsm: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                  /** @default {} */
+                  prices: {
+                    [key: string]: {
+                      sheetMinor: number;
+                      /** @default null */
+                      spreadMinor: number | null;
+                    };
+                  };
+                }[];
+                bindings: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectBinding: "layflat" | "hardcover" | "wireo";
+                  baseFeeMinor: number;
+                  /** @default false */
+                  usesSpreadPricing: boolean;
+                  minPages: number;
+                  maxPages: number;
+                  pageStep: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                covers: {
+                  key: string;
+                  name: string;
+                  /** @enum {string} */
+                  projectCover: "softcover" | "photo-wrap" | "linen";
+                  feeMinor: number;
+                  /** @default true */
+                  active: boolean;
+                  /** @default false */
+                  isDefault: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                premiumBoard: {
+                  /** @default false */
+                  enabled: boolean;
+                  name: string;
+                  rateMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                };
+                extras: {
+                  key: string;
+                  name: string;
+                  /** @default  */
+                  description: string;
+                  priceMinor: number;
+                  /** @enum {string} */
+                  basis: "per_book" | "per_page" | "per_spread";
+                  /** @default true */
+                  active: boolean;
+                  /** @default 0 */
+                  sortOrder: number;
+                }[];
+                settings: {
+                  currency: string;
+                  locale: string;
+                  depositPercent: number;
+                  balancePercent: number;
+                  /** @enum {string} */
+                  rounding: "none" | "nearest_100" | "nearest_1000";
+                  pricesReviewed: boolean;
+                };
+              };
+              validation: {
+                code: string;
+                /** @enum {string} */
+                severity: "error" | "warning";
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              issues?: {
+                code: string;
+                /** @enum {string} */
+                severity: "error" | "warning";
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/pricing/grants": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List designers granted read-only price access */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              items: {
+                id: string;
+                userId: string;
+                email: string;
+                name: string | null;
+                canViewPrices: boolean;
+                grantedBy: string | null;
+                grantedByEmail: string | null;
+                createdAt: string;
+                updatedAt: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/pricing/grants/{userId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Grant or update read-only price access for a designer */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          userId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            /** @default true */
+            canViewPrices?: boolean;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              userId: string;
+              email: string;
+              name: string | null;
+              canViewPrices: boolean;
+              grantedBy: string | null;
+              grantedByEmail: string | null;
+              createdAt: string;
+              updatedAt: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    post?: never;
+    /** Revoke a designer's price access */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          userId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              removed: boolean;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/payment/bank-accounts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List manual-payment bank accounts for admin management */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              items: {
+                id: string;
+                bankName: string;
+                accountName: string;
+                accountNumber: string;
+                branch: string;
+                instructions: string;
+                active: boolean;
+                sortOrder: number;
+                createdAt: string;
+                updatedAt: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    /** Add a manual-payment bank or mobile-money account */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            bankName: string;
+            accountName: string;
+            accountNumber: string;
+            /** @default  */
+            branch?: string;
+            /** @default  */
+            instructions?: string;
+            /** @default true */
+            active?: boolean;
+            /** @default 0 */
+            sortOrder?: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              bankName: string;
+              accountName: string;
+              accountNumber: string;
+              branch: string;
+              instructions: string;
+              active: boolean;
+              sortOrder: number;
+              createdAt: string;
+              updatedAt: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/payment/bank-accounts/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete a manual-payment bank account */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              deleted: boolean;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+            };
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    /** Edit or deactivate a manual-payment bank account */
+    patch: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            bankName?: string;
+            accountName?: string;
+            accountNumber?: string;
+            branch?: string;
+            instructions?: string;
+            active?: boolean;
+            sortOrder?: number;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              bankName: string;
+              accountName: string;
+              accountNumber: string;
+              branch: string;
+              instructions: string;
+              active: boolean;
+              sortOrder: number;
+              createdAt: string;
+              updatedAt: string;
             };
           };
         };
