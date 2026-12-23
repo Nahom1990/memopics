@@ -12,6 +12,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { seedDatabase } from "./seed";
 import {
   catalogGroups,
+  priceListVersions,
+  priceLists,
+  pricingBankAccounts,
   series,
   templates,
   templateGroups,
@@ -52,6 +55,26 @@ describe("seedDatabase", () => {
     const templateRows = await db.select().from(templates);
     expect(await db.select().from(templateVersions)).toHaveLength(
       templateRows.filter((entry) => !entry.isCustom).length,
+    );
+
+    const priceListsRows = await db.select().from(priceLists);
+    expect(priceListsRows).toHaveLength(1);
+    expect(priceListsRows[0]?.key).toBe("default");
+    expect(priceListsRows[0]?.activeVersionId).toBeTruthy();
+    const pricingVersions = await db.select().from(priceListVersions);
+    expect(pricingVersions).toHaveLength(1);
+    expect(pricingVersions[0]).toMatchObject({
+      version: 1,
+      status: "published",
+      priceListId: priceListsRows[0]!.id,
+    });
+    expect(pricingVersions[0]?.id).toBe(priceListsRows[0]?.activeVersionId);
+    expect(pricingVersions[0]?.document.settings.pricesReviewed).toBe(false);
+    expect(pricingVersions[0]?.document.papers).toHaveLength(4);
+    const bankAccounts = await db.select().from(pricingBankAccounts);
+    expect(bankAccounts).toHaveLength(2);
+    expect(bankAccounts.every((account) => account.accountName.includes("EXAMPLE, replace"))).toBe(
+      true,
     );
   }, 120_000);
 

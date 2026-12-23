@@ -1,3 +1,4 @@
+import type { PriceList } from "@photobook/pricing";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -925,6 +926,81 @@ export const idempotencyKeys = pgTable(
   ],
 );
 
+export const priceLists = pgTable(
+  "price_lists",
+  {
+    id: id(),
+    key: text("key").notNull(),
+    name: text("name").notNull(),
+    activeVersionId: uuid("active_version_id").references((): AnyPgColumn => priceListVersions.id, {
+      onDelete: "set null",
+    }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [uniqueIndex("price_lists_key_unique").on(table.key)],
+);
+
+export const priceListVersions = pgTable(
+  "price_list_versions",
+  {
+    id: id(),
+    priceListId: uuid("price_list_id")
+      .notNull()
+      .references(() => priceLists.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    status: text("status").default("draft").notNull(),
+    document: jsonb("document").$type<PriceList>().notNull(),
+    changeSummary: text("change_summary"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    publishedBy: uuid("published_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("price_list_versions_list_version_unique").on(table.priceListId, table.version),
+    uniqueIndex("price_list_versions_one_draft")
+      .on(table.priceListId)
+      .where(sql`${table.status} = 'draft'`),
+    index("price_list_versions_list_status_idx").on(table.priceListId, table.status),
+    check("price_list_versions_version_positive", sql`${table.version} > 0`),
+    check("price_list_versions_status_valid", sql`${table.status} IN ('draft', 'published')`),
+  ],
+);
+
+export const pricingBankAccounts = pgTable(
+  "pricing_bank_accounts",
+  {
+    id: id(),
+    bankName: text("bank_name").notNull(),
+    accountName: text("account_name").notNull(),
+    accountNumber: text("account_number").notNull(),
+    branch: text("branch").default("").notNull(),
+    instructions: text("instructions").default("").notNull(),
+    active: boolean("active").default(true).notNull(),
+    sortOrder: integer("sort_order").default(0).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [index("pricing_bank_accounts_sort_idx").on(table.sortOrder, table.createdAt)],
+);
+
+export const pricingDesignerGrants = pgTable(
+  "pricing_designer_grants",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    canViewPrices: boolean("can_view_prices").default(true).notNull(),
+    grantedBy: uuid("granted_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [uniqueIndex("pricing_designer_grants_user_unique").on(table.userId)],
+);
+
 export const auditLog = pgTable(
   "audit_log",
   {
@@ -976,6 +1052,10 @@ export const schema = {
   featureFlags,
   files,
   idempotencyKeys,
+  priceLists,
+  priceListVersions,
+  pricingBankAccounts,
+  pricingDesignerGrants,
   auditLog,
 };
 
@@ -1002,3 +1082,7 @@ export type ProjectShareLink = typeof projectShareLinks.$inferSelect;
 export type ProductEvent = typeof productEvents.$inferSelect;
 export type UploadSession = typeof uploadSessions.$inferSelect;
 export type FeatureFlag = typeof featureFlags.$inferSelect;
+export type PriceListRow = typeof priceLists.$inferSelect;
+export type PriceListVersionRow = typeof priceListVersions.$inferSelect;
+export type PricingBankAccountRow = typeof pricingBankAccounts.$inferSelect;
+export type PricingDesignerGrantRow = typeof pricingDesignerGrants.$inferSelect;

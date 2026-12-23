@@ -100,6 +100,13 @@ describe("ManualPaymentProvider", () => {
     );
   });
 
+  it("rejects unknown payment providers at the factory boundary", () => {
+    expect(createPaymentProvider("manual")).toBeInstanceOf(ManualPaymentProvider);
+    expect(() => createPaymentProvider("stripe" as never)).toThrow(
+      "Unsupported payment provider: stripe",
+    );
+  });
+
   it("does not pretend to support provider operations", async () => {
     await expect(
       provider.createIntent({

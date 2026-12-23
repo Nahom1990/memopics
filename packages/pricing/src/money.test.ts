@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ETB, formatMoney, MoneyError, parseMoneyToMinor, splitDepositAndBalance } from "./money";
 
@@ -7,6 +7,28 @@ describe("formatMoney", () => {
     const formatted = formatMoney(189_900, ETB);
     expect(formatted).toContain("1,899.00");
     expect(formatted).toContain("ETB");
+  });
+
+  it("falls back to two fraction digits when Intl omits the option", () => {
+    const Real = Intl.NumberFormat;
+    let calls = 0;
+    const spy = vi.spyOn(Intl, "NumberFormat").mockImplementation(function (
+      locale?: Intl.LocalesArgument,
+      options?: Intl.NumberFormatOptions,
+    ) {
+      calls += 1;
+      if (calls === 1) {
+        return {
+          resolvedOptions: () => ({ maximumFractionDigits: undefined }),
+        } as unknown as Intl.NumberFormat;
+      }
+      return new Real(locale, options);
+    } as never);
+    try {
+      expect(formatMoney(1234, ETB)).toContain("12.34");
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("rejects non-integer minor units", () => {

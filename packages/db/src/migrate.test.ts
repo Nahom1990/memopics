@@ -27,14 +27,14 @@ describe("migrations", () => {
     const { client } = await database();
     const { migrateDown, migrateUp } = await import("./migrate");
 
-    await migrateDown(client, 11);
+    await migrateDown(client, 12);
     const afterDown = await client.query<{ users: string | null }>(
       "SELECT to_regclass('public.users')::text AS users",
     );
     expect(afterDown.rows[0]?.users).toBeNull();
 
     const applied = await migrateUp(client);
-    expect(applied).toHaveLength(11);
+    expect(applied).toHaveLength(12);
     const afterUp = await client.query<{ users: string | null }>(
       "SELECT to_regclass('public.users')::text AS users",
     );
@@ -56,5 +56,60 @@ describe("migrations", () => {
 
     await expect(db.insert(users).values({ email: "one@luma.test" })).rejects.toThrow();
     await expect(db.insert(projects).values({ title: "No owner" })).rejects.toThrow();
+  });
+
+  it("stores one draft per price list and keeps published versions immutable", async () => {
+    const { db } = await database();
+    const { priceListVersions, priceLists } = await import("./schema");
+    const { placeholderPriceList } = await import("@photobook/pricing");
+    const { eq } = await import("drizzle-orm");
+
+    const [list] = await db
+      .insert(priceLists)
+      .values({ key: "test", name: "Test price list" })
+      .returning();
+    if (!list) throw new Error("missing list");
+    const [draft] = await db
+      .insert(priceListVersions)
+      .values({
+        priceListId: list.id,
+        version: 1,
+        status: "draft",
+        document: placeholderPriceList(["a4"]),
+      })
+      .returning();
+    expect(draft?.status).toBe("draft");
+
+    await expect(
+      db.insert(priceListVersions).values({
+        priceListId: list.id,
+        version: 2,
+        status: "draft",
+        document: placeholderPriceList(["a4"]),
+      }),
+    ).rejects.toThrow();
+
+    await db
+      .update(priceListVersions)
+      .set({
+        status: "published",
+        publishedAt: new Date(),
+      })
+      .where(eq(priceListVersions.id, draft!.id));
+
+    await expect(
+      db
+        .update(priceListVersions)
+        .set({ changeSummary: "Should not change" })
+        .where(eq(priceListVersions.id, draft!.id)),
+    ).rejects.toThrow();
+    await expect(
+      db.delete(priceListVersions).where(eq(priceListVersions.id, draft!.id)),
+    ).rejects.toThrow();
+    const [stillPublished] = await db
+      .select()
+      .from(priceListVersions)
+      .where(eq(priceListVersions.id, draft!.id));
+    expect(stillPublished?.changeSummary).toBeNull();
   });
 });
