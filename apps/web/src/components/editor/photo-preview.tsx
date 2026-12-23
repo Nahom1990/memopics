@@ -354,6 +354,7 @@ export function PhotoPreviewProvider({
   const [error, setError] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
   const [placement, setPlacement] = useState<PreviewPlacement | null>(null);
+  const [keepInteractive, setKeepInteractive] = useState(false);
 
   const subscribe = useCallback((listener: () => void) => {
     listenersRef.current.add(listener);
@@ -378,6 +379,7 @@ export function PhotoPreviewProvider({
     pendingRef.current = null;
     setActive(null);
     setPlacement(null);
+    setKeepInteractive(false);
     setImageUrl(null);
     setLoading(false);
     setLoaded(false);
@@ -415,6 +417,7 @@ export function PhotoPreviewProvider({
       }
       pendingRef.current = null;
       refreshedRef.current = false;
+      setKeepInteractive(false);
       const cached = Boolean(peekPreviewImage(item.previewUrl));
       setError(!item.previewUrl);
       setLoaded(cached);
@@ -693,6 +696,7 @@ export function PhotoPreviewProvider({
   function retryPreview() {
     const url = active?.item.previewUrl;
     if (!url) return;
+    setKeepInteractive(true);
     setImageUrl(null);
     setError(false);
     setLoaded(false);
@@ -767,10 +771,14 @@ export function PhotoPreviewProvider({
             transform: `translate3d(${placement.x}px, ${placement.y}px, 0)`,
             contain: "layout style",
           }}
-          className="pointer-events-auto fixed left-0 top-0 z-[145] will-change-transform"
+          className={
+            (error || keepInteractive ? "pointer-events-auto" : "pointer-events-none") +
+            " fixed left-0 top-0 z-[145] will-change-transform"
+          }
           onPointerEnter={cancelHide}
           onFocusCapture={cancelHide}
           onPointerLeave={() => {
+            setKeepInteractive(false);
             if (active.mode === "hover") hoverLeave();
           }}
         >

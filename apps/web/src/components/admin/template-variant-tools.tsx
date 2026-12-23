@@ -12,7 +12,7 @@ import {
 } from "@photobook/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { SpreadView } from "@/components/editor/book-preview";
+import { SpreadView } from "@/components/book-viewer/spread-view";
 import { useEditorStore } from "@/components/editor/editor-store";
 import {
   adaptAdminTemplateVariant,

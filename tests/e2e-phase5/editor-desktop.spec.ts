@@ -112,13 +112,13 @@ test.describe("Phase 5 desktop editor", () => {
     let preview = page.getByRole("dialog", { name: /Preview of/ });
     await expect(preview).toBeVisible();
     await expectNoSeriousAxeViolations(page);
-    await expect(preview.getByRole("button", { name: "Open the book" })).toBeVisible();
-    await preview.getByRole("button", { name: "Open the book" }).click();
-    await expect(preview.getByText("Front cover").first()).toBeVisible();
+    await expect(
+      preview.getByRole("button", { name: "Choose a page, currently Front cover" }),
+    ).toBeVisible();
     const next = preview.getByRole("button", { name: "Next spread" });
     if (await next.isEnabled()) {
       await next.click();
-      await expect(preview.getByText(/Spread 1/).first()).toBeVisible();
+      await expect(preview.getByRole("button", { name: /currently Pages 1–2/ })).toBeVisible();
     }
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Escape");
@@ -138,7 +138,9 @@ test.describe("Phase 5 desktop editor", () => {
 
     const shared = await page.context().newPage();
     await shared.goto(shareUrl);
-    await expect(shared.getByRole("button", { name: "Open the book" })).toBeVisible({
+    await expect(
+      shared.getByRole("button", { name: "Choose a page, currently Front cover" }),
+    ).toBeVisible({
       timeout: 20_000,
     });
     const robots = await shared.locator('meta[name="robots"]').getAttribute("content");

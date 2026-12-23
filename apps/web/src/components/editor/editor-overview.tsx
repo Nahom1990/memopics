@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 
 import { useCopy } from "@/components/client-copy";
 
-import { FitSpread } from "./book-preview";
+import { FitSpread } from "@/components/book-viewer/spread-view";
 import {
   CheckCircleIcon,
   ChevronLeftIcon,

@@ -9,11 +9,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@photobook/ui";
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 
 import { useCopy } from "@/components/client-copy";
 import {
   createShareLink,
+  fetchProject,
   listShareLinks,
   recordEvent,
   revokeShareLink,
@@ -21,8 +23,24 @@ import {
   type ShareLink,
 } from "@/lib/project-client";
 
-import { BookPreview } from "./book-preview";
 import { useEditorStore } from "./editor-store";
+
+function PreviewChunkLoading() {
+  const t = useCopy("editor");
+  return (
+    <div
+      role="status"
+      className="fixed inset-0 z-[130] flex items-center justify-center bg-ink-950/80 text-sm font-semibold text-cream"
+    >
+      {t("previewLoading")}
+    </div>
+  );
+}
+
+const BookViewer = dynamic(
+  () => import("@/components/book-viewer/book-viewer").then((module) => module.BookViewer),
+  { ssr: false, loading: () => <PreviewChunkLoading /> },
+);
 
 function shareStatus(link: ShareLink, now: number): "active" | "expired" | "revoked" {
   if (link.revokedAt) return "revoked";
@@ -253,18 +271,22 @@ export function EditorPreview({
   if (!open || !document) return null;
   return (
     <>
-      <BookPreview
+      <BookViewer
         document={document}
         photos={photos}
         title={project.title}
         onClose={() => onOpenChange(false)}
-        startClosed
+        refreshPhoto={async (photoId) => {
+          const fresh = await fetchProject(project.id);
+          const photo = fresh.photos.find((entry) => entry.id === photoId);
+          return photo?.previewUrl ?? photo?.thumbUrl ?? null;
+        }}
         actions={
           <Button
             type="button"
             size="sm"
             variant="secondary"
-            className="h-8 border-cream/30 bg-white/10 !text-cream hover:bg-white/20"
+            className="h-8"
             onClick={() => setShareOpen(true)}
           >
             {t("share")}

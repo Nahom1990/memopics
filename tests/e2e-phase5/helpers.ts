@@ -53,6 +53,10 @@ export async function createProjectWithPhotos(
     sizes?: Array<{ width: number; height: number }>;
     pageCount?: number;
     binding?: "layflat" | "hardcover" | "wireo";
+    sizeKey?: string;
+    template?: string;
+    /** Template documents may intentionally keep a draft page-count mismatch while previewing. */
+    skipSaveWait?: boolean;
   } = {},
 ): Promise<string> {
   await page.addInitScript(() => {
@@ -66,7 +70,7 @@ export async function createProjectWithPhotos(
     if (document.head) hide();
     else document.addEventListener("DOMContentLoaded", hide, { once: true });
   });
-  await page.goto("/start?template=custom-blank-classic");
+  await page.goto(`/start?template=${options.template ?? "custom-blank-classic"}`);
   if (options.binding) {
     const labels = {
       layflat: "Lay-flat",
@@ -74,6 +78,27 @@ export async function createProjectWithPhotos(
       wireo: "Wire-O",
     } as const;
     await page.getByRole("radio", { name: labels[options.binding], exact: true }).check();
+  }
+  if (options.sizeKey) {
+    const sizeLabels: Record<string, string> = {
+      "20x20": "20 × 20 cm",
+      "8x10": "8 × 10 in",
+      a5: "A5 portrait",
+      "15x25": "15 × 25 cm",
+      "20x28": "20 × 28 cm",
+      "27x27": "27 × 27 cm",
+      "28x20": "28 × 20 cm",
+      "25x15": "25 × 15 cm",
+      "a5-landscape": "A5 landscape",
+      "a4-landscape": "A4 landscape",
+      "a3-landscape": "A3 landscape",
+      a3: "A3 portrait",
+      "40x40": "40 × 40 cm",
+      "40x30": "40 × 30 cm",
+    };
+    const label = sizeLabels[options.sizeKey] ?? options.sizeKey;
+    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await page.getByRole("radio", { name: new RegExp(`^${escaped}\\b`) }).check({ force: true });
   }
   if (options.pageCount) {
     const pages = page.getByLabel("Page count");
@@ -99,7 +124,7 @@ export async function createProjectWithPhotos(
   await page.goto(`/projects/${projectId}/editor`);
   await expect(page.locator("[data-editor]")).toBeVisible({ timeout: 30_000 });
   if (options.dismissTour !== false) await dismissTour(page);
-  await waitForSaved(page, projectId);
+  if (!options.skipSaveWait) await waitForSaved(page, projectId);
   return projectId;
 }
 

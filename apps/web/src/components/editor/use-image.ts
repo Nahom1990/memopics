@@ -5,6 +5,22 @@ import { useEffect, useState } from "react";
 const cache = new Map<string, HTMLImageElement>();
 const corsCache = new Map<string, HTMLImageElement>();
 
+/** Remove a URL from the shared plain/CORS caches (viewer LRU eviction). */
+export function evictImage(url: string): void {
+  cache.delete(url);
+  corsCache.delete(url);
+}
+
+/** Current number of cached bitmaps, used by viewer memory-budget tests. */
+export function imageCacheSizes(): { plain: number; cors: number; total: number } {
+  return { plain: cache.size, cors: corsCache.size, total: cache.size + corsCache.size };
+}
+
+export function clearImageCache(): void {
+  cache.clear();
+  corsCache.clear();
+}
+
 export function useImage(
   url: string | null | undefined,
   options: { crossOrigin?: boolean } = {},

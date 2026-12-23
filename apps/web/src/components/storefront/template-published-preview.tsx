@@ -11,8 +11,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import { documentFontFaceCss, loadDocumentFonts } from "@/components/editor/editor-fonts";
 
-const BookPreview = dynamic(
-  () => import("@/components/editor/book-preview").then((module) => module.BookPreview),
+const BookViewer = dynamic(
+  () => import("@/components/book-viewer/book-viewer").then((module) => module.BookViewer),
   { ssr: false },
 );
 
@@ -78,7 +78,7 @@ export function PublishedTemplatePreview({
         {open && !ready ? "Loading preview…" : `Flip through published v${version}`}
       </Button>
       {open && ready ? (
-        <BookPreview
+        <BookViewer
           document={parsed}
           photos={photos}
           title={`${name} · published v${version}`}

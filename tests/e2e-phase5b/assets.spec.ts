@@ -387,7 +387,7 @@ test("uploads assets, authors template media, publishes and round-trips a packag
   const previewDialog = page.getByRole("dialog", { name: /Preview of/ });
   await expect(previewDialog).toBeVisible({ timeout: 30_000 });
   const totalEntries = catalog.preview.document.spreads.length + 2;
-  await expect(previewDialog).toContainText(`Page 1 of ${totalEntries}`);
+  await expect(previewDialog).toContainText(`1 of ${totalEntries}`);
   const previewFontCss = await page.locator("[data-template-preview-fonts]").textContent();
   expect(previewFontCss).toContain("Playfair Display");
   await expect
@@ -424,7 +424,8 @@ test("uploads assets, authors template media, publishes and round-trips a packag
     path: "docs/screenshots/phase-5b/template-published-preview-1280.png",
   });
   await page.keyboard.press("End");
-  await expect(previewDialog).toContainText(`Back · Page ${totalEntries} of ${totalEntries}`);
+  await expect(previewDialog).toContainText("Back cover");
+  await expect(previewDialog).toContainText(`${totalEntries} of ${totalEntries}`);
   await previewDialog.getByRole("button", { name: "Close preview" }).click();
 
   await page.goto(`/admin/templates/${templateId}`);

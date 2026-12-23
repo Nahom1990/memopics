@@ -218,6 +218,26 @@ Exit criteria: all 5B.1–5B.7 tasks verified; full Phase 5B gate green; docs, s
 
 ---
 
+## Phase 5D — Animated book viewer
+
+**Goal:** one shared, accessible, state-machine-driven book viewer used by editor preview, admin/template mode, share links and storefront flip-through.
+
+**Status (2026-12-22):** Phase 5D is complete on `phase-5d/book-viewer` (based on `phase-5c/sizes-and-adaptation` at `9d96693` because `main` `7a0480a` does not contain Phase 5B/5C). Phase 6 is not started.
+
+Tasks
+- [x] 5D.1 **Shared viewer states and transitions.** Front-closed, `SPREAD(0..n-1)`, back-closed; cover opens left; spreads/back cover pivot around the centre; reverse mirrors; interruptible retargeting; reduced-motion/instant crossfades; all motion/visual constants in `book-viewer/config.ts`.
+- [x] 5D.2 **Catalog geometry and binding details.** Hard/layflat/wire-o and size/orientation fitting; closed front/back cover centring (`-w/2`/`+w/2`); back-cover opens/closes around the centre; rigid gradient/shadow overlays; non-mirrored back faces; hardcover grooves on covers, layflat seam, wire-o coil; token-based light stage.
+- [x] 5D.3 **Reuse existing rendering.** `SpreadScene`/`SpreadView` shared with editor overview/admin; keeps dpi/resolution cap, trim clipping and Latin/Amharic fonts; dynamic code-split loading from editor, admin template editor, shared book and storefront previews without adding viewer JS/CSS to initial route chunks.
+- [x] 5D.4 **Navigation and input.** Previous/label/next bar, keyboard Left/Right/PageUp/PageDown/Home/End/Space, edge-click, pointer drag 35%/velocity snap-back, touch swipe, cover/back drag, fullscreen, page-jump popover with thumbnails, close/Escape, pinch/double-tap zoom/pan via `canvas-pan.ts`, one-time narrow-portrait rotate hint.
+- [x] 5D.5 **Loading, cache and errors.** Skeleton and slow-page spinner; ±2 preload window with bounded LRU cache/eviction; refresh-once then Retry, evict failed URL and editor project refetch.
+- [x] 5D.6 **Accessibility.** Labelled modal dialog, polite live region, real buttons, focus trap/restore, AA contrast, screen-reader page list, keyboard-only flow and axe checks; jump popover focus scope and accessible names.
+- [x] 5D.7 **Pure tested modules and spike/ADR.** Unit coverage for state machine, geometry, shadows, drag and cache; CSS 3D vs Canvas 2D/WebGL spike and ADR 0032; visual/motion constants in config.
+- [x] 5D.8 **Verification and evidence.** Playwright desktop/tablet/390px touch covering navigation, interruption, offsets, reduced motion, fullscreen, jump, non-blank pages, error retry, bindings/orientations, 60-page book, template/share; visual snapshots for hardcover/layflat/wire-o × 20×20/8×10 × front/first/middle/last/back; frame traces; axe; keyboard; docs, progress, screenshots/video in `docs/screenshots/book-viewer/`.
+
+Exit criteria: all 5D tasks verified; full unit/typecheck/lint/format/build and Phase 5D gate green; docs, ADR 0032, progress and screenshots complete; Phase 6 not started.
+
+---
+
 ## Phase 6 — Smart creation (AI service)
 
 Tasks

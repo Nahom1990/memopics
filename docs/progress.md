@@ -20,6 +20,8 @@
 | 5B.5  | Template management                  | ✅ done   | 2026-12-12 |
 | 5B.6  | Customer preview, start & auto-fill  | ✅ done   | 2026-12-12 |
 | 5B.7  | Designer access to customer projects | ✅ done   | 2026-12-12 |
+| 5C    | Sizes and adaptation                 | ✅ done   | 2026-12-20 |
+| 5D    | Animated book viewer                 | ✅ done   | 2026-12-22 |
 | 6     | Smart creation (AI service)          | ⬜        | —          |
 | 7     | Rendering & print-ready output       | ⬜        | —          |
 | 8     | Pricing, cart, checkout & payments   | ⬜        | —          |
@@ -2339,6 +2341,7 @@ the fixes. Phase 6 has not started and this branch is not merged.
 
 ## Changelog
 
+- **2026-12-22** — Phase 5D complete on `phase-5d/book-viewer` (based on `phase-5c/sizes-and-adaptation`, `9d96693`, because `main` `7a0480a` lacks Phase 5B/5C): shared state-machine/CSS-3D book viewer reused by editor preview, admin/template preview, share links and storefront flip-through; pure state/geometry/shadow/drag/cache modules and tests; binding/orientation details, keyboard/touch/drag/fullscreen/jump/zoom/a11y controls, reduced motion, bounded preload/cache and error retry; ADR 0032, `docs/book-viewer.md`, 30 visual snapshots, walkthrough/frame trace and spike evidence. Phase 5D Playwright 20/20 and full unit/lint/typecheck/format/build gates pass. Phase 6 not started and branch not merged.
 - **2026-12-20** — Phase 5C Stage C and Stage D complete on `phase-5c/sizes-and-adaptation`: template size variants/statuses/origin ids/matrix/designer UI/out-of-date regeneration/offer setting, starter seeded reviewed variants, cross-environment export/import; server-validated customer/designer size-change options/context/apply endpoints, template-variant and geometric mapping, Worker path, dialog/entry points, undo/redo syncing, offline/conflict handling, `size_changed` events, docs/ADR/admin guide, unit/API/seed/e2e evidence and screenshots. Split covers remain backlog-only; Phase 6 not started.
 - **2026-12-18** — Phase 5C Stage A and Stage B complete on `phase-5c/sizes-and-adaptation`: DB-backed sizes/equipment/combinations, pure printability matrix and snapshots, admin sizes/equipment/matrix UI, `/start` orientation-filtered configurator; deterministic adaptation tiers, schema v4 resize constraints/migration, face-safe crop, spread-wide preservation, cover-spine remapping, layout `aspectFit`/`adaptLayout`, golden/property tests and 15 per-size contact sheets with attribution reports. Stage C/D and Phase 6 not started; split covers remain backlog-only.\n- **2026-12-18** — Published template storefront preview: authored spreads, fonts and signed sample photos render in the read-only flip-through; customer fill stripping and editor/share previews unchanged. Branch `phase-5b/admin-templates`.
 - **2026-12-15** — Round 4 fixes: shared undo/redo/history controls and shortcuts in customer and template editors, autosave-race and crop-drag grouping fixes, natural-aspect photo insertion and “Show full photo”, shared outer-edge clipping with off-page pre-flight guidance, editable cover spine/wrap zones, spine text and templates, admin print settings, schema v3 migration, renderer/admin docs and Round 4 unit/Playwright/screenshot evidence. Phase 6 not started and branch not merged.
@@ -2784,3 +2787,115 @@ project}`; 409 uses `documentConflictSchema` with current revision/document.
 - Multi-touch pinch cleanup inspects Konva's private `DD` drag registry
   defensively to release an in-progress element drag before starting pinch; this
   should be revisited on major Konva upgrades.
+
+## Phase 5D — Animated book viewer (2026-12-22)
+
+### Part A audit (2026-12-22)
+
+- **Branch/base decision:** created `phase-5d/book-viewer` from
+  `phase-5c/sizes-and-adaptation` at `9d96693`, not `main` (`7a0480a`), because
+  `main` does not contain the Phase 5B/5C work this viewer reuses. No merge or
+  push was performed.
+- **Scope audited:** the old editor-only `book-preview.tsx` had a simple spread
+  view without one physical state model for closed covers; editor preview,
+  admin template preview, share links and storefront flip-through each had
+  separate preview entry points. `SpreadScene` already provided the required
+  trim clipping, DPI/derivative selection, Latin/Amharic fonts and catalog
+  geometry, so the viewer had to reuse it rather than add a second renderer.
+- **Requirements checked:** one shared viewer surface; front-closed/spread/
+  back-closed states; hardcover/layflat/wire-o and size/orientation geometry;
+  rigid token-based flip gradients/shadows; all visual/motion constants in one
+  config; reduced motion and interruptible transitions; keyboard, edge-click,
+  drag/swipe, fullscreen, jump popover, zoom/pan and rotate hint; accessible
+  modal/live region/focus trap/page list; bounded ±2 preload/cache and error
+  refresh-once then Retry; code splitting from initial editor/share/storefront
+  JS; pure tested state/geometry/shadow/drag functions; spike/ADR; evidence and
+  regression gates.
+
+### Implementation results
+
+- **Pure modules:** `apps/web/src/components/book-viewer/config.ts` (all
+  motion/visual thresholds), `state-machine.ts` (FRONT_CLOSED, SPREAD(i),
+  BACK_CLOSED, interruptible retargeting), `geometry.ts` (fit and closed-cover
+  ±w/2 centring), `shadows.ts` (rigid leaf/shadow gradients), `drag.ts`
+  (35%/velocity snap-back and swipe thresholds), `cache.ts` (bounded LRU ±2,
+  evict) and `page-source.ts`, covered by `model.test.ts` and `cache.test.ts`.
+- **Viewer:** `book-viewer.tsx` + `book-viewer.module.css` implement the portal
+  dialog, state/transition engine, CSS 3D cover/spread/back leaves, reduced/
+  instant crossfade, binding details (hardcover grooves only on cover faces,
+  layflat seam, wire-o coil), responsive narrow-phone rotate hint, skeleton,
+  slow-page spinner, refresh-once/Retry race handling, controls/keyboard/focus
+  trap/live region/page list, jump thumbnails and `canvas-pan.ts` pinch/double-
+  tap/pan. Back cover closed state centres on the left half and its open/close
+  leaves pivot around the centre; back faces are never mirrored. Touch
+  double-tap suppresses the synthetic `dblclick`; jump entries derive
+  accessible names from visible label + summary; focus scope narrows to the
+  jump popover while open.
+- **Shared rendering/integrations:** `SpreadView`/`FitSpread` extracted to
+  `book-viewer/spread-view.tsx` and reused by editor overview/admin. The viewer
+  is dynamically imported (`ssr: false`) in editor preview, admin template
+  editor, shared book/share link and storefront template preview; old
+  `editor/book-preview.tsx` remains a compatibility export. Admin preview opens
+  on the live draft + selected size variant with mapped sample-photo URLs.
+  Copy is in `apps/web/messages/en.json`.
+- **Regression fixes found during gates:** the automatic photo hover-preview
+  card could intercept editor toolbar clicks while open; it is now
+  `pointer-events-none` when idle and interactive only while showing an error,
+  remaining interactive through a Retry click until the pointer leaves. The
+  Phase 5D admin preview test now clones an isolated draft template and deletes
+  it in `finally` (including JSON document id/project id/name fixes) instead of
+  mutating the seeded `wanderlight-travel` draft. Old Phase 5 preview-parity
+  tests were adapted to the shared viewer's two-page preview stage and
+  transition completion; Phase 5B asset assertions now expect `Back cover` and
+  `N of N`.
+- **Technical decisions:** ADR `docs/adr/0032-animated-book-viewer.md` records
+  the CSS 3D choice over Canvas 2D/WebGL using the renderer spike; the guide is
+  `docs/book-viewer.md`.
+
+### Verification (2026-12-22)
+
+- **Unit/quality:** `pnpm test` passes all 13 workspace test tasks (web 32
+  files / 149 tests, including `book-viewer/model.test.ts` and
+  `cache.test.ts`; API 15 files / 88 tests + 3 skipped Postgres integration
+  tests). `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm api:check`
+  and `pnpm build` pass.
+- **Phase 5D Playwright:** 20/20 pass with
+  `pnpm exec playwright test -c playwright.phase5d.config.ts` (desktop, tablet
+  and 390 px touch): navigation/interruption/offsets, reduced motion,
+  fullscreen, jump, non-blank pages, refresh-once then Retry, all
+  bindings/orientations, 60-page book, template/share entry points, keyboard,
+  axe, frame traces and visual checks. 30 visual snapshots live under
+  `docs/screenshots/book-viewer/snapshots/desktop/` (hardcover/layflat/wire-o ×
+  20×20 and 8×10 × front/first/middle/last/back); walkthrough video/stills are
+  under `docs/screenshots/book-viewer/`.
+- **Performance evidence:** renderer spike
+  (`docs/performance/phase-5d-book-viewer-spike.json`, headless SwiftShader):
+  CSS 3D 57.8 avg FPS, p95 16.8 ms, max gap 116.6 ms; Canvas 2D/WebGL 60 avg
+  FPS, max gap 16.8 ms. Dev/headless frame trace
+  (`docs/screenshots/book-viewer/frame-trace-desktop.json`): 108 frames,
+  45.2 avg FPS, avg gap 22.1 ms, p95 33.4 ms, max gap 233.3 ms, long tasks
+  160/92/67/169/54 ms, ~47.7 MB used JS heap. These are comparative/headless
+  numbers, not production GPU FPS promises; Playwright gate uses relaxed
+  dev/headless bounds (`averageFps > 15`, `maxGap < 800`, no long task > 600 ms).
+- **Bundle evidence (production build):** viewer dynamic chunk
+  `0quvn82lcpmyq.js` ≈ 39.7 KB raw / 11.8 KB gzip and viewer CSS
+  `3_fjstksrt52k.css` ≈ 21.2 KB raw / 4.2 KB gzip. Route-client initial JS
+  manifests for share/template/editor total ≈ 13.1 / 19.4 / 24.0 KB gzip and do
+  not contain the viewer chunk or CSS; the viewer is loaded only on open.
+- **Regression suites:** Phase 5 Playwright 32/32 and Phase 5B Playwright 3/3
+  pass on fresh `.next` builds; Phase 5C Playwright 8/8 passes after the hover/retry fix and a fresh seed
+  reset (including the seed-sensitive admin/customer size tests). `tests/e2e-phase5c/sizes.spec.ts` admin/customer
+  tests still depend on the seeded starter draft state (reset the seed between
+  repeated full runs). Dev Playwright runs should remove `apps/web/.next`
+  before starting a new server to avoid stale-dev reload loops.
+
+### Known issues / deviations
+
+- CSS 3D leaves are rigid planes: no continuous page curl or paper-thickness
+  simulation; WebGL/Canvas renderer remains a future option (ADR 0032).
+- Reduced motion/instant transitions intentionally crossfade the target state
+  rather than show a leaf.
+- Zoom/pan is view-only, resets on navigation and is not persisted.
+- The viewer dialog portals to `document.body` and locks body scroll; hosts
+  should continue to manage their own open/closed state and cleanup.
+- Phase 6 has not started; no commit/push/merge was made on this branch.

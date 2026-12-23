@@ -178,7 +178,16 @@ test("preview and canvas share one scene at 1280, 768 and 360", async ({ page })
         const stages = (konva?.stages ?? []).filter(
           (stage) => Boolean(stage.container().closest('[role="dialog"]')) === inDialog,
         );
-        const stage = stages.at(-1);
+        const leftStage = inDialog
+          ? stages.find((entry) => {
+              const face = entry
+                .container()
+                .closest("[data-face-role]")
+                ?.getAttribute("data-face-role");
+              return face?.endsWith("left");
+            })
+          : undefined;
+        const stage = leftStage ?? stages.at(-1);
         if (!stage) return [];
         return ids.flatMap((id) => {
           const node = stage.findOne(`#${id}`);
@@ -206,17 +215,32 @@ test("preview and canvas share one scene at 1280, 768 and 360", async ({ page })
     if (inDialog) {
       const stage = await page.evaluate(() => {
         const konva = (window as unknown as { Konva?: { stages?: KonvaNode[] } }).Konva;
-        const stage = (konva?.stages ?? []).find((entry) =>
+        const stages = (konva?.stages ?? []).filter((entry) =>
           entry.container().closest('[role="dialog"]'),
         );
-        return stage ? { width: stage.width(), height: stage.height() } : null;
+        const left = stages.find((entry) => {
+          const face = entry
+            .container()
+            .closest("[data-face-role]")
+            ?.getAttribute("data-face-role");
+          return face?.endsWith("left");
+        });
+        const stage = left ?? stages[0];
+        if (!stage) return null;
+        const role = stage.container().closest("[data-face-role]")?.getAttribute("data-face-role");
+        return {
+          width: stage.width(),
+          height: stage.height(),
+          half: Boolean(role?.endsWith("left") || role?.endsWith("right")),
+        };
       });
       if (!stage || stage.width < 1) return [];
+      const factor = stage.half ? 0.5 : 1;
       return raw.map((box) => ({
         ...box,
-        x: box.x / stage.width,
+        x: (box.x / stage.width) * factor,
         y: box.y / stage.height,
-        w: box.w / stage.width,
+        w: (box.w / stage.width) * factor,
         h: box.h / stage.height,
       }));
     }
@@ -277,10 +301,10 @@ test("preview and canvas share one scene at 1280, 768 and 360", async ({ page })
 
     await page.getByRole("button", { name: "Preview", exact: true }).click();
     const preview = page.getByRole("dialog", { name: /Preview of/ });
-    await preview.getByRole("button", { name: "Open the book" }).click();
     await preview.getByRole("button", { name: "Next spread" }).click();
-    await expect(preview.getByText(/Spread 1/).first()).toBeVisible();
-    await page.waitForTimeout(500);
+    await expect(preview.getByRole("button", { name: /currently Pages 1–2/ })).toBeVisible();
+    await expect(preview).toHaveAttribute("data-transition", "none");
+    await page.waitForTimeout(150);
     const previewBoxes = await normalizedBoxes(true);
     expect(previewBoxes).toHaveLength(ids.length);
     for (const box of editorBoxes) {
@@ -292,7 +316,7 @@ test("preview and canvas share one scene at 1280, 768 and 360", async ({ page })
       expect(Math.abs((box.h - counterpart!.h) * viewport.width)).toBeLessThanOrEqual(0.5);
     }
 
-    const previewHost = preview.locator("[data-preview-frame]").first();
+    const previewHost = preview.locator("[data-book-root]");
     const previewImage = await previewHost.screenshot();
     const resized = await sharp(editorImage)
       .resize(
@@ -590,17 +614,30 @@ for (const binding of ["layflat", "wireo"] as const) {
 
       await page.getByRole("button", { name: "Preview", exact: true }).click();
       const preview = page.getByRole("dialog", { name: /Preview of/ });
-      await preview.getByRole("button", { name: "Open the book" }).click();
       await preview.getByRole("button", { name: "Next spread" }).click();
-      await expect(preview.getByText(/Spread 1/).first()).toBeVisible();
-      await page.waitForTimeout(400);
+      await expect(preview.getByRole("button", { name: /currently Page/ })).toBeVisible();
+      await expect(preview).toHaveAttribute("data-transition", "none");
+      await page.waitForTimeout(150);
       const previewBoxes = await page.evaluate(
         ({ ids }) => {
           const konva = (window as unknown as { Konva?: { stages?: KonvaNode[] } }).Konva;
-          const stage = (konva?.stages ?? []).find((entry) =>
+          const stages = (konva?.stages ?? []).filter((entry) =>
             entry.container().closest('[role="dialog"]'),
           );
+          const left = stages.find((entry) => {
+            const face = entry
+              .container()
+              .closest("[data-face-role]")
+              ?.getAttribute("data-face-role");
+            return face?.endsWith("left");
+          });
+          const stage = left ?? stages[0];
           if (!stage) return [];
+          const role = stage
+            .container()
+            .closest("[data-face-role]")
+            ?.getAttribute("data-face-role");
+          const factor = role?.endsWith("left") || role?.endsWith("right") ? 0.5 : 1;
           return ids.flatMap((id) => {
             const node = stage.findOne(`#${id}`);
             if (!node) return [];
@@ -608,9 +645,9 @@ for (const binding of ["layflat", "wireo"] as const) {
             return [
               {
                 id,
-                x: rect.x / stage.width(),
+                x: (rect.x / stage.width()) * factor,
                 y: rect.y / stage.height(),
-                w: rect.width / stage.width(),
+                w: (rect.width / stage.width()) * factor,
                 h: rect.height / stage.height(),
               },
             ];
@@ -628,7 +665,7 @@ for (const binding of ["layflat", "wireo"] as const) {
         expect(Math.abs((box.w - counterpart!.w) * viewport.width)).toBeLessThanOrEqual(0.5);
         expect(Math.abs((box.h - counterpart!.h) * viewport.width)).toBeLessThanOrEqual(0.5);
       }
-      const previewImage = await preview.locator("[data-preview-frame]").first().screenshot();
+      const previewImage = await preview.locator("[data-book-root]").screenshot();
       const previewMeta = await sharp(previewImage).metadata();
       const resized = await sharp(editorImage)
         .resize(previewMeta.width, previewMeta.height, { fit: "fill" })

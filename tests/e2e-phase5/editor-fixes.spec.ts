@@ -114,15 +114,17 @@ test.describe("Phase 5 editor fixes", () => {
 
     await page.getByRole("button", { name: "Preview", exact: true }).click();
     const preview = page.getByRole("dialog", { name: /Preview of/ });
-    await preview.getByRole("button", { name: "Open the book" }).click();
-    await expect(preview.getByText("Front cover").first()).toBeVisible();
-    const spread = preview.locator('[style*="aspect-ratio"]').first();
+    await expect(
+      preview.getByRole("button", { name: "Choose a page, currently Front cover" }),
+    ).toBeVisible();
+    const spread = preview.locator("[data-page-face]").first();
     const spreadBox = await spread.boundingBox();
-    expect(spreadBox?.width ?? 0).toBeGreaterThan(300);
+    expect(spreadBox?.width ?? 0).toBeGreaterThan(100);
     expect(spreadBox?.height ?? 0).toBeGreaterThan(150);
     await expectNoSeriousAxeViolations(page);
     await preview.getByRole("button", { name: "Next spread" }).click();
-    await expect(preview.getByText(/Spread 1/).first()).toBeVisible();
+    await expect(preview.locator("[data-page-face]")).toHaveCount(2);
+    await expect(preview.getByRole("button", { name: /currently Pages 1–2/ })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(preview).toBeHidden();
 

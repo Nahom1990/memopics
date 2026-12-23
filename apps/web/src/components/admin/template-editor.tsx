@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@photobook/ui";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -60,6 +61,11 @@ import {
 } from "@/lib/admin-template-api";
 import { TemplateSamplePanel } from "./template-sample-panel";
 import { TemplateVariantTools } from "./template-variant-tools";
+
+const BookViewer = dynamic(
+  () => import("@/components/book-viewer/book-viewer").then((module) => module.BookViewer),
+  { ssr: false },
+);
 
 const tabs: Array<{ id: EditorPanel; label: string; Icon: typeof LayoutIcon }> = [
   { id: "images", label: "Images", Icon: ImagesIcon },
@@ -235,6 +241,7 @@ export function TemplateEditor({
   const [savedLayouts, setSavedLayouts] = useState<
     Array<{ name: string; elements: DocumentElement[] }>
   >([]);
+  const [viewerOpen, setViewerOpen] = useState(false);
   const [previewTestOpen, setPreviewTestOpen] = useState(false);
   const [previewTest, setPreviewTest] = useState<Awaited<
     ReturnType<typeof previewAdminTemplate>
@@ -244,6 +251,21 @@ export function TemplateEditor({
     "mixed",
   );
   const view = useEditorStore((state) => state.view);
+  const templatePreviewPhotos = useMemo(
+    () =>
+      Object.fromEntries(
+        libraryAssets
+          .filter(
+            (asset) =>
+              asset.kind === "sample_photo" && asset.isActive && asset.processingState !== "failed",
+          )
+          .map((asset) => [
+            asset.id,
+            asset.previewUrl || asset.cardUrl || asset.thumbUrl || asset.url || null,
+          ]),
+      ),
+    [libraryAssets],
+  );
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       try {
@@ -632,6 +654,16 @@ export function TemplateEditor({
                 ? "Save failed"
                 : "Saved"}
         </span>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={!document}
+          title="Open the shared book viewer with this draft and selected size variant."
+          onClick={() => setViewerOpen(true)}
+        >
+          Preview
+        </Button>
         <Button
           type="button"
           variant="secondary"
@@ -1883,6 +1915,16 @@ export function TemplateEditor({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {viewerOpen && document ? (
+        <BookViewer
+          document={document}
+          photos={templatePreviewPhotos}
+          title={`${template.name} · ${activeSize} draft`}
+          onClose={() => setViewerOpen(false)}
+          footer={<span>Template draft · {activeSize}</span>}
+        />
+      ) : null}
     </div>
   );
 }
