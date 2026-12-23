@@ -1,7 +1,6 @@
 "use client";
 
 import { createId, frameDpi, type PhotoBookDocument } from "@photobook/document";
-import { editorPricePlaceholder } from "@photobook/pricing";
 import {
   coverWrapMm,
   getProductRules,
@@ -19,6 +18,8 @@ import {
 } from "@photobook/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useCopy } from "@/components/client-copy";
+import { formatMoney } from "@/lib/price";
 import {
   changeProjectSize,
   fetchProjectSizeChangeContext,
@@ -29,6 +30,7 @@ import {
   type ProjectSizeOptions,
 } from "@/lib/project-client";
 import { runSizeChangeOnClient, type SizeChangeProgress } from "@/lib/size-change-client";
+import { useQuoteEstimate } from "@/lib/use-quote-estimate";
 
 import { useEditorStore, type SizeChangeReviewState } from "./editor-store";
 
@@ -162,6 +164,7 @@ export function EditorSizeChangeDialog({
   getBaseRevision: () => number;
   onApplied: (result: ProjectSizeChangeResult) => void;
 }) {
+  const t = useCopy("editor");
   const document = useEditorStore((state) => state.document);
   const replaceDocument = useEditorStore((state) => state.replaceDocument);
   const markSavedDocument = useEditorStore((state) => state.markSavedDocument);
@@ -302,17 +305,27 @@ export function EditorSizeChangeDialog({
         : null,
     [document, preview.result, project, rules],
   );
-  const price = useMemo(
-    () =>
-      selectedOption && project.productConfig
-        ? editorPricePlaceholder({
-            pageCount: project.productConfig.pageCount,
-            binding: project.productConfig.binding,
-            size: selectedOption.sizeKey,
-          })
-        : null,
-    [project.productConfig, selectedOption],
+  const priceEstimate = useQuoteEstimate(
+    selectedOption && project.productConfig
+      ? {
+          pageCount: project.productConfig.pageCount,
+          size: selectedOption.sizeKey,
+          binding: project.productConfig.binding,
+          cover: project.productConfig.cover,
+        }
+      : null,
   );
+  const priceLabel =
+    priceEstimate.status === "ready"
+      ? t("estimateFrom", {
+          price: formatMoney(priceEstimate.quote.totalMinor, {
+            currency: priceEstimate.quote.currency,
+            locale: priceEstimate.quote.locale,
+          }),
+        })
+      : priceEstimate.status === "loading"
+        ? t("estimateLoading")
+        : t("estimateUnavailable");
 
   const apply = useCallback(async () => {
     if (!selectedOption || !targetConfig || busy) return;
@@ -570,9 +583,7 @@ export function EditorSizeChangeDialog({
                     </div>
                     <div className="rounded-lg border border-line bg-surface-raised p-2">
                       <dt className="font-semibold text-ink-800">Price</dt>
-                      <dd className="mt-0.5 text-ink-700">
-                        {price?.label ?? "Quote at checkout"} · {price?.detail ?? ""}
-                      </dd>
+                      <dd className="mt-0.5 text-ink-700">{priceLabel}</dd>
                     </div>
                   </dl>
                 ) : null}
