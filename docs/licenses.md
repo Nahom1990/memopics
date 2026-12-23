@@ -52,6 +52,7 @@ swap`, and injected only from the lazily loaded editor shell so the storefront
 | Resend SDK                          | MIT                | Production email adapter (optional)          |
 | Sentry SDKs                         | MIT                | Optional error reporting                     |
 | Vitest, Vite, Testing Library       | MIT                | Tests and tooling                            |
+| fast-check                          | MIT                | Property-based pricing tests                 |
 | Playwright                          | Apache-2.0         | E2E tests                                    |
 | axe-core, @axe-core/playwright      | MPL-2.0            | Accessibility checks                         |
 | Storybook                           | MIT                | Component workshop                           |

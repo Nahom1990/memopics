@@ -2899,3 +2899,179 @@ project}`; 409 uses `documentConflictSchema` with current revision/document.
 - The viewer dialog portals to `document.body` and locks body scroll; hosts
   should continue to manage their own open/closed state and cleanup.
 - Phase 6 has not started; no commit/push/merge was made on this branch.
+
+## Phase 8 — Pricing, cart, checkout & payments
+
+### Phase 8 audit (2026-12-23)
+
+- **Branch/base:** working on `phase-8/orders-and-pricing` created from `main`
+  (`cfca3c5`, merge of Phase 5D). `git merge-base --is-ancestor
+phase-5d/book-viewer main` exits 0, so every accepted phase through 5D is
+  integrated. Phases 0–5D are done/merged; Phase 6 (smart creation) and Phase 7
+  (render/print output) remain intentionally deferred. Phase 8 Stage A is next.
+- **Existing pricing package (`packages/pricing`):** only `money.ts`
+  (`formatMoney`, `parseMoneyToMinor`, `splitDepositAndBalance`, integer santim),
+  `payments.ts` (`ManualPaymentProvider`, 75/25 deposit/balance receipt rules per
+  ADR 0004) and a placeholder `editorPricePlaceholder()` that always says
+  “Quote at checkout”. There is no quote engine, price-list versioning, option
+  listing, CSV/diff helper or persistence. Coverage thresholds exist but the
+  package is not at 100% yet.
+- **Editor seam:** `EditorTopBar` and `EditorSizeChange` import
+  `editorPricePlaceholder`. The top bar shows the placeholder label, has no real
+  “from” estimate, and its Order button is disabled with “Ordering opens in
+  Phase 8”. Pre-flight is live via `POST /v1/projects/:id/preflight`
+  (`preflight()` + `orderGate()`): critical issues block, warnings need
+  acknowledgement. `orderGate` is already server-side ready for Stage B.
+- **Product/page model:** `ProductConfig` (`size`, `binding`, `cover`,
+  `pageCount`) is stored in `project_product_configs` with immutable
+  `size_snapshot`/`production_snapshot`. `document.product.pageCount` is the
+  interior page count (spreads exclude the cover; end papers are spreads in the
+  paginated sequence and are covered by `pagesPerSpread`). Pre-flight recomputes
+  pages from spreads; pricing, the editor and Stage B orders will all use
+  `product.pageCount` as the single interior PAGE COUNT, with binding limits
+  enforced from the print catalog / product rules. Existing bindings are
+  `layflat | hardcover | wireo`; covers are `softcover | photo-wrap | linen`.
+  The product's `paper` is currently a free-text default (`Matte 170 gsm`) and
+  must become a priced checkout choice without changing print geometry.
+- **Print catalog:** `print_sizes`, `print_equipment`, `print_combinations` are
+  DB-backed (migration 0010), loaded by `/v1/admin/print/catalog` and validated
+  through `loadPrintOfferState` / `computePrintabilityMatrix`. Sizes already
+  carry a `priceFactor`, but it is not a customer price and must not be treated
+  as money. `print_combinations` controls offerability; pricing should reject
+  combinations that are not offerable and should not duplicate catalog size
+  dimensions.
+- **Size changes & designer mode:** `canChangeSize()` only checks non-empty
+  spreads and `pageCount >= 4`; there is a Phase 8 hook comment for an order
+  lock. `PATCH /v1/projects/:id` and document save already block customers while
+  `staffLockAt` is set, record `designer_edit` activity for staff and expose a
+  staff version/snapshot restore flow. Project locks/snapshots for orders are
+  not yet implemented (Stage B).
+- **DB/API state:** migrations end at `0011_template_variants`; there are no
+  price-list, pricing-settings, bank-account, order, payment-receipt, checkout or
+  tracking tables. `idempotency_keys` and `audit_log` exist; `withIdempotency`
+  is reusable. Admin auth uses `resolveAdminSession`/`requireAdminMutation`
+  (role + TOTP + step-up + same-origin), designers use
+  `resolvePrivilegedSession`; there is no pricing capability table yet, so
+  Stage A adds an explicit admin-only grant for designers to read prices.
+- **Admin UI:** server-rendered `/admin/(shell)` pages call the API via
+  `adminApi`, actions/components are pattern-matched by
+  `print-catalog-admin.tsx` and the print settings pages. No pricing or payment
+  settings UI, bank accounts, calculator, CSV import/export or pricing audit
+  filter exists. Existing designer UI is read-only only by route guards.
+- **Settings/seed/launch gate:** `.env.example` already declares ETB/santim,
+  `PAYMENT_PROVIDER=manual`, locale; there are no pricing env switches.
+  `scripts/check-launch-gate.mjs` checks only `LEGAL_REVIEW_STATUS`. No seeded
+  placeholder price list exists, so the launch gate must also block until
+  `prices_reviewed` (or an equivalent reviewed flag on the active price list) is
+  true.
+- **Retention/email/orders:** worker `sweep()` purges expired uploads and stale
+  guest drafts/deleted projects; there is no order retention job yet.
+  `packages/auth/src/email.ts` has the provider seam (SMTP/Mailpit and Resend),
+  but no order-email templates. Those belong to Stage B/C.
+- **Testing seams:** PGlite in-process DB tests, `createTestApp`/`seedDatabase`
+  (seed test currently asserts exact group/series/template/settings counts),
+  generated OpenAPI/typed client (`pnpm api:check`) and Playwright configs per
+  phase (5B/5C/5D) are available; Phase 8 needs its own config/spec directory.
+
+#### Stage A decisions recorded up front
+
+1. All money is integer santim (`*_minor`/`Minor`); no floating-point money.
+   Pricing math is pure and deterministic in `@photobook/pricing`.
+2. Price lists are immutable published version documents with an editable draft;
+   publishing activates the version, restoring creates a new draft from an old
+   version, and diffs are computed between versions. A seeded placeholder list is
+   marked `prices_reviewed=false` and blocks the production launch gate.
+3. Paper is priced per sheet/spread from a paper × size grid with optional
+   per-spread overrides; binding fees, cover fees, premium board (basis:
+   per page / per spread / per book), extras, deposit split, rounding and
+   `prices_reviewed` live in the same versioned document.
+4. PAGE COUNT is the book's interior `product.pageCount` (cover excluded),
+   shared by editor, quote and later order snapshots. Sheets/spreads derive from
+   that single count (`ceil(pageCount / 2)` for sheet pricing in Stage A).
+5. Stage A exposes `GET /v1/pricing/active`, `POST /v1/quotes`, admin pricing
+   draft/publish/diff/restore/CSV/settings/bank APIs and editor “from” pricing.
+   Checkout, orders, receipts, snapshots, status machine, tracking and order
+   emails are Stage B/C and will not be built in this stage.
+
+### Stage A — Versioned Pricing, Quote Engine and Payment Settings (2026-12-23)
+
+- **Pure engine (`packages/pricing`):** added strict Zod schemas and pure
+  `quote`, `listOptions`, `validatePriceList`, `diffPriceLists`,
+  `exportPaperCsv`/`importPaperCsv`, integer-santim helpers and the seeded
+  placeholder document in `model.ts`, `quote.ts`, `validation.ts`, `diff.ts`,
+  `csv.ts` and `seed.ts`; removed `editorPricePlaceholder`. The quote engine
+  calculates `S = ceil(pageCount / 2)`, uses `spreadMinor` only when the chosen
+  binding has `usesSpreadPricing` and the override is non-null (otherwise the
+  sheet price), applies flat binding/cover fees, supports `per_book`,
+  `per_page` and `per_spread` premium-board/extras, safe-integer checks,
+  optional rounding, `floor` deposit/remainder balance and the
+  `prices_unreviewed` warning. `listOptions` exposes the paper, binding, cover
+  and extra choices with availability.
+- **Persistence and seed (`packages/db`):** migration `0012_pricing` adds
+  `price_lists`, immutable `price_list_versions`, `pricing_bank_accounts` and
+  `pricing_designer_grants`, with one-draft and version uniqueness indexes and
+  triggers blocking published-version updates/deletes and publishing a
+  modified draft. Seeding creates default price list v1 with
+  `pricesReviewed=false` and two active `EXAMPLE, replace` manual bank/mobile
+  accounts; seed and migration tests cover idempotency and the guards.
+- **API and generated client:** public `GET /v1/pricing/active` and
+  `POST /v1/quotes` read only the active published version, validate product
+  configuration and print-catalog offerability, return itemised quotes or
+  machine-readable 422 issues. Admin routes cover draft read/save/discard,
+  publish, version list/detail/diff/restore, paper CSV export/import,
+  designer grants, payment bank-account CRUD and a redacted pricing overview;
+  mutations require admin role + verified TOTP + fresh step-up + same-origin
+  and write audit rows. Designers without a grant receive no price documents
+  or admin lists; a grant makes pricing/versions/CSV export read-only.
+  `apps/api/openapi.json` and `packages/api-client/src/schema.d.ts` were
+  regenerated.
+- **Web admin and editor:** `/admin/pricing` provides the Papers grid with
+  spread overrides, Bindings, Covers, Premium board, Extras, Settings,
+  Versions & CSV, Quote calculator and admin-only Access & audit tabs with
+  save/publish/discard/restore/diff/import/export, validation errors/warnings,
+  quote calculator, grants and audit. `/admin/settings/payment` manages manual
+  bank accounts and replaces seeded placeholders. The editor top bar and
+  size-change dialog show the live “from” quote estimate (cheapest available
+  paper unless chosen) with loading/unavailable states; the Order button
+  remains disabled for Stage B.
+- **Docs and launch gate:** added `docs/pricing-spec.md`, ADR 0033,
+  admin-guide and permissions updates. `scripts/check-launch-gate.mjs` now
+  blocks release unless legal review is `approved` and the active default
+  price list has `pricesReviewed=true`.
+- **Playwright evidence:** `playwright.phase8.config.ts` and
+  `tests/e2e-phase8/pricing.spec.ts` cover grid edit/save/publish and the
+  worked quote example (hardcover `ETB 1,000`, layflat `ETB 1,450`, layflat +
+  premium board `ETB 1,810`), CSV export/edit/import/discard round-trip,
+  payment bank-account add/edit/delete, designer redaction/grant/revoke,
+  read-only mode and axe checks. Screenshots:
+  `docs/screenshots/phase-8-pricing/{admin-pricing-papers,admin-pricing-calculator,admin-payment-settings,designer-pricing-readonly}-1280.png`.
+- **Stage A verification (2026-12-23):**
+  - `pnpm format:check`, `pnpm lint`, `pnpm typecheck` (14 packages) and
+    `pnpm build` passed; built routes include `/admin/pricing` and
+    `/admin/settings/payment`. OpenAPI and the typed client were regenerated
+    and `pnpm api:check` passes after committing them.
+  - Unit/API: `packages/pricing` **54 passed** with 100% coverage thresholds;
+    `packages/db` **8 passed / 1 skipped**; `apps/web` **151 passed**;
+    `apps/api` **98 passed / 3 skipped** (`vitest run --maxWorkers=3` avoids
+    local PGlite contention when nine test files initialise parallel databases);
+    the other workspace packages passed too. Native PostgreSQL integration tests
+    remain skipped without a configured test database.
+  - Stage A Playwright: `pnpm test:e2e:phase8` **4 passed**, covering grid
+    edit/publish and the worked calculator quote, CSV export/edit/import/
+    discard, bank-account CRUD, designer redaction/grant/read-only and axe.
+    Screenshots were verified at 1280 px in `docs/screenshots/phase-8-pricing/`.
+  - Launch gate: `LEGAL_REVIEW_STATUS=placeholder` exits 1; approved legal +
+    the seeded unreviewed active version exits 1 with
+    `Active price list v7 has pricesReviewed="false"`; a temporary reviewed
+    active version exits 0; the local active pointer was restored to baseline
+    v7. Extra immutable published versions from gate/e2e checks remain in the
+    local test database only.
+  - Lighthouse (`pnpm lighthouse`, production build): **mobile** DevTools
+    throttling — Home **0.97**, template **0.97**, FAQ **0.98**, About **0.99**,
+    LCP **1.6–1.7 s**, TBT **80–180 ms**, CLS ≤**0.043**, JS **155–161 KiB**;
+    **desktop** preset — **1.0** performance/a11y/SEO on all four pages,
+    LCP ≤**0.2 s**, TBT **0 ms**, CLS **0**, JS **241–248 KiB**.
+    Accessibility/SEO are **1.0** in both modes; all performance, LCP, CLS and
+    script-size assertions pass. The desktop script budget is 256 KiB because
+    desktop header links prefetch route chunks; the initial app bundle is
+    unchanged from the mobile baseline and mobile budgets are unchanged.

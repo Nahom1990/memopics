@@ -40,20 +40,27 @@ operator.
 
 ## 3. The admin shell
 
-| Section        | What it does                                                                                                                                                                         |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Dashboard      | Template counts by status, recent template edits, recent customer projects and catalog items needing attention.                                                                      |
-| Templates      | Filter/sort by status, series, group or featured; inspect thumbnails, usage and last editor; bulk unpublish/archive/restore; open the editor, metadata form and version history.     |
-| Catalog groups | Rename and reorder storefront groups and series. Admins can hide a group or series without deleting its templates.                                                                   |
-| Assets         | Upload reusable photos, cover images, backgrounds, stickers, logos and fonts with a licence, attribution and public-use flag; search, filter, bulk-tag and delete with usage guards. |
-| Projects       | Search customer projects and open one in the editor as a designer or admin. Every staff open is audited.                                                                             |
-| Users          | Admin-only. Invite staff, change roles, disable/enable accounts, reset 2FA.                                                                                                          |
-| Audit log      | Admin-only. Filter who changed what, when, entity and request id.                                                                                                                    |
+| Section          | What it does                                                                                                                                                                                                                                                                                                                                         |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard        | Template counts by status, recent template edits, recent customer projects and catalog items needing attention.                                                                                                                                                                                                                                      |
+| Templates        | Filter/sort by status, series, group or featured; inspect thumbnails, usage and last editor; bulk unpublish/archive/restore; open the editor, metadata form and version history.                                                                                                                                                                     |
+| Catalog groups   | Rename and reorder storefront groups and series. Admins can hide a group or series without deleting its templates.                                                                                                                                                                                                                                   |
+| Assets           | Upload reusable photos, cover images, backgrounds, stickers, logos and fonts with a licence, attribution and public-use flag; search, filter, bulk-tag and delete with usage guards.                                                                                                                                                                 |
+| Projects         | Search customer projects and open one in the editor as a designer or admin. Every staff open is audited.                                                                                                                                                                                                                                             |
+| Pricing          | Edit the draft price list (papers grid with optional spread overrides, bindings, covers, premium board, extras, settings), validate, publish/restore/diff versions, import/export paper CSV, run test quotes, and admin-only designer grants, bank-account links and pricing audit. Designers see no prices unless an admin grants read-only access. |
+| Print settings   | Admin-only. Cover spine constants, size catalog, printability matrix and equipment registry.                                                                                                                                                                                                                                                         |
+| Payment settings | Admin-only. Add, edit, deactivate or delete manual-payment bank/mobile-money accounts shown to customers while active. Seeded accounts say “EXAMPLE, replace” until the owner replaces them.                                                                                                                                                         |
+| Users            | Admin-only. Invite staff, change roles, disable/enable accounts, reset 2FA.                                                                                                                                                                                                                                                                          |
+| Audit log        | Admin-only. Filter who changed what, when, entity and request id.                                                                                                                                                                                                                                                                                    |
 
 The sidebar hides admin-only sections from designers. Designers can read the
 dashboard, draft templates, submit them for review, manage assets and help with
-customer projects. They cannot manage users, read the assignment log or
-publish/roll back a template.
+customer projects. They cannot manage users, read the assignment log, change
+pricing, payment settings or publish/roll back a template. A designer opening
+**Pricing** without a grant sees only a restricted-access message; an admin can
+grant read-only price access from **Pricing → Access & audit**, and the designer
+still cannot save drafts, publish, restore versions, import CSV or see audit/
+bank/grant lists.
 
 ## 4. Invite a designer or admin
 
@@ -90,11 +97,50 @@ action.
 
 Every team action is recorded: invitation sent/accepted, role change, disable,
 enable, 2FA reset, 2FA enrolment and verification, template create/update/
-submit/publish/rollback, catalog group/series changes, asset changes, and staff
-project access.
+submit/publish/rollback, catalog group/series changes, asset changes, staff
+project access, price-list draft save/import/publish/delete/restore, designer
+price-grant updates and manual bank-account create/update/delete.
 
 Each row shows the actor, action, entity, a before/after summary and the request
 id. Give that request id to a developer when investigating an incident.
+
+## 6a. Pricing, payment accounts and launch review
+
+Open **Pricing** to manage the price list. Prices are stored as whole santim
+(100 santim = 1 ETB) and edited in ETB in the workspace; any fraction of a
+santim is rounded on entry. The seeded list is a placeholder marked **Prices not
+reviewed** and quotes include an unreviewed-price warning.
+
+1. **Draft and publish.** Edits change the single draft only. The editor top bar
+   and size dialog estimate from the _active published_ list, so save and
+   publish before testing new prices. **Save draft** accepts intermediate work,
+   even with validation errors; **Publish draft** refuses errors. Warnings (for
+   example a missing size price or unreviewed prices) are listed but do not
+   block publishing. Published versions are immutable and the latest published
+   version becomes active.
+2. **Tabs.** **Papers** edits sheet prices per size and optional spread
+   overrides (used only by bindings with “Uses spread pricing”). **Bindings**,
+   **Covers**, **Premium board** (per page/spread/book), **Extras** and
+   **Settings** (currency, locale, deposit/balance percentages, rounding, prices
+   reviewed) follow the same draft/publish rules. See
+   [`docs/pricing-spec.md`](pricing-spec.md) for every formula and the worked
+   example.
+3. **Versions & CSV.** Compare any two versions to see added/changed/removed
+   fields, restore a published version into the draft, or export/import the
+   paper grid as CSV (CSV amounts are integer santim). Restoring never rewrites
+   history; publish to activate it.
+4. **Quote calculator.** Test a size, binding, cover, paper, premium board and
+   extras against the active list. The API enforces print-catalog offerability
+   and returns itemised lines, total, deposit and balance.
+5. **Access & audit.** Admin-only. Grant or revoke read-only designer price
+   access and inspect recent pricing/payment audit rows. **Payment settings**
+   manages manual bank/mobile-money accounts; replace the seeded
+   “EXAMPLE, replace” accounts before collecting real payments.
+6. **Reviewed prices and launch gate.** Tick **Prices reviewed by owner** in
+   Settings, save and publish. Production `pnpm release:check` requires both
+   `LEGAL_REVIEW_STATUS=approved` and the active default price list to have
+   `pricesReviewed = true`; the seeded placeholder list blocks release until
+   then.
 
 ## 7. Author and publish a template
 

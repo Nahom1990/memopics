@@ -20,30 +20,37 @@
 
 ## Capability matrix
 
-| Capability                              | Guest | Customer | Designer          | Admin             | Enforcement                                    |
-| --------------------------------------- | ----- | -------- | ----------------- | ----------------- | ---------------------------------------------- |
-| Browse public catalog / template detail | ✅    | ✅       | ✅                | ✅                | Public API, no session                         |
-| Create/own a guest project              | ✅    | —        | —                 | —                 | Guest session + project owner check            |
-| Create/own a signed-in project          | —     | ✅       | ✅                | ✅                | Session user id + owner check                  |
-| Edit own project/document               | —     | ✅       | ✅                | ✅                | `requireProjectAccess`                         |
-| Start from a published template         | ✅    | ✅       | ✅                | ✅                | Template status = `published`                  |
-| Admin dashboard                         | —     | —        | ✅ read           | ✅ read           | `requireStaffShell`                            |
-| Staff sign-in                           | —     | —        | magic link + TOTP | magic link + TOTP | `requireApiRole(…, "designer")`                |
-| Create/edit template draft              | —     | —        | ✅                | ✅                | Staff route; document Zod + version row lock   |
-| Submit template for review              | —     | —        | ✅                | ✅                | Staff route + audit                            |
-| Publish / change visibility             | —     | —        | —                 | ✅                | Admin mutation + fresh step-up                 |
-| Archive template                        | —     | —        | —                 | ✅                | Admin mutation + fresh step-up                 |
-| Roll back template version              | —     | —        | —                 | ✅                | Admin mutation + fresh step-up + audit         |
-| Edit catalog groups/series              | —     | —        | ✅ rename/reorder | ✅                | Staff route; admin-only hide/visibility        |
-| Asset library register/edit             | —     | —        | ✅                | ✅                | Staff route + licence validation + audit       |
-| View/open customer project              | —     | own only | ✅ staff access   | ✅                | `requireProjectAccess` + staff access audit    |
-| List users                              | —     | —        | —                 | ✅                | `GET /v1/admin/users`                          |
-| Invite designer/admin                   | —     | —        | —                 | ✅                | `POST /v1/admin/invitations` + step-up         |
-| Accept own invitation                   | —     | ✅       | ✅                | ✅                | Signed-in email must match invitation          |
-| Change role                             | —     | —        | —                 | ✅                | `PATCH /v1/admin/users/:id` + step-up          |
-| Disable/enable account                  | —     | —        | —                 | ✅                | `PATCH /v1/admin/users/:id` + step-up          |
-| Reset another user's 2FA                | —     | —        | —                 | ✅                | `POST /v1/admin/users/:id/reset-2fa` + step-up |
-| View audit log                          | —     | —        | —                 | ✅                | `GET /v1/admin/audit`                          |
+| Capability                              | Guest | Customer | Designer                                  | Admin             | Enforcement                                           |
+| --------------------------------------- | ----- | -------- | ----------------------------------------- | ----------------- | ----------------------------------------------------- |
+| Browse public catalog / template detail | ✅    | ✅       | ✅                                        | ✅                | Public API, no session                                |
+| Create/own a guest project              | ✅    | —        | —                                         | —                 | Guest session + project owner check                   |
+| Create/own a signed-in project          | —     | ✅       | ✅                                        | ✅                | Session user id + owner check                         |
+| Edit own project/document               | —     | ✅       | ✅                                        | ✅                | `requireProjectAccess`                                |
+| Start from a published template         | ✅    | ✅       | ✅                                        | ✅                | Template status = `published`                         |
+| Admin dashboard                         | —     | —        | ✅ read                                   | ✅ read           | `requireStaffShell`                                   |
+| Staff sign-in                           | —     | —        | magic link + TOTP                         | magic link + TOTP | `requireApiRole(…, "designer")`                       |
+| Create/edit template draft              | —     | —        | ✅                                        | ✅                | Staff route; document Zod + version row lock          |
+| Submit template for review              | —     | —        | ✅                                        | ✅                | Staff route + audit                                   |
+| Publish / change visibility             | —     | —        | —                                         | ✅                | Admin mutation + fresh step-up                        |
+| Archive template                        | —     | —        | —                                         | ✅                | Admin mutation + fresh step-up                        |
+| Roll back template version              | —     | —        | —                                         | ✅                | Admin mutation + fresh step-up + audit                |
+| Edit catalog groups/series              | —     | —        | ✅ rename/reorder                         | ✅                | Staff route; admin-only hide/visibility               |
+| Asset library register/edit             | —     | —        | ✅                                        | ✅                | Staff route + licence validation + audit              |
+| View/open customer project              | —     | own only | ✅ staff access                           | ✅                | `requireProjectAccess` + staff access audit           |
+| List users                              | —     | —        | —                                         | ✅                | `GET /v1/admin/users`                                 |
+| Invite designer/admin                   | —     | —        | —                                         | ✅                | `POST /v1/admin/invitations` + step-up                |
+| Accept own invitation                   | —     | ✅       | ✅                                        | ✅                | Signed-in email must match invitation                 |
+| Change role                             | —     | —        | —                                         | ✅                | `PATCH /v1/admin/users/:id` + step-up                 |
+| Disable/enable account                  | —     | —        | —                                         | ✅                | `PATCH /v1/admin/users/:id` + step-up                 |
+| Reset another user's 2FA                | —     | —        | —                                         | ✅                | `POST /v1/admin/users/:id/reset-2fa` + step-up        |
+| View audit log                          | —     | —        | —                                         | ✅                | `GET /v1/admin/audit`                                 |
+| Read pricing workspace                  | —     | —        | redacted by default; read-only with grant | ✅                | `GET /v1/admin/pricing` + pricing grant               |
+| Edit/publish/restore price list         | —     | —        | —                                         | ✅                | Admin mutation + step-up + validation                 |
+| Import/export paper CSV                 | —     | —        | export only with grant                    | ✅                | Read guard for export; admin mutation for import      |
+| Manage manual bank accounts             | —     | —        | —                                         | ✅                | Admin routes + step-up + audit                        |
+| Grant/revoke designer price access      | —     | —        | —                                         | ✅                | Admin mutation + step-up + audit                      |
+| Read public active pricing / quote      | ✅    | ✅       | ✅                                        | ✅                | Public routes; offers only active + offerable configs |
+| See editor “from” estimate              | —     | ✅       | ✅                                        | ✅                | Public quote endpoint; no admin data exposed          |
 
 ## Non-negotiable guards
 
@@ -74,3 +81,11 @@
    to five attempts per minute plus exponential backoff in `auth_attempts`.
 9. **Data exposure.** Admin lists show account email, role, last sign-in and 2FA
    state only. Customer project access is limited to the owner, guest session or staff role and is audited on every staff open.
+10. **Pricing privacy and integrity.** Designers without an admin grant receive
+    `403` from pricing/CSV/version read APIs and a redacted `200` workspace
+    overview with no price documents, versions, bank accounts, grants or audit
+    rows. Granted designers are read-only. Price-list drafts are admin-only
+    mutations; published price-list versions are immutable (API guard + DB
+    trigger), and public quotes only read the active version and must pass
+    print-catalog offerability. Payment bank accounts are admin-only and only
+    active accounts are published publicly.
