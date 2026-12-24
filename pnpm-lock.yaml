@@ -283,6 +283,9 @@ importers:
       '@photobook/document':
         specifier: workspace:*
         version: link:../../packages/document
+      '@photobook/orders':
+        specifier: workspace:*
+        version: link:../../packages/orders
       '@photobook/pricing':
         specifier: workspace:*
         version: link:../../packages/pricing
@@ -371,6 +374,9 @@ importers:
       '@photobook/layout':
         specifier: workspace:*
         version: link:../../packages/layout
+      '@photobook/orders':
+        specifier: workspace:*
+        version: link:../../packages/orders
       '@photobook/pricing':
         specifier: workspace:*
         version: link:../../packages/pricing
@@ -729,6 +735,28 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1)(vite@7.3.8(@types/node@22.20.7)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/orders:
+    dependencies:
+      '@photobook/pricing':
+        specifier: workspace:*
+        version: link:../pricing
+      libphonenumber-js:
+        specifier: ^1.12.38
+        version: 1.13.19
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@vitest/coverage-v8':
+        specifier: ^4.1.12
+        version: 4.1.12(vitest@4.1.12)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1)(vite@7.3.8(@types/node@22.20.7)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/pricing:
     dependencies:
@@ -5529,6 +5557,9 @@ packages:
   libheif-js@1.23.5:
     resolution: {integrity: sha512-umXZPthnWZtF3iG/5mQG+AZ2V6i0UeYpo3z2CkggTEgL8dKmIIwJT6TDuAMuabXa1yTW8uJ1ZAgR+CxNTklYYw==}
     engines: {node: '>=8.0.0'}
+
+  libphonenumber-js@1.13.19:
+    resolution: {integrity: sha512-8M4x3urCocM+QsOy5jX4GQkWFBMCBQEw9GUO8ydnWmeiZhRV9cRLFAnDR/dkwEnlJWNGfe8sBL2/xaAiOf4yNw==}
 
   light-my-request@6.8.1:
     resolution: {integrity: sha512-20biUK0HAIPG9BZOK3/4s8uVAkAoi1+qW55lciHZCR0puTWipBgyMPEUjqXDWLjsZeqfO6DGsuwW5eyfsTGtyg==}
@@ -12146,6 +12177,8 @@ snapshots:
       type-check: 0.4.0
 
   libheif-js@1.23.5: {}
+
+  libphonenumber-js@1.13.19: {}
 
   light-my-request@6.8.1:
     dependencies:

@@ -21,6 +21,7 @@ import { env } from "../env";
 import { HttpError, requireDatabase } from "../lib/http";
 import { withIdempotency } from "../lib/idempotency";
 import {
+  assertLoadedProjectEditable,
   assertStorageQuota,
   loadProject,
   ownerForSession,
@@ -72,6 +73,7 @@ async function requireProjectSession(
   const session = await resolveApiSession(db, cookie);
   const row = await loadProject(db, projectId);
   requireProjectAccess(row, session);
+  assertLoadedProjectEditable(row);
   return { db, session, row };
 }
 
@@ -121,6 +123,7 @@ export const uploadRoutes: FastifyPluginAsyncZod = async (app) => {
       ownerForSession(session);
       const row = await loadProject(db, request.params.id);
       requireProjectAccess(row, session);
+      assertLoadedProjectEditable(row);
       const owner = {
         userId: row.project.userId,
         guestSessionId: row.project.guestSessionId,
@@ -473,6 +476,7 @@ export const uploadRoutes: FastifyPluginAsyncZod = async (app) => {
       const project = await loadProject(db, row.projectId);
       const session = await resolveApiSession(db, request.headers.cookie);
       requireProjectAccess(project, session);
+      assertLoadedProjectEditable(project);
 
       const [upload] = await db
         .select()
@@ -525,6 +529,7 @@ export const uploadRoutes: FastifyPluginAsyncZod = async (app) => {
       const project = await loadProject(db, photo.projectId);
       const session = await resolveApiSession(db, request.headers.cookie);
       requireProjectAccess(project, session);
+      assertLoadedProjectEditable(project);
       if (photo.state !== "failed") throw new HttpError(409, "Only failed photos can be retried.");
 
       const [updated] = await db

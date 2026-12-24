@@ -116,8 +116,12 @@ function parseVariants(value: unknown): Record<string, TemplateSizeVariant> {
 }
 
 /** Phase 8 order hooks may tighten this check once books can be ordered. */
-export function canChangeSize(project: { status: string; staffLockAt?: Date | null }): boolean {
-  return project.status === "draft" && !project.staffLockAt;
+export function canChangeSize(project: {
+  status: string;
+  staffLockAt?: Date | null;
+  orderLockId?: string | null;
+}): boolean {
+  return project.status === "draft" && !project.staffLockAt && !project.orderLockId;
 }
 
 interface LoadedSizeResources {
@@ -345,6 +349,11 @@ export async function changeProjectSize(
 ): Promise<ChangeProjectSizeResult> {
   const [project] = await db.select().from(projects).where(eq(projects.id, projectId)).limit(1);
   if (!project || project.deletedAt) throw new HttpError(404, "Project not found.");
+  if (project.orderLockId) {
+    throw new HttpError(423, "This book has been ordered. Duplicate it to make changes.", {
+      code: "project_ordered",
+    });
+  }
   if (project.status !== "draft") {
     throw new HttpError(409, "Archived projects cannot change size.");
   }

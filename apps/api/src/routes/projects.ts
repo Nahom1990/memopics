@@ -1,5 +1,13 @@
 import { createGuestSession, GUEST_COOKIE_NAME, resolveApiSession } from "@photobook/auth";
-import { featureFlags, photos } from "@photobook/db/schema";
+import {
+  documentVersions,
+  documents,
+  featureFlags,
+  photoDerivatives,
+  photos,
+  projectProductConfigs,
+  projects,
+} from "@photobook/db/schema";
 import { asc, eq } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -22,6 +30,7 @@ import {
   projectDetail,
   purgeProject,
   recordProjectActivity,
+  assertLoadedProjectEditable,
   requireProjectAccess,
   updateProject,
 } from "../lib/project-service";
@@ -196,6 +205,7 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
       const session = await resolveApiSession(db, request.headers.cookie);
       const row = await loadProject(db, request.params.id);
       requireProjectAccess(row, session);
+      assertLoadedProjectEditable(row);
       const staff =
         session.kind === "user" && (session.role === "designer" || session.role === "admin");
       if (row.project.staffLockAt && !staff) {
@@ -295,6 +305,7 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
       const session = await resolveApiSession(db, request.headers.cookie);
       const row = await loadProject(db, request.params.id);
       requireProjectAccess(row, session);
+      assertLoadedProjectEditable(row);
       const staff =
         session.kind === "user" && (session.role === "designer" || session.role === "admin");
       if (row.project.staffLockAt && !staff) {
@@ -344,6 +355,7 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
       const session = await resolveApiSession(db, request.headers.cookie);
       const row = await loadProject(db, request.params.id);
       requireProjectAccess(row, session);
+      assertLoadedProjectEditable(row);
       const staff =
         session.kind === "user" && (session.role === "designer" || session.role === "admin");
       if (row.project.staffLockAt && !staff) {
@@ -426,6 +438,170 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
       request.raw.on("close", () => {
         closed = true;
         clearInterval(timer);
+      });
+    },
+  );
+  app.post(
+    "/projects/:id/duplicate",
+    {
+      config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["projects"],
+        summary: "Duplicate a project (including an ordered book) to make changes",
+        params: projectParamsSchema,
+        response: { 201: projectDetailSchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const session = await resolveApiSession(db, request.headers.cookie);
+      const row = await loadProject(db, request.params.id);
+      requireProjectAccess(row, session);
+      const newId = await db.transaction(async (tx) => {
+        const now = new Date();
+        const [created] = await tx
+          .insert(projects)
+          .values({
+            userId: row.project.userId,
+            guestSessionId: row.project.guestSessionId,
+            templateId: row.project.templateId,
+            templateVersionId: row.project.templateVersionId,
+            title: `${row.project.title} (copy)`.slice(0, 120),
+            status: "draft",
+            productConfig: row.project.productConfig,
+            autoFill: row.project.autoFill,
+            lastEditedAt: now,
+          })
+          .returning({ id: projects.id });
+        if (!created) throw new HttpError(500, "Could not duplicate the project.");
+        if (row.config) {
+          await tx.insert(projectProductConfigs).values({
+            projectId: created.id,
+            sizeKey: row.config.sizeKey,
+            bindingKey: row.config.bindingKey,
+            coverKey: row.config.coverKey,
+            pageCount: row.config.pageCount,
+            sizeSnapshot: row.config.sizeSnapshot,
+            productionSnapshot: row.config.productionSnapshot,
+          });
+        }
+        const sourcePhotos = await tx
+          .select()
+          .from(photos)
+          .where(eq(photos.projectId, row.project.id));
+        const photoMap = new Map<string, string>();
+        const derivativeRows: Array<typeof photoDerivatives.$inferInsert> = [];
+        for (const photo of sourcePhotos) {
+          const [copy] = await tx
+            .insert(photos)
+            .values({
+              projectId: created.id,
+              originalBucket: photo.originalBucket,
+              originalKey: `${photo.originalKey}.copy-${now.getTime()}`,
+              originalFilename: photo.originalFilename,
+              originalSizeBytes: photo.originalSizeBytes,
+              declaredMimeType: photo.declaredMimeType,
+              detectedMimeType: photo.detectedMimeType,
+              state: photo.state,
+              width: photo.width,
+              height: photo.height,
+              capturedAt: photo.capturedAt,
+              cameraMake: photo.cameraMake,
+              cameraModel: photo.cameraModel,
+              lens: photo.lens,
+              exif: photo.exif,
+              perceptualHash: photo.perceptualHash,
+              blurScore: photo.blurScore,
+              exposure: photo.exposure,
+              dominantColors: photo.dominantColors,
+              dpi: photo.dpi,
+              warnings: photo.warnings,
+              faceBoxes: photo.faceBoxes,
+              processedAt: photo.processedAt,
+            })
+            .returning({ id: photos.id });
+          if (!copy) continue;
+          photoMap.set(photo.id, copy.id);
+          const derivatives = await tx
+            .select()
+            .from(photoDerivatives)
+            .where(eq(photoDerivatives.photoId, photo.id));
+          for (const derivative of derivatives) {
+            derivativeRows.push({
+              photoId: copy.id,
+              kind: derivative.kind,
+              bucket: derivative.bucket,
+              objectKey: derivative.objectKey,
+              mimeType: derivative.mimeType,
+              width: derivative.width,
+              height: derivative.height,
+              sizeBytes: derivative.sizeBytes,
+            });
+          }
+        }
+        if (derivativeRows.length > 0) await tx.insert(photoDerivatives).values(derivativeRows);
+        const [sourceDocument] = await tx
+          .select()
+          .from(documents)
+          .where(eq(documents.projectId, row.project.id))
+          .limit(1);
+        let revision = 0;
+        if (sourceDocument) {
+          const remap = (value: unknown): unknown => {
+            if (typeof value === "string") return photoMap.get(value) ?? value;
+            if (Array.isArray(value)) return value.map(remap);
+            if (value && typeof value === "object") {
+              const record = value as Record<string, unknown>;
+              const next: Record<string, unknown> = {};
+              for (const [key, child] of Object.entries(record)) {
+                next[key] =
+                  key === "photoId" && typeof child === "string"
+                    ? (photoMap.get(child) ?? child)
+                    : remap(child);
+              }
+              return next;
+            }
+            return value;
+          };
+          const [doc] = await tx
+            .insert(documents)
+            .values({
+              projectId: created.id,
+              document: {
+                ...(remap(sourceDocument.document) as Record<string, unknown>),
+                revision: 1,
+                updatedAt: now.toISOString(),
+              },
+              revision: 1,
+              updatedAt: now,
+            })
+            .returning({ revision: documents.revision });
+          revision = doc?.revision ?? 1;
+          await tx.insert(documentVersions).values({
+            documentId: (
+              await tx
+                .select({ id: documents.id })
+                .from(documents)
+                .where(eq(documents.projectId, created.id))
+                .limit(1)
+            )[0]!.id,
+            revision,
+            document: {
+              ...(remap(sourceDocument.document) as Record<string, unknown>),
+              revision,
+              updatedAt: now.toISOString(),
+            },
+            actorUserId: session.kind === "user" ? session.userId : null,
+            actorRole: session.kind === "user" ? session.role : null,
+          });
+        }
+        return created.id;
+      });
+      const duplicated = await loadProject(db, newId);
+      reply.status(201).header("cache-control", "no-store");
+      return projectDetail(db, duplicated, {
+        userId: session.kind === "user" ? session.userId : undefined,
+        role: session.kind === "user" ? session.role : undefined,
       });
     },
   );

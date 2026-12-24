@@ -396,6 +396,18 @@ export async function seedDatabase(
     const settings: Array<[string, unknown, string]> = [
       ["brand", siteContent.settings.brand, "Brand name and configurable slogans."],
       ["currency", siteContent.settings.currency, "Currency and locale for Intl formatting."],
+      [
+        "orders",
+        {
+          prefix: "LUMA",
+          defaultPhoneCountry: "ET",
+          maxCopies: 5,
+          statusEmailsEnabled: true,
+          productionRequiresFullPayment: false,
+          orderRetentionDays: 30,
+        },
+        "Order code prefix, phone default country, copy limit, notification and retention settings.",
+      ],
       ["contact", siteContent.settings.contact, "Owner-supplied contact details; may be empty."],
       [
         "socials",

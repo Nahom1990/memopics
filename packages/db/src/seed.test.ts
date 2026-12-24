@@ -49,7 +49,7 @@ describe("seedDatabase", () => {
     expect(await db.select().from(catalogGroups)).toHaveLength(18);
     expect(await db.select().from(series)).toHaveLength(14);
     expect(await db.select().from(templates)).toHaveLength(34);
-    expect(await db.select().from(siteSettings)).toHaveLength(7);
+    expect(await db.select().from(siteSettings)).toHaveLength(8);
     expect(await db.select().from(templateGroups)).not.toHaveLength(0);
     expect(await db.select().from(themes)).toHaveLength(3);
     const templateRows = await db.select().from(templates);

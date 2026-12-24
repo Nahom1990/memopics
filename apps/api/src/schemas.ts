@@ -16,6 +16,20 @@ export const problemSchema = z.object({
       }),
     )
     .optional(),
+  code: z.string().optional(),
+  currentRevision: z.number().int().optional(),
+  priceListVersionId: z.string().optional(),
+  priceListVersion: z.number().int().optional(),
+  quote: z.unknown().optional(),
+  currency: z.string().optional(),
+  blockers: z.array(z.unknown()).optional(),
+  warnings: z.array(z.unknown()).optional(),
+  summary: z.unknown().optional(),
+  issues: z.array(z.unknown()).optional(),
+  refundableMinor: z.number().int().optional(),
+  paymentSummary: z.unknown().optional(),
+  projectId: z.string().optional(),
+  retryAfterSeconds: z.number().int().optional(),
 });
 
 export const problemResponses = {
@@ -24,6 +38,8 @@ export const problemResponses = {
   403: problemSchema,
   404: problemSchema,
   409: problemSchema,
+  422: problemSchema,
+  423: problemSchema,
   429: problemSchema,
   500: problemSchema,
   503: problemSchema,
@@ -254,6 +270,271 @@ export const photoSummarySchema = z.object({
   dpi: z.record(z.string(), z.unknown()),
 });
 
+export const orderStatusValuesSchema = z.enum([
+  "awaiting_payment",
+  "payment_received",
+  "in_progress",
+  "ready",
+  "completed",
+  "cancelled",
+]);
+export const productionStageSchema = z.enum(["Design check", "Printing", "Binding", "Finishing"]);
+export const orderPaymentSummarySchema = z.object({
+  totalMinor: z.number().int(),
+  depositMinor: z.number().int(),
+  balanceMinor: z.number().int(),
+  paidMinor: z.number().int(),
+  refundedMinor: z.number().int(),
+  netPaidMinor: z.number().int(),
+  amountDueNowMinor: z.number().int(),
+  paymentState: z.enum(["unpaid", "partially_paid", "paid"]),
+  canStartProduction: z.boolean(),
+});
+export const orderEventSchema = z.object({
+  id: z.string(),
+  fromStatus: orderStatusValuesSchema.nullable(),
+  toStatus: orderStatusValuesSchema,
+  actorType: z.enum(["customer", "admin", "system"]),
+  note: z.string().nullable(),
+  customerMessage: z.string().nullable(),
+  productionStage: z.string().nullable(),
+  createdAt: z.string(),
+});
+export const orderStatusMetaSchema = z.object({
+  allowedTransitions: z.array(orderStatusValuesSchema),
+  canMoveToInProgress: z.boolean(),
+});
+export const orderSummarySchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  projectId: z.string().nullable(),
+  projectTitle: z.string(),
+  thumbnailUrl: z.string().nullable(),
+  status: orderStatusValuesSchema,
+  productionStage: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  currency: z.string(),
+  totalMinor: z.number().int(),
+  copies: z.number().int(),
+  paymentSummary: orderPaymentSummarySchema,
+});
+export const orderSelectionSchema = z.object({
+  paperKey: z.string(),
+  bindingVariantKey: z.string(),
+  coverVariantKey: z.string(),
+  premiumBoard: z.boolean(),
+  extras: z.array(z.string()),
+  copies: z.number().int(),
+});
+export const orderCheckoutSelectionsSchema = z
+  .object({
+    paperKey: z.string().min(1).max(64),
+    bindingVariantKey: z.string().min(1).max(64),
+    coverVariantKey: z.string().min(1).max(64),
+    premiumBoard: z.boolean().default(false),
+    extras: z.array(z.string().min(1).max(64)).max(50).default([]),
+    copies: z.number().int().min(1).max(20).default(1),
+  })
+  .strict();
+export const quoteLineSchema = z.object({
+  code: z.enum(["paper", "binding", "cover", "premium_board", "extra"]),
+  key: z.string(),
+  label: z.string(),
+  quantity: z.number().int(),
+  unitMinor: z.number().int(),
+  amountMinor: z.number().int(),
+  basis: z.string(),
+});
+export const orderContactInputSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(120),
+    phone: z.string().trim().min(6).max(40),
+    email: z.string().trim().email().max(254).optional().or(z.literal("")),
+    note: z.string().max(1000).optional().default(""),
+    deliveryPreference: z.enum(["pickup", "delivery"]),
+  })
+  .strict();
+export const createOrderSchema = z
+  .object({
+    projectId: z.string().uuid(),
+    documentRevision: z.number().int().min(1),
+    expectedPriceListVersionId: z.string().uuid(),
+    expectedTotalMinor: z.number().int().min(0),
+    selections: orderCheckoutSelectionsSchema,
+    acknowledgedWarningIds: z.array(z.string().min(1).max(300)).max(100).default([]),
+    contact: orderContactInputSchema,
+    privacyConsent: z.literal(true),
+  })
+  .strict();
+export const cancelOrderSchema = z.object({ reason: z.string().max(500).optional() }).strict();
+export const paymentReportSchema = z
+  .object({
+    bankName: z.string().trim().min(1).max(120),
+    reference: z.string().trim().min(2).max(200),
+    phone: z.string().trim().min(6).max(40).optional(),
+  })
+  .strict();
+export const trackOrderSchema = z
+  .object({ code: z.string().trim().min(4).max(80), phone: z.string().trim().min(6).max(40) })
+  .strict();
+export const adminOrderListQuerySchema = z.object({
+  status: orderStatusValuesSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export const adminStatusUpdateSchema = z
+  .object({
+    status: orderStatusValuesSchema,
+    revision: z.number().int().min(1),
+    reason: z.string().max(500).optional(),
+    note: z.string().max(1000).optional(),
+    customerMessage: z.string().max(500).optional(),
+    productionStage: productionStageSchema.nullable().optional(),
+    reopen: z.boolean().default(false),
+  })
+  .strict();
+export const adminPaymentSchema = z
+  .object({
+    amountMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+    bankAccountId: z.string().uuid().optional(),
+    bankName: z.string().trim().min(1).max(120).optional(),
+    reference: z.string().trim().max(200).optional(),
+    transactionId: z.string().trim().max(200).optional(),
+    receivedAt: z.string().datetime().optional(),
+    note: z.string().max(1000).optional(),
+  })
+  .strict();
+export const adminVoidSchema = z.object({ reason: z.string().trim().min(2).max(500) }).strict();
+export const adminRefundSchema = z
+  .object({
+    amountMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+    method: z.string().trim().min(1).max(120),
+    reference: z.string().trim().max(200).optional(),
+    note: z.string().max(1000).optional(),
+  })
+  .strict();
+export const bankAccountPublicSchema = z.object({
+  id: z.string(),
+  bankName: z.string(),
+  accountName: z.string(),
+  accountNumber: z.string(),
+  branch: z.string(),
+  instructions: z.string(),
+  active: z.boolean(),
+  sortOrder: z.number().int(),
+});
+export const orderPublicPreviewSchema = z.object({
+  document: z.record(z.string(), z.unknown()),
+  revision: z.number().int(),
+  photos: z.array(z.object({ id: z.string(), url: z.string() })),
+});
+export const orderTimelineItemSchema = z.object({
+  id: z.string(),
+  status: orderStatusValuesSchema,
+  createdAt: z.string(),
+  message: z.string().nullable(),
+  productionStage: z.string().nullable(),
+});
+export const orderDetailSchema = orderSummarySchema.extend({
+  revision: z.number().int(),
+  priceListVersionId: z.string().nullable(),
+  priceListVersion: z.number().int(),
+  depositPercent: z.number().int(),
+  balancePercent: z.number().int(),
+  subtotalMinor: z.number().int(),
+  roundingMinor: z.number().int(),
+  depositMinor: z.number().int(),
+  balanceMinor: z.number().int(),
+  quoteLines: z.array(quoteLineSchema),
+  selections: orderSelectionSchema,
+  acknowledgedWarnings: z.array(
+    z.object({ id: z.string(), code: z.string(), message: z.string() }),
+  ),
+  contact: z.object({
+    fullName: z.string(),
+    phone: z.string(),
+    email: z.string().nullable(),
+    note: z.string(),
+    deliveryPreference: z.enum(["pickup", "delivery"]),
+  }),
+  timeline: z.array(orderTimelineItemSchema),
+  bankAccounts: z.array(bankAccountPublicSchema),
+  pendingPaymentReport: z.boolean(),
+  preview: orderPublicPreviewSchema.nullable(),
+});
+export const adminOrderDetailSchema = orderDetailSchema.extend({
+  payments: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.enum(["payment", "refund"]),
+      amountMinor: z.number().int(),
+      bankName: z.string().nullable(),
+      bankAccountId: z.string().nullable(),
+      reference: z.string().nullable(),
+      transactionId: z.string().nullable(),
+      receivedAt: z.string(),
+      note: z.string(),
+      recordedBy: z.string().nullable(),
+      voidedAt: z.string().nullable(),
+      voidReason: z.string().nullable(),
+      createdAt: z.string(),
+    }),
+  ),
+  paymentReports: z.array(
+    z.object({
+      id: z.string(),
+      bankName: z.string(),
+      reference: z.string(),
+      status: z.string(),
+      createdAt: z.string(),
+    }),
+  ),
+  events: z.array(orderEventSchema),
+  statusMeta: orderStatusMetaSchema,
+  snapshotMeta: z
+    .object({ photoCount: z.number().int(), createdAt: z.string() })
+    .nullable()
+    .optional(),
+  audit: z.array(z.object({ id: z.string(), action: z.string(), createdAt: z.string() })),
+});
+export const orderListResponseSchema = z.object({ items: z.array(orderSummarySchema) });
+export const orderDetailResponseSchema = z.object({ order: orderDetailSchema });
+export const adminOrderListResponseSchema = z.object({ items: z.array(orderSummarySchema) });
+export const adminOrderDetailResponseSchema = z.object({ order: adminOrderDetailSchema });
+export const orderConfigResponseSchema = z.object({
+  defaultPhoneCountry: z.string(),
+  maxCopies: z.number().int(),
+  orderPrefix: z.string(),
+  lastContact: z
+    .object({
+      fullName: z.string(),
+      phone: z.string(),
+      email: z.string().nullable(),
+      deliveryPreference: z.enum(["pickup", "delivery"]),
+    })
+    .nullable()
+    .default(null),
+});
+export const orderPaymentResultSchema = z.object({
+  paymentId: z.string(),
+  summary: orderPaymentSummarySchema,
+  suggestsMarkPaymentReceived: z.boolean(),
+});
+export const trackOrderResponseSchema = z.object({
+  order: z.object({
+    code: z.string(),
+    status: orderStatusValuesSchema,
+    productionStage: z.string().nullable(),
+    firstNameInitial: z.string(),
+    createdAt: z.string(),
+    currency: z.string(),
+    totalMinor: z.number().int(),
+    paymentSummary: orderPaymentSummarySchema,
+    timeline: z.array(orderTimelineItemSchema),
+    bankAccounts: z.array(bankAccountPublicSchema),
+    pendingPaymentReport: z.boolean(),
+  }),
+});
 export const projectSummarySchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -277,6 +558,8 @@ export const projectSummarySchema = z.object({
   autoFill: z.boolean().default(true),
   ownerEmail: z.string().nullable().default(null),
   staffLocked: z.boolean().default(false),
+  orderLocked: z.boolean().default(false),
+  orderCode: z.string().nullable().default(null),
 });
 
 export const projectDetailSchema = projectSummarySchema.extend({

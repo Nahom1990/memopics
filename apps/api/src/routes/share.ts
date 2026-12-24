@@ -8,7 +8,12 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 
 import { env } from "../env";
 import { HttpError, requireDatabase } from "../lib/http";
-import { loadProject, photoSummary, requireProjectAccess } from "../lib/project-service";
+import {
+  assertLoadedProjectEditable,
+  loadProject,
+  photoSummary,
+  requireProjectAccess,
+} from "../lib/project-service";
 import {
   problemResponses,
   projectParamsSchema,
@@ -107,6 +112,7 @@ export const shareRoutes: FastifyPluginAsyncZod = async (app) => {
       const session = await resolveApiSession(db, request.headers.cookie);
       const project = await loadProject(db, request.params.id);
       requireProjectAccess(project, session);
+      assertLoadedProjectEditable(project);
       if (!env.SHARE_LINKS_ENABLED) {
         throw new HttpError(404, "Share links are not enabled.");
       }

@@ -13,6 +13,7 @@ import {
   documentVersions,
   documents,
   guestSessions,
+  orders,
   photoDerivatives,
   photos,
   projectActivity,
@@ -40,6 +41,7 @@ export interface ProjectRow {
   config: ProjectProductConfig | null;
   guestUserId: string | null;
   ownerEmail: string | null;
+  orderCode?: string | null;
 }
 
 export interface ProjectSummary {
@@ -63,6 +65,8 @@ export interface ProjectSummary {
   autoFill: boolean;
   ownerEmail: string | null;
   staffLocked: boolean;
+  orderLocked: boolean;
+  orderCode: string | null;
 }
 
 export interface PhotoWarning {
@@ -165,12 +169,14 @@ export async function loadProject(db: Database, projectId: string): Promise<Proj
       config: projectProductConfigs,
       guestUserId: guestSessions.userId,
       ownerEmail: users.email,
+      orderCode: orders.code,
     })
     .from(projects)
     .leftJoin(templates, eq(projects.templateId, templates.id))
     .leftJoin(projectProductConfigs, eq(projectProductConfigs.projectId, projects.id))
     .leftJoin(guestSessions, eq(projects.guestSessionId, guestSessions.id))
     .leftJoin(users, eq(projects.userId, users.id))
+    .leftJoin(orders, eq(projects.orderLockId, orders.id))
     .where(and(eq(projects.id, projectId), isNull(projects.deletedAt)))
     .limit(1);
 
@@ -209,6 +215,28 @@ export function requireProjectAccess(
   if (!canAccessProject(row, session)) {
     throw new HttpError(404, "Project not found.");
   }
+}
+
+/** Ordered books are frozen until the order is cancelled. */
+export function isProjectOrderLocked(project: { orderLockId?: string | null }): boolean {
+  return Boolean(project.orderLockId);
+}
+
+export function assertProjectEditable(project: {
+  orderLockId?: string | null;
+  orderCode?: string | null;
+}): void {
+  if (isProjectOrderLocked(project)) {
+    throw new HttpError(
+      423,
+      `This book has been ordered${project.orderCode ? ` (${project.orderCode})` : ""} and is read-only. Duplicate it to make changes.`,
+      { code: "project_ordered", orderCode: project.orderCode ?? null },
+    );
+  }
+}
+
+export function assertLoadedProjectEditable(row: ProjectRow): void {
+  assertProjectEditable({ orderLockId: row.project.orderLockId, orderCode: row.orderCode ?? null });
 }
 
 /** Audits out-of-band staff access; owners and guests are not logged here. */
@@ -535,6 +563,8 @@ export async function projectSummary(db: Database, row: ProjectRow): Promise<Pro
     autoFill: row.project.autoFill,
     ownerEmail: row.ownerEmail,
     staffLocked: row.project.staffLockAt !== null,
+    orderLocked: row.project.orderLockId !== null,
+    orderCode: row.orderCode ?? null,
   };
 }
 
@@ -660,12 +690,14 @@ export async function listProjects(db: Database, owner: OwnerRef): Promise<Proje
       config: projectProductConfigs,
       guestUserId: guestSessions.userId,
       ownerEmail: users.email,
+      orderCode: orders.code,
     })
     .from(projects)
     .leftJoin(templates, eq(projects.templateId, templates.id))
     .leftJoin(projectProductConfigs, eq(projectProductConfigs.projectId, projects.id))
     .leftJoin(guestSessions, eq(projects.guestSessionId, guestSessions.id))
     .leftJoin(users, eq(projects.userId, users.id))
+    .leftJoin(orders, eq(projects.orderLockId, orders.id))
     .where(and(ownerConditions(owner), isNull(projects.deletedAt)))
     .orderBy(desc(projects.lastEditedAt));
 

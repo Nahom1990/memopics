@@ -8,13 +8,15 @@ import {
   type TemplateAssetJobData,
 } from "@photobook/projects";
 import {
+  orders,
   projects,
   photos,
+  siteSettings,
   templateAssetUploads,
   templateAssets,
   uploadSessions,
 } from "@photobook/db/schema";
-import { and, eq, isNotNull, isNull, lt, ne } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, lt, ne } from "drizzle-orm";
 import { Queue, Worker, type ConnectionOptions, type Job } from "bullmq";
 
 import { workerEnv } from "./env";
@@ -50,9 +52,45 @@ function connection(): ConnectionOptions | null {
   };
 }
 
+export async function projectPurgeAllowed(
+  db: ReturnType<typeof getDatabase>["db"],
+  projectId: string,
+  now = new Date(),
+): Promise<boolean> {
+  const [order] = await db
+    .select({
+      id: orders.id,
+      status: orders.status,
+      completedAt: orders.completedAt,
+      cancelledAt: orders.cancelledAt,
+      updatedAt: orders.updatedAt,
+    })
+    .from(orders)
+    .where(eq(orders.projectId, projectId))
+    .orderBy(desc(orders.createdAt), desc(orders.id))
+    .limit(1);
+  if (!order) return true;
+  if (order.status !== "completed" && order.status !== "cancelled") return false;
+  const [setting] = await db
+    .select({ value: siteSettings.value })
+    .from(siteSettings)
+    .where(eq(siteSettings.key, "orders"))
+    .limit(1);
+  const raw = (setting?.value ?? {}) as { orderRetentionDays?: unknown };
+  const retentionDays =
+    typeof raw.orderRetentionDays === "number" &&
+    Number.isInteger(raw.orderRetentionDays) &&
+    raw.orderRetentionDays >= 0
+      ? raw.orderRetentionDays
+      : 30;
+  const closedAt = order.completedAt ?? order.cancelledAt ?? order.updatedAt;
+  return now.getTime() >= closedAt.getTime() + retentionDays * 24 * 60 * 60 * 1000;
+}
+
 async function purgeProject(projectId: string): Promise<void> {
   const storage = requireWorkerStorage();
   const db = getDatabase().db;
+  if (!(await projectPurgeAllowed(db, projectId))) return;
   await Promise.all([
     storage.deletePrefix(derivativesBucket(), `derivatives/${projectId}/`),
     storage.deletePrefix(originalsBucket(), `originals/${projectId}/`),
