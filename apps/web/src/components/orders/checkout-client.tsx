@@ -282,7 +282,10 @@ export function CheckoutClient({ projectId }: { projectId: string }) {
           selections: selection,
           acknowledgedWarningIds: warnings.length ? (ack ? warnings.map((w) => w.id) : []) : [],
           contact: { ...contact, email: contact.email.trim() || undefined },
-          privacyConsent: true,
+          privacyConsent: {
+            textVersion: initial.config.consent.textVersion,
+            privacyVersion: initial.config.consent.privacyPageVersion,
+          },
         },
         key,
       );
@@ -293,6 +296,10 @@ export function CheckoutClient({ projectId }: { projectId: string }) {
       if (status === 409 && body?.code === "price_changed") {
         await load();
         setError(t("checkout.priceChanged"));
+      } else if (status === 422 && body?.code === "consent_version_mismatch") {
+        await load();
+        setConsent(false);
+        setError(t("checkout.consentChanged"));
       } else if (status === 409 && body?.code === "document_changed")
         setError(t("checkout.documentChanged"));
       else if (status === 409) setError(t("checkout.error"));
@@ -662,10 +669,16 @@ export function CheckoutClient({ projectId }: { projectId: string }) {
             />
             <span>
               I agree to the{" "}
-              <Link href="/privacy" className="underline">
+              <Link href={initial.config.consent.privacyUrl} className="underline">
                 {t("checkout.privacy")}
               </Link>{" "}
               and to Luma using these details to fulfil this order.
+              <span className="mt-1 block text-[0.7rem] text-ink-600">
+                {t("checkout.consentVersion", {
+                  textVersion: initial.config.consent.textVersion,
+                  privacyVersion: initial.config.consent.privacyPageVersion,
+                })}
+              </span>
             </span>
           </label>
         </section>

@@ -216,6 +216,7 @@ export function SiteHeader({ brand }: { brand: string }) {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={item.href === "/orders" || item.href === "/projects" ? false : null}
                 aria-current={active ? "page" : undefined}
                 className={`inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
                   active

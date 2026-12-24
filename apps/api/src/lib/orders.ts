@@ -26,6 +26,7 @@ import {
   auditLog,
   documents,
   guestSessions,
+  orderConsents,
   orderPaymentReports,
   orderPayments,
   orderSnapshots,
@@ -131,12 +132,15 @@ function ownerScope(
 }
 
 function orderBelongsToSession(
-  order: { userId: string | null; guestSessionId: string | null },
+  order: { userId: string | null; guestSessionId: string | null; contactEmail?: string | null },
   claimedGuestUserId: string | null,
   session: ApiSession,
 ): boolean {
   if (session.kind === "user") {
-    return order.userId === session.userId || claimedGuestUserId === session.userId;
+    const emailClaim =
+      Boolean(order.contactEmail) &&
+      order.contactEmail!.trim().toLowerCase() === session.email.trim().toLowerCase();
+    return order.userId === session.userId || claimedGuestUserId === session.userId || emailClaim;
   }
   if (session.kind === "guest") return order.guestSessionId === session.guestSessionId;
   return false;
@@ -346,13 +350,17 @@ async function loadOrderEvents(db: Database, orderId: string) {
 }
 
 function customerTimeline(events: Array<typeof orderStatusEvents.$inferSelect>) {
-  return events.map((event) => ({
-    id: event.id,
-    status: event.toStatus as OrderStatus,
-    createdAt: event.createdAt.toISOString(),
-    message: event.customerMessage,
-    productionStage: event.productionStage,
-  }));
+  return events
+    .filter(
+      (event) => !(event.fromStatus === event.toStatus && !(event.customerMessage ?? "").trim()),
+    )
+    .map((event) => ({
+      id: event.id,
+      status: event.toStatus as OrderStatus,
+      createdAt: event.createdAt.toISOString(),
+      message: event.customerMessage,
+      productionStage: (event.customerMessage ?? "").trim() ? event.productionStage : null,
+    }));
 }
 
 function adminEvents(events: Array<typeof orderStatusEvents.$inferSelect>) {
@@ -385,6 +393,12 @@ export interface OrderContactInput {
   deliveryPreference: "pickup" | "delivery";
 }
 
+export interface OrderConsentSettings {
+  textVersion: string;
+  privacyPageVersion: string;
+  consentText: string;
+}
+
 export interface CreateOrderInput {
   projectId: string;
   documentRevision: number;
@@ -400,10 +414,34 @@ export interface CreateOrderInput {
   };
   acknowledgedWarningIds: string[];
   contact: OrderContactInput;
+  privacyConsent: { textVersion: string; privacyVersion: string };
 }
 
 export interface CreateOrderOptions {
   generateCode?: (prefix: string) => string;
+}
+
+async function loadOrderConsentSettings(db: Database): Promise<OrderConsentSettings> {
+  const [row] = await db
+    .select({ value: siteSettings.value })
+    .from(siteSettings)
+    .where(eq(siteSettings.key, "orderConsent"))
+    .limit(1);
+  const raw = (row?.value ?? {}) as Partial<OrderConsentSettings>;
+  return {
+    textVersion:
+      typeof raw.textVersion === "string" && raw.textVersion.trim()
+        ? raw.textVersion.trim()
+        : "order-consent-v1",
+    privacyPageVersion:
+      typeof raw.privacyPageVersion === "string" && raw.privacyPageVersion.trim()
+        ? raw.privacyPageVersion.trim()
+        : "privacy-2026-11-30",
+    consentText:
+      typeof raw.consentText === "string" && raw.consentText.trim()
+        ? raw.consentText.trim()
+        : "I agree to the privacy policy and to Luma using these details to fulfil this order.",
+  };
 }
 
 export async function createOrder(
@@ -412,12 +450,31 @@ export async function createOrder(
   input: CreateOrderInput,
   idempotencyKey: string,
   requestId: string,
+  requestMeta: { ipHash?: string | undefined; userAgentSummary?: string | undefined } = {},
   options: CreateOrderOptions = {},
 ): Promise<{ order: Order; snapshot: OrderSnapshot; replayed: boolean }> {
   if (!idempotencyKey || idempotencyKey.length < 8 || idempotencyKey.length > 200) {
     throw new HttpError(400, "An Idempotency-Key header is required for checkout.");
   }
   const settings = await loadOrderSettings(db);
+  const consentSettings = await loadOrderConsentSettings(db);
+  if (
+    input.privacyConsent.textVersion !== consentSettings.textVersion ||
+    input.privacyConsent.privacyVersion !== consentSettings.privacyPageVersion
+  ) {
+    throw new HttpError(
+      422,
+      "The privacy consent wording changed. Reload checkout and review the current notice.",
+      {
+        code: "consent_version_mismatch",
+        privacyConsent: {
+          textVersion: consentSettings.textVersion,
+          privacyPageVersion: consentSettings.privacyPageVersion,
+          consentText: consentSettings.consentText,
+        },
+      },
+    );
+  }
   const row = await loadProject(db, input.projectId);
   if (!canSessionSeeProject(row, session)) throw new HttpError(404, "Project not found.");
   if (row.project.deletedAt) throw new HttpError(404, "Project not found.");
@@ -658,6 +715,16 @@ export async function createOrder(
             createdAt: now,
           })
           .returning();
+        await tx.insert(orderConsents).values({
+          orderId: created.id,
+          textVersion: consentSettings.textVersion,
+          privacyPageVersion: consentSettings.privacyPageVersion,
+          consentText: consentSettings.consentText,
+          ipHash: requestMeta.ipHash ?? null,
+          userAgentSummary: (requestMeta.userAgentSummary ?? "").slice(0, 300),
+          shownAt: now,
+          recordedAt: now,
+        });
         await tx.insert(orderStatusEvents).values({
           orderId: created.id,
           fromStatus: null,
@@ -696,8 +763,30 @@ export async function createOrder(
         return { order: created, snapshot: snapshot! };
       });
       await sendOrderConfirmationEmail(db, result.order).catch(() => undefined);
+      await sendOwnerOrderNotification(db, "new_order", result.order).catch(() => undefined);
       return { ...result, replayed: false };
     } catch (error) {
+      if (
+        error instanceof HttpError &&
+        error.statusCode === 423 &&
+        error.details?.code === "project_ordered"
+      ) {
+        const replay = await findOrderByIdempotency(db, scope, idempotencyKey);
+        if (replay) {
+          if (replay.order.idempotencyHash !== hash) {
+            throw new HttpError(
+              409,
+              "That idempotency key was already used for a different checkout.",
+              { code: "idempotency_conflict" },
+            );
+          }
+          return {
+            order: replay.order,
+            snapshot: (await loadSnapshot(db, replay.order.id))!,
+            replayed: true,
+          };
+        }
+      }
       if (error instanceof OrderCodeCollision || isUniqueOrderCodeError(error)) {
         if (codeAttempts >= 8) throw new HttpError(503, "Could not allocate a unique order code.");
         continue;
@@ -777,7 +866,13 @@ export async function listOrdersForSession(db: Database, session: ApiSession) {
     .select({ order: orders, claimedUserId: guestSessions.userId })
     .from(orders)
     .leftJoin(guestSessions, eq(orders.guestSessionId, guestSessions.id))
-    .where(or(eq(orders.userId, session.userId), eq(guestSessions.userId, session.userId)))
+    .where(
+      or(
+        eq(orders.userId, session.userId),
+        eq(guestSessions.userId, session.userId),
+        sql`lower(${orders.contactEmail}) = lower(${session.email})`,
+      ),
+    )
     .orderBy(desc(orders.createdAt), desc(orders.id));
   return Promise.all(
     rows.map(async (row) => {
@@ -1003,6 +1098,7 @@ export async function submitPaymentReport(
       entityId: order.id,
       metadata: { reportId: report!.id, code: order.code, bankName: input.bankName },
     });
+    await sendOwnerOrderNotification(db, "payment_report", order).catch(() => undefined);
     return { id: report!.id, status: "pending" as const };
   } catch (error) {
     const text =
@@ -1102,6 +1198,7 @@ function pauseUntil(started: number, minimumMs: number): void {
 
 export async function orderConfig(db: Database, session: ApiSession) {
   const settings = await loadOrderSettings(db);
+  const consent = await loadOrderConsentSettings(db);
   let lastContact: {
     fullName: string;
     phone: string;
@@ -1128,6 +1225,12 @@ export async function orderConfig(db: Database, session: ApiSession) {
     defaultPhoneCountry: settings.defaultPhoneCountry,
     maxCopies: settings.maxCopies,
     orderPrefix: settings.prefix,
+    consent: {
+      textVersion: consent.textVersion,
+      privacyPageVersion: consent.privacyPageVersion,
+      consentText: consent.consentText,
+      privacyUrl: "/legal/privacy",
+    },
     lastContact,
   };
 }
@@ -1163,7 +1266,7 @@ export async function getOrderAdminDetail(db: Database, orderId: string) {
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
   if (!order) throw new HttpError(404, "Order not found.");
   const detail = await buildOrderDetail(db, order, settings);
-  const [payments, reports, events, snapshot, summary, audit] = await Promise.all([
+  const [payments, reports, events, snapshot, summary, audit, consentRows] = await Promise.all([
     paymentRows(db, order.id),
     db
       .select()
@@ -1179,7 +1282,9 @@ export async function getOrderAdminDetail(db: Database, orderId: string) {
       .where(and(eq(auditLog.entityType, "order"), eq(auditLog.entityId, order.id)))
       .orderBy(desc(auditLog.createdAt))
       .limit(100),
+    db.select().from(orderConsents).where(eq(orderConsents.orderId, order.id)).limit(1),
   ]);
+  const consent = consentRows[0];
   return {
     ...detail,
     payments: payments.map((payment) => ({
@@ -1217,6 +1322,17 @@ export async function getOrderAdminDetail(db: Database, orderId: string) {
       action: row.action,
       createdAt: row.createdAt.toISOString(),
     })),
+    consent: consent
+      ? {
+          textVersion: consent.textVersion,
+          privacyPageVersion: consent.privacyPageVersion,
+          consentText: consent.consentText,
+          shownAt: consent.shownAt.toISOString(),
+          recordedAt: consent.recordedAt.toISOString(),
+          userAgentSummary: consent.userAgentSummary,
+          ipHash: consent.ipHash,
+        }
+      : null,
   };
 }
 
@@ -1255,16 +1371,24 @@ export async function transitionOrderAdmin(
         code: "reason_required",
       });
     }
-    const transition = checkTransition({
-      from: order.status as OrderStatus,
-      to: input.status,
-      reopen: input.reopen,
-      reason: input.reason,
-    });
-    if (!transition.allowed) {
-      throw new HttpError(409, transition.reason ?? "That status change is not allowed.", {
-        code: "invalid_transition",
+    const stageOnly =
+      input.status === order.status &&
+      order.status === "in_progress" &&
+      input.productionStage !== undefined &&
+      input.productionStage !== order.productionStage &&
+      !input.reopen;
+    if (!stageOnly) {
+      const transition = checkTransition({
+        from: order.status as OrderStatus,
+        to: input.status,
+        reopen: input.reopen,
+        reason: input.reason,
       });
+      if (!transition.allowed) {
+        throw new HttpError(409, transition.reason ?? "That status change is not allowed.", {
+          code: "invalid_transition",
+        });
+      }
     }
     if (input.status === "in_progress") {
       const payments = await paymentRows(txDb, order.id);
@@ -1341,7 +1465,7 @@ export async function transitionOrderAdmin(
     }
     await writeAudit(txDb, {
       actorUserId: actor.userId,
-      action: "order.status.change",
+      action: stageOnly ? "order.production_stage.change" : "order.status.change",
       entityType: "order",
       entityId: order.id,
       requestId: actor.requestId,
@@ -1684,6 +1808,39 @@ async function sendOrderStatusEmail(
   await getEmailProvider().send({
     to: order.contactEmail,
     subject: `${copy.subject} — ${order.code}`,
+    text,
+    html: `<pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(text)}</pre>`,
+  });
+}
+
+async function sendOwnerOrderNotification(
+  db: Database,
+  kind: "new_order" | "payment_report",
+  order: Order,
+): Promise<void> {
+  const [row] = await db
+    .select({ value: siteSettings.value })
+    .from(siteSettings)
+    .where(eq(siteSettings.key, "orderAlerts"))
+    .limit(1);
+  const value =
+    row?.value && typeof row.value === "object" ? (row.value as Record<string, unknown>) : {};
+  const enabled =
+    kind === "new_order"
+      ? value.notifyOwnerOnNewOrder === true
+      : value.notifyOwnerOnCustomerReport === true;
+  const ownerEmail = typeof value.ownerEmail === "string" ? value.ownerEmail.trim() : "";
+  if (!enabled || !ownerEmail) return;
+  const link = `${publicWebUrl()}/admin/orders/${order.id}`;
+  const subject =
+    kind === "new_order" ? `New order ${order.code}` : `Customer reports payment for ${order.code}`;
+  const text =
+    kind === "new_order"
+      ? `A new order ${order.code} was placed for ${moneyText(order.totalMinor, order.currency)}.\nOpen it: ${link}`
+      : `The customer reports paying for order ${order.code}. Review the report: ${link}`;
+  await getEmailProvider().send({
+    to: ownerEmail,
+    subject,
     text,
     html: `<pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(text)}</pre>`,
   });

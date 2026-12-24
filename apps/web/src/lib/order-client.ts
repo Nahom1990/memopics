@@ -109,6 +109,12 @@ export interface OrderConfig {
   defaultPhoneCountry: string;
   maxCopies: number;
   orderPrefix: string;
+  consent: {
+    textVersion: string;
+    privacyPageVersion: string;
+    consentText: string;
+    privacyUrl: string;
+  };
   lastContact: {
     fullName: string;
     phone: string;

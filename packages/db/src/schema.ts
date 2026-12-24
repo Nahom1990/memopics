@@ -635,6 +635,16 @@ export const projects = pgTable(
     staffLockAt: timestamp("staff_lock_at", { withTimezone: true }),
     autoFill: boolean("auto_fill").default(true).notNull(),
     orderLockId: uuid("order_lock_id"),
+    duplicateState: text("duplicate_state").default("ready").notNull(),
+    duplicateProgress: integer("duplicate_progress").default(0).notNull(),
+    duplicateTotal: integer("duplicate_total").default(0).notNull(),
+    duplicateError: text("duplicate_error"),
+    duplicateSourceProjectId: uuid("duplicate_source_project_id").references(
+      (): AnyPgColumn => projects.id,
+      { onDelete: "set null" },
+    ),
+    duplicateStartedAt: timestamp("duplicate_started_at", { withTimezone: true }),
+    duplicateFinishedAt: timestamp("duplicate_finished_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -1158,6 +1168,67 @@ export const orderPaymentReports = pgTable(
   ],
 );
 
+export const orderConsents = pgTable("order_consents", {
+  id: id(),
+  orderId: uuid("order_id")
+    .notNull()
+    .unique()
+    .references(() => orders.id, { onDelete: "restrict" }),
+  textVersion: text("text_version").notNull(),
+  privacyPageVersion: text("privacy_page_version").notNull(),
+  consentText: text("consent_text").notNull(),
+  ipHash: text("ip_hash"),
+  userAgentSummary: text("user_agent_summary").default("").notNull(),
+  shownAt: timestamp("shown_at", { withTimezone: true }).notNull(),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const orderInternalNotes = pgTable("order_internal_notes", {
+  id: id(),
+  orderId: uuid("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "restrict" }),
+  authorUserId: uuid("author_user_id").references(() => users.id, { onDelete: "set null" }),
+  body: text("body").notNull(),
+  createdAt: createdAt(),
+});
+export const orderProductionCopies = pgTable("order_production_copies", {
+  id: id(),
+  orderId: uuid("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "restrict" }),
+  revision: integer("revision").default(1).notNull(),
+  status: text("status").default("active").notNull(),
+  document: jsonb("document").$type<Record<string, unknown>>().notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+});
+export const orderProductionCopyRevisions = pgTable("order_production_copy_revisions", {
+  id: id(),
+  copyId: uuid("copy_id")
+    .notNull()
+    .references(() => orderProductionCopies.id, { onDelete: "restrict" }),
+  revision: integer("revision").notNull(),
+  document: jsonb("document").$type<Record<string, unknown>>().notNull(),
+  actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+  note: text("note").default("").notNull(),
+  createdAt: createdAt(),
+});
+export const orderRenderOutputs = pgTable("order_render_outputs", {
+  id: id(),
+  orderId: uuid("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  format: text("format").default("print_pdf").notNull(),
+  status: text("status").default("pending").notNull(),
+  objectKey: text("object_key"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
 export const auditLog = pgTable(
   "audit_log",
   {
@@ -1218,6 +1289,11 @@ export const schema = {
   orderStatusEvents,
   orderPayments,
   orderPaymentReports,
+  orderConsents,
+  orderInternalNotes,
+  orderProductionCopies,
+  orderProductionCopyRevisions,
+  orderRenderOutputs,
   auditLog,
 };
 
@@ -1244,6 +1320,7 @@ export type OrderSnapshot = typeof orderSnapshots.$inferSelect;
 export type OrderStatusEvent = typeof orderStatusEvents.$inferSelect;
 export type OrderPayment = typeof orderPayments.$inferSelect;
 export type OrderPaymentReport = typeof orderPaymentReports.$inferSelect;
+export type OrderConsent = typeof orderConsents.$inferSelect;
 export type ProjectActivity = typeof projectActivity.$inferSelect;
 export type ProjectShareLink = typeof projectShareLinks.$inferSelect;
 export type ProductEvent = typeof productEvents.$inferSelect;

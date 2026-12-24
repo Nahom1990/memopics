@@ -27,7 +27,16 @@ export function useCopy(namespace: string) {
   const copy = useMemo(() => (messages[namespace] ?? {}) as CopyNamespace, [messages, namespace]);
   return useCallback(
     (key: string, values?: Record<string, string | number>) => {
-      let text = copy[key] ?? key;
+      let raw: unknown = copy[key];
+      if (raw === undefined) {
+        raw = key.split(".").reduce<unknown>((node, part) => {
+          if (node && typeof node === "object" && part in (node as Record<string, unknown>)) {
+            return (node as Record<string, unknown>)[part];
+          }
+          return undefined;
+        }, copy);
+      }
+      let text = typeof raw === "string" ? raw : key;
       if (values) {
         text = text.replace(
           /\{(\w+),\s*plural,\s*one\s*\{([^}]*)\}\s*other\s*\{([^}]*)\}\}/g,

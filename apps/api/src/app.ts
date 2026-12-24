@@ -42,6 +42,7 @@ import { syncPrintSettings } from "./lib/print-settings";
 export interface BuildAppOptions {
   logger?: FastifyServerOptions["logger"];
   db?: Database | null;
+  rateLimitMax?: number;
 }
 
 export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyInstance> {
@@ -106,7 +107,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   await app.register(rateLimit, {
     global: true,
-    max: env.RATE_LIMIT_MAX,
+    max: options.rateLimitMax ?? env.RATE_LIMIT_MAX,
     timeWindow: "1 minute",
     keyGenerator: (request) => request.ip,
   });

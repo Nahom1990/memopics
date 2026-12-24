@@ -3662,6 +3662,19 @@ export interface paths {
                 orderLocked: boolean;
                 /** @default null */
                 orderCode: string | null;
+                /**
+                 * @default ready
+                 * @enum {string}
+                 */
+                duplicateState: "ready" | "duplicating" | "failed";
+                /** @default 0 */
+                duplicateProgress: number;
+                /** @default 0 */
+                duplicateTotal: number;
+                /** @default null */
+                duplicateError: string | null;
+                /** @default null */
+                duplicateSourceProjectId: string | null;
               }[];
             };
           };
@@ -4081,6 +4094,19 @@ export interface paths {
               orderLocked: boolean;
               /** @default null */
               orderCode: string | null;
+              /**
+               * @default ready
+               * @enum {string}
+               */
+              duplicateState: "ready" | "duplicating" | "failed";
+              /** @default 0 */
+              duplicateProgress: number;
+              /** @default 0 */
+              duplicateTotal: number;
+              /** @default null */
+              duplicateError: string | null;
+              /** @default null */
+              duplicateSourceProjectId: string | null;
               photos: {
                 id: string;
                 /** @enum {string} */
@@ -4533,6 +4559,19 @@ export interface paths {
               orderLocked: boolean;
               /** @default null */
               orderCode: string | null;
+              /**
+               * @default ready
+               * @enum {string}
+               */
+              duplicateState: "ready" | "duplicating" | "failed";
+              /** @default 0 */
+              duplicateProgress: number;
+              /** @default 0 */
+              duplicateTotal: number;
+              /** @default null */
+              duplicateError: string | null;
+              /** @default null */
+              duplicateSourceProjectId: string | null;
               photos: {
                 id: string;
                 /** @enum {string} */
@@ -5359,6 +5398,19 @@ export interface paths {
               orderLocked: boolean;
               /** @default null */
               orderCode: string | null;
+              /**
+               * @default ready
+               * @enum {string}
+               */
+              duplicateState: "ready" | "duplicating" | "failed";
+              /** @default 0 */
+              duplicateProgress: number;
+              /** @default 0 */
+              duplicateTotal: number;
+              /** @default null */
+              duplicateError: string | null;
+              /** @default null */
+              duplicateSourceProjectId: string | null;
               photos: {
                 id: string;
                 /** @enum {string} */
@@ -6622,6 +6674,19 @@ export interface paths {
                 orderLocked: boolean;
                 /** @default null */
                 orderCode: string | null;
+                /**
+                 * @default ready
+                 * @enum {string}
+                 */
+                duplicateState: "ready" | "duplicating" | "failed";
+                /** @default 0 */
+                duplicateProgress: number;
+                /** @default 0 */
+                duplicateTotal: number;
+                /** @default null */
+                duplicateError: string | null;
+                /** @default null */
+                duplicateSourceProjectId: string | null;
                 photos: {
                   id: string;
                   /** @enum {string} */
@@ -7866,7 +7931,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Duplicate a project (including an ordered book) to make changes */
+    /** Duplicate a project into an isolated copy (including ordered books) */
     post: {
       parameters: {
         query?: never;
@@ -7920,6 +7985,486 @@ export interface paths {
               orderLocked: boolean;
               /** @default null */
               orderCode: string | null;
+              /**
+               * @default ready
+               * @enum {string}
+               */
+              duplicateState: "ready" | "duplicating" | "failed";
+              /** @default 0 */
+              duplicateProgress: number;
+              /** @default 0 */
+              duplicateTotal: number;
+              /** @default null */
+              duplicateError: string | null;
+              /** @default null */
+              duplicateSourceProjectId: string | null;
+              photos: {
+                id: string;
+                /** @enum {string} */
+                state: "uploading" | "processing" | "ready" | "warning" | "failed";
+                filename: string;
+                width: number | null;
+                height: number | null;
+                warnings: {
+                  code: string;
+                  message: string;
+                }[];
+                failureReason: string | null;
+                thumbUrl: string | null;
+                previewUrl: string | null;
+                createdAt: string;
+                capturedAt: string | null;
+                /** @default null */
+                blurScore: number | null;
+                dpi: {
+                  [key: string]: unknown;
+                };
+              }[];
+              /** @default false */
+              staffMode: boolean;
+              /** @default null */
+              lastStaffEdit: {
+                email: string;
+                role: string;
+                at: string;
+                summary: string;
+              } | null;
+              /** @default [] */
+              activity: {
+                id: string;
+                type: string;
+                summary: string;
+                actorEmail: string | null;
+                actorRole: string | null;
+                createdAt: string;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        423: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/projects/{id}/duplicate/retry": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Retry a failed project duplication */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              id: string;
+              title: string;
+              /** @enum {string} */
+              status: "draft" | "archived";
+              template: {
+                id: string;
+                slug: string;
+                name: string;
+                coverImageUrl: string;
+              } | null;
+              productConfig: {
+                size: string;
+                /** @enum {string} */
+                binding: "layflat" | "hardcover" | "wireo";
+                /** @enum {string} */
+                cover: "softcover" | "photo-wrap" | "linen";
+                pageCount: number;
+              } | null;
+              photoCount: number;
+              readyCount: number;
+              warningCount: number;
+              failedCount: number;
+              lastEditedAt: string;
+              createdAt: string;
+              thumbnailUrl: string | null;
+              /** @default true */
+              autoFill: boolean;
+              /** @default null */
+              ownerEmail: string | null;
+              /** @default false */
+              staffLocked: boolean;
+              /** @default false */
+              orderLocked: boolean;
+              /** @default null */
+              orderCode: string | null;
+              /**
+               * @default ready
+               * @enum {string}
+               */
+              duplicateState: "ready" | "duplicating" | "failed";
+              /** @default 0 */
+              duplicateProgress: number;
+              /** @default 0 */
+              duplicateTotal: number;
+              /** @default null */
+              duplicateError: string | null;
+              /** @default null */
+              duplicateSourceProjectId: string | null;
               photos: {
                 id: string;
                 /** @enum {string} */
@@ -12355,6 +12900,12 @@ export interface paths {
               defaultPhoneCountry: string;
               maxCopies: number;
               orderPrefix: string;
+              consent: {
+                textVersion: string;
+                privacyPageVersion: string;
+                consentText: string;
+                privacyUrl: string;
+              };
               /** @default null */
               lastContact: {
                 fullName: string;
@@ -13158,8 +13709,10 @@ export interface paths {
               /** @enum {string} */
               deliveryPreference: "pickup" | "delivery";
             };
-            /** @enum {boolean} */
-            privacyConsent: true;
+            privacyConsent: {
+              textVersion: string;
+              privacyVersion: string;
+            };
           };
         };
       };
@@ -51786,7 +52339,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Internal admin order list */
+    /** Internal staff order list (admins see full data; designers see production fields only) */
     get: {
       parameters: {
         query?: {
@@ -51797,6 +52350,15 @@ export interface paths {
             | "ready"
             | "completed"
             | "cancelled";
+          paymentState?: "unpaid" | "partially_paid" | "paid";
+          q?: string;
+          from?: string;
+          to?: string;
+          binding?: string;
+          size?: string;
+          reportedPayment?: "true" | "false";
+          sort?: "newest" | "oldest" | "total_desc" | "total_asc" | "updated";
+          cursor?: string;
           limit?: number;
         };
         header?: never;
@@ -51812,39 +52374,49 @@ export interface paths {
           };
           content: {
             "application/json": {
-              items: {
-                id: string;
-                code: string;
-                projectId: string | null;
-                projectTitle: string;
-                thumbnailUrl: string | null;
-                /** @enum {string} */
-                status:
-                  | "awaiting_payment"
-                  | "payment_received"
-                  | "in_progress"
-                  | "ready"
-                  | "completed"
-                  | "cancelled";
-                productionStage: string | null;
-                createdAt: string;
-                updatedAt: string;
-                currency: string;
-                totalMinor: number;
-                copies: number;
-                paymentSummary: {
-                  totalMinor: number;
-                  depositMinor: number;
-                  balanceMinor: number;
-                  paidMinor: number;
-                  refundedMinor: number;
-                  netPaidMinor: number;
-                  amountDueNowMinor: number;
-                  /** @enum {string} */
-                  paymentState: "unpaid" | "partially_paid" | "paid";
-                  canStartProduction: boolean;
-                };
-              }[];
+              items: (
+                | {
+                    id: string;
+                    code: string;
+                    projectId: string | null;
+                    projectTitle: string;
+                    thumbnailUrl: string | null;
+                    /** @enum {string} */
+                    status:
+                      | "awaiting_payment"
+                      | "payment_received"
+                      | "in_progress"
+                      | "ready"
+                      | "completed"
+                      | "cancelled";
+                    productionStage: string | null;
+                    createdAt: string;
+                    updatedAt: string;
+                    currency: string;
+                    totalMinor: number;
+                    copies: number;
+                    paymentSummary: {
+                      totalMinor: number;
+                      depositMinor: number;
+                      balanceMinor: number;
+                      paidMinor: number;
+                      refundedMinor: number;
+                      netPaidMinor: number;
+                      amountDueNowMinor: number;
+                      /** @enum {string} */
+                      paymentState: "unpaid" | "partially_paid" | "paid";
+                      canStartProduction: boolean;
+                    };
+                  }
+                | {
+                    [key: string]: unknown;
+                  }
+              )[];
+              nextCursor?: string | null;
+              total?: number;
+              counts?: {
+                [key: string]: number;
+              };
             };
           };
         };
@@ -52198,6 +52770,434 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/admin/orders/dashboard": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Order operations dashboard counts and attention lists */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": unknown;
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        423: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/orders/export.csv": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Export filtered orders as CSV (admin only; phone/email audited) */
+    get: {
+      parameters: {
+        query?: {
+          status?:
+            | "awaiting_payment"
+            | "payment_received"
+            | "in_progress"
+            | "ready"
+            | "completed"
+            | "cancelled";
+          paymentState?: "unpaid" | "partially_paid" | "paid";
+          q?: string;
+          from?: string;
+          to?: string;
+          binding?: string;
+          size?: string;
+          reportedPayment?: "true" | "false";
+          sort?: "newest" | "oldest" | "total_desc" | "total_asc" | "updated";
+          cursor?: string;
+          limit?: number;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/admin/orders/{id}": {
     parameters: {
       query?: never;
@@ -52205,7 +53205,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Internal admin order detail including payment and customer contact data */
+    /** Order detail with role-based redaction */
     get: {
       parameters: {
         query?: never;
@@ -52224,184 +53224,216 @@ export interface paths {
           };
           content: {
             "application/json": {
-              order: {
-                id: string;
-                code: string;
-                projectId: string | null;
-                projectTitle: string;
-                thumbnailUrl: string | null;
-                /** @enum {string} */
-                status:
-                  | "awaiting_payment"
-                  | "payment_received"
-                  | "in_progress"
-                  | "ready"
-                  | "completed"
-                  | "cancelled";
-                productionStage: string | null;
-                createdAt: string;
-                updatedAt: string;
-                currency: string;
-                totalMinor: number;
-                copies: number;
-                paymentSummary: {
-                  totalMinor: number;
-                  depositMinor: number;
-                  balanceMinor: number;
-                  paidMinor: number;
-                  refundedMinor: number;
-                  netPaidMinor: number;
-                  amountDueNowMinor: number;
-                  /** @enum {string} */
-                  paymentState: "unpaid" | "partially_paid" | "paid";
-                  canStartProduction: boolean;
-                };
-                revision: number;
-                priceListVersionId: string | null;
-                priceListVersion: number;
-                depositPercent: number;
-                balancePercent: number;
-                subtotalMinor: number;
-                roundingMinor: number;
-                depositMinor: number;
-                balanceMinor: number;
-                quoteLines: {
-                  /** @enum {string} */
-                  code: "paper" | "binding" | "cover" | "premium_board" | "extra";
-                  key: string;
-                  label: string;
-                  quantity: number;
-                  unitMinor: number;
-                  amountMinor: number;
-                  basis: string;
-                }[];
-                selections: {
-                  paperKey: string;
-                  bindingVariantKey: string;
-                  coverVariantKey: string;
-                  premiumBoard: boolean;
-                  extras: string[];
-                  copies: number;
-                };
-                acknowledgedWarnings: {
-                  id: string;
-                  code: string;
-                  message: string;
-                }[];
-                contact: {
-                  fullName: string;
-                  phone: string;
-                  email: string | null;
-                  note: string;
-                  /** @enum {string} */
-                  deliveryPreference: "pickup" | "delivery";
-                };
-                timeline: {
-                  id: string;
-                  /** @enum {string} */
-                  status:
-                    | "awaiting_payment"
-                    | "payment_received"
-                    | "in_progress"
-                    | "ready"
-                    | "completed"
-                    | "cancelled";
-                  createdAt: string;
-                  message: string | null;
-                  productionStage: string | null;
-                }[];
-                bankAccounts: {
-                  id: string;
-                  bankName: string;
-                  accountName: string;
-                  accountNumber: string;
-                  branch: string;
-                  instructions: string;
-                  active: boolean;
-                  sortOrder: number;
-                }[];
-                pendingPaymentReport: boolean;
-                preview: {
-                  document: {
-                    [key: string]: unknown;
-                  };
-                  revision: number;
-                  photos: {
+              order:
+                | {
                     id: string;
-                    url: string;
-                  }[];
-                } | null;
-                payments: {
-                  id: string;
-                  /** @enum {string} */
-                  kind: "payment" | "refund";
-                  amountMinor: number;
-                  bankName: string | null;
-                  bankAccountId: string | null;
-                  reference: string | null;
-                  transactionId: string | null;
-                  receivedAt: string;
-                  note: string;
-                  recordedBy: string | null;
-                  voidedAt: string | null;
-                  voidReason: string | null;
-                  createdAt: string;
-                }[];
-                paymentReports: {
-                  id: string;
-                  bankName: string;
-                  reference: string;
-                  status: string;
-                  createdAt: string;
-                }[];
-                events: {
-                  id: string;
-                  fromStatus:
-                    | (
+                    code: string;
+                    projectId: string | null;
+                    projectTitle: string;
+                    thumbnailUrl: string | null;
+                    /** @enum {string} */
+                    status:
+                      | "awaiting_payment"
+                      | "payment_received"
+                      | "in_progress"
+                      | "ready"
+                      | "completed"
+                      | "cancelled";
+                    productionStage: string | null;
+                    createdAt: string;
+                    updatedAt: string;
+                    currency: string;
+                    totalMinor: number;
+                    copies: number;
+                    paymentSummary: {
+                      totalMinor: number;
+                      depositMinor: number;
+                      balanceMinor: number;
+                      paidMinor: number;
+                      refundedMinor: number;
+                      netPaidMinor: number;
+                      amountDueNowMinor: number;
+                      /** @enum {string} */
+                      paymentState: "unpaid" | "partially_paid" | "paid";
+                      canStartProduction: boolean;
+                    };
+                    revision: number;
+                    priceListVersionId: string | null;
+                    priceListVersion: number;
+                    depositPercent: number;
+                    balancePercent: number;
+                    subtotalMinor: number;
+                    roundingMinor: number;
+                    depositMinor: number;
+                    balanceMinor: number;
+                    quoteLines: {
+                      /** @enum {string} */
+                      code: "paper" | "binding" | "cover" | "premium_board" | "extra";
+                      key: string;
+                      label: string;
+                      quantity: number;
+                      unitMinor: number;
+                      amountMinor: number;
+                      basis: string;
+                    }[];
+                    selections: {
+                      paperKey: string;
+                      bindingVariantKey: string;
+                      coverVariantKey: string;
+                      premiumBoard: boolean;
+                      extras: string[];
+                      copies: number;
+                    };
+                    acknowledgedWarnings: {
+                      id: string;
+                      code: string;
+                      message: string;
+                    }[];
+                    contact: {
+                      fullName: string;
+                      phone: string;
+                      email: string | null;
+                      note: string;
+                      /** @enum {string} */
+                      deliveryPreference: "pickup" | "delivery";
+                    };
+                    timeline: {
+                      id: string;
+                      /** @enum {string} */
+                      status:
+                        | "awaiting_payment"
+                        | "payment_received"
+                        | "in_progress"
+                        | "ready"
+                        | "completed"
+                        | "cancelled";
+                      createdAt: string;
+                      message: string | null;
+                      productionStage: string | null;
+                    }[];
+                    bankAccounts: {
+                      id: string;
+                      bankName: string;
+                      accountName: string;
+                      accountNumber: string;
+                      branch: string;
+                      instructions: string;
+                      active: boolean;
+                      sortOrder: number;
+                    }[];
+                    pendingPaymentReport: boolean;
+                    preview: {
+                      document: {
+                        [key: string]: unknown;
+                      };
+                      revision: number;
+                      photos: {
+                        id: string;
+                        url: string;
+                      }[];
+                    } | null;
+                    payments: {
+                      id: string;
+                      /** @enum {string} */
+                      kind: "payment" | "refund";
+                      amountMinor: number;
+                      bankName: string | null;
+                      bankAccountId: string | null;
+                      reference: string | null;
+                      transactionId: string | null;
+                      receivedAt: string;
+                      note: string;
+                      recordedBy: string | null;
+                      voidedAt: string | null;
+                      voidReason: string | null;
+                      createdAt: string;
+                    }[];
+                    paymentReports: {
+                      id: string;
+                      bankName: string;
+                      reference: string;
+                      status: string;
+                      createdAt: string;
+                    }[];
+                    events: {
+                      id: string;
+                      fromStatus:
+                        | (
+                            | "awaiting_payment"
+                            | "payment_received"
+                            | "in_progress"
+                            | "ready"
+                            | "completed"
+                            | "cancelled"
+                          )
+                        | null;
+                      /** @enum {string} */
+                      toStatus:
+                        | "awaiting_payment"
+                        | "payment_received"
+                        | "in_progress"
+                        | "ready"
+                        | "completed"
+                        | "cancelled";
+                      /** @enum {string} */
+                      actorType: "customer" | "admin" | "system";
+                      note: string | null;
+                      customerMessage: string | null;
+                      productionStage: string | null;
+                      createdAt: string;
+                    }[];
+                    statusMeta: {
+                      allowedTransitions: (
                         | "awaiting_payment"
                         | "payment_received"
                         | "in_progress"
                         | "ready"
                         | "completed"
                         | "cancelled"
-                      )
-                    | null;
-                  /** @enum {string} */
-                  toStatus:
-                    | "awaiting_payment"
-                    | "payment_received"
-                    | "in_progress"
-                    | "ready"
-                    | "completed"
-                    | "cancelled";
-                  /** @enum {string} */
-                  actorType: "customer" | "admin" | "system";
-                  note: string | null;
-                  customerMessage: string | null;
-                  productionStage: string | null;
-                  createdAt: string;
-                }[];
-                statusMeta: {
-                  allowedTransitions: (
-                    | "awaiting_payment"
-                    | "payment_received"
-                    | "in_progress"
-                    | "ready"
-                    | "completed"
-                    | "cancelled"
-                  )[];
-                  canMoveToInProgress: boolean;
-                };
-                snapshotMeta?: {
-                  photoCount: number;
-                  createdAt: string;
-                } | null;
-                audit: {
-                  id: string;
-                  action: string;
-                  createdAt: string;
-                }[];
-              };
+                      )[];
+                      canMoveToInProgress: boolean;
+                    };
+                    snapshotMeta?: {
+                      photoCount: number;
+                      createdAt: string;
+                    } | null;
+                    audit: {
+                      id: string;
+                      action: string;
+                      createdAt: string;
+                    }[];
+                    internalNotes?: {
+                      id: string;
+                      body: string;
+                      authorUserId: string | null;
+                      createdAt: string;
+                    }[];
+                    productionCopy?: {
+                      [key: string]: unknown;
+                    } | null;
+                    renderOutputs?: {
+                      [key: string]: unknown;
+                    }[];
+                    erasure?: {
+                      erased: boolean;
+                      erasedAt: string | null;
+                    };
+                    item?: {
+                      [key: string]: unknown;
+                    };
+                    consent: {
+                      textVersion: string;
+                      privacyPageVersion: string;
+                      consentText: string;
+                      shownAt: string;
+                      recordedAt: string;
+                      userAgentSummary: string;
+                      ipHash: string | null;
+                    } | null;
+                  }
+                | {
+                    [key: string]: unknown;
+                  };
             };
           };
         };
@@ -52768,7 +53800,7 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
-    /** Change order status with optimistic revision check */
+    /** Change order status with optimistic revision check and role rules */
     patch: {
       parameters: {
         query?: never;
@@ -52807,183 +53839,599 @@ export interface paths {
           };
           content: {
             "application/json": {
-              order: {
-                id: string;
-                code: string;
-                projectId: string | null;
-                projectTitle: string;
-                thumbnailUrl: string | null;
-                /** @enum {string} */
-                status:
-                  | "awaiting_payment"
-                  | "payment_received"
-                  | "in_progress"
-                  | "ready"
-                  | "completed"
-                  | "cancelled";
-                productionStage: string | null;
-                createdAt: string;
-                updatedAt: string;
-                currency: string;
-                totalMinor: number;
-                copies: number;
-                paymentSummary: {
-                  totalMinor: number;
-                  depositMinor: number;
-                  balanceMinor: number;
-                  paidMinor: number;
-                  refundedMinor: number;
-                  netPaidMinor: number;
-                  amountDueNowMinor: number;
-                  /** @enum {string} */
-                  paymentState: "unpaid" | "partially_paid" | "paid";
-                  canStartProduction: boolean;
-                };
-                revision: number;
-                priceListVersionId: string | null;
-                priceListVersion: number;
-                depositPercent: number;
-                balancePercent: number;
-                subtotalMinor: number;
-                roundingMinor: number;
-                depositMinor: number;
-                balanceMinor: number;
-                quoteLines: {
-                  /** @enum {string} */
-                  code: "paper" | "binding" | "cover" | "premium_board" | "extra";
-                  key: string;
-                  label: string;
-                  quantity: number;
-                  unitMinor: number;
-                  amountMinor: number;
-                  basis: string;
-                }[];
-                selections: {
-                  paperKey: string;
-                  bindingVariantKey: string;
-                  coverVariantKey: string;
-                  premiumBoard: boolean;
-                  extras: string[];
-                  copies: number;
-                };
-                acknowledgedWarnings: {
-                  id: string;
-                  code: string;
-                  message: string;
-                }[];
-                contact: {
-                  fullName: string;
-                  phone: string;
-                  email: string | null;
-                  note: string;
-                  /** @enum {string} */
-                  deliveryPreference: "pickup" | "delivery";
-                };
-                timeline: {
-                  id: string;
-                  /** @enum {string} */
-                  status:
-                    | "awaiting_payment"
-                    | "payment_received"
-                    | "in_progress"
-                    | "ready"
-                    | "completed"
-                    | "cancelled";
-                  createdAt: string;
-                  message: string | null;
-                  productionStage: string | null;
-                }[];
-                bankAccounts: {
-                  id: string;
-                  bankName: string;
-                  accountName: string;
-                  accountNumber: string;
-                  branch: string;
-                  instructions: string;
-                  active: boolean;
-                  sortOrder: number;
-                }[];
-                pendingPaymentReport: boolean;
-                preview: {
-                  document: {
-                    [key: string]: unknown;
-                  };
-                  revision: number;
-                  photos: {
+              order:
+                | {
                     id: string;
-                    url: string;
-                  }[];
-                } | null;
-                payments: {
-                  id: string;
-                  /** @enum {string} */
-                  kind: "payment" | "refund";
-                  amountMinor: number;
-                  bankName: string | null;
-                  bankAccountId: string | null;
-                  reference: string | null;
-                  transactionId: string | null;
-                  receivedAt: string;
-                  note: string;
-                  recordedBy: string | null;
-                  voidedAt: string | null;
-                  voidReason: string | null;
-                  createdAt: string;
-                }[];
-                paymentReports: {
-                  id: string;
-                  bankName: string;
-                  reference: string;
-                  status: string;
-                  createdAt: string;
-                }[];
-                events: {
-                  id: string;
-                  fromStatus:
-                    | (
+                    code: string;
+                    projectId: string | null;
+                    projectTitle: string;
+                    thumbnailUrl: string | null;
+                    /** @enum {string} */
+                    status:
+                      | "awaiting_payment"
+                      | "payment_received"
+                      | "in_progress"
+                      | "ready"
+                      | "completed"
+                      | "cancelled";
+                    productionStage: string | null;
+                    createdAt: string;
+                    updatedAt: string;
+                    currency: string;
+                    totalMinor: number;
+                    copies: number;
+                    paymentSummary: {
+                      totalMinor: number;
+                      depositMinor: number;
+                      balanceMinor: number;
+                      paidMinor: number;
+                      refundedMinor: number;
+                      netPaidMinor: number;
+                      amountDueNowMinor: number;
+                      /** @enum {string} */
+                      paymentState: "unpaid" | "partially_paid" | "paid";
+                      canStartProduction: boolean;
+                    };
+                    revision: number;
+                    priceListVersionId: string | null;
+                    priceListVersion: number;
+                    depositPercent: number;
+                    balancePercent: number;
+                    subtotalMinor: number;
+                    roundingMinor: number;
+                    depositMinor: number;
+                    balanceMinor: number;
+                    quoteLines: {
+                      /** @enum {string} */
+                      code: "paper" | "binding" | "cover" | "premium_board" | "extra";
+                      key: string;
+                      label: string;
+                      quantity: number;
+                      unitMinor: number;
+                      amountMinor: number;
+                      basis: string;
+                    }[];
+                    selections: {
+                      paperKey: string;
+                      bindingVariantKey: string;
+                      coverVariantKey: string;
+                      premiumBoard: boolean;
+                      extras: string[];
+                      copies: number;
+                    };
+                    acknowledgedWarnings: {
+                      id: string;
+                      code: string;
+                      message: string;
+                    }[];
+                    contact: {
+                      fullName: string;
+                      phone: string;
+                      email: string | null;
+                      note: string;
+                      /** @enum {string} */
+                      deliveryPreference: "pickup" | "delivery";
+                    };
+                    timeline: {
+                      id: string;
+                      /** @enum {string} */
+                      status:
+                        | "awaiting_payment"
+                        | "payment_received"
+                        | "in_progress"
+                        | "ready"
+                        | "completed"
+                        | "cancelled";
+                      createdAt: string;
+                      message: string | null;
+                      productionStage: string | null;
+                    }[];
+                    bankAccounts: {
+                      id: string;
+                      bankName: string;
+                      accountName: string;
+                      accountNumber: string;
+                      branch: string;
+                      instructions: string;
+                      active: boolean;
+                      sortOrder: number;
+                    }[];
+                    pendingPaymentReport: boolean;
+                    preview: {
+                      document: {
+                        [key: string]: unknown;
+                      };
+                      revision: number;
+                      photos: {
+                        id: string;
+                        url: string;
+                      }[];
+                    } | null;
+                    payments: {
+                      id: string;
+                      /** @enum {string} */
+                      kind: "payment" | "refund";
+                      amountMinor: number;
+                      bankName: string | null;
+                      bankAccountId: string | null;
+                      reference: string | null;
+                      transactionId: string | null;
+                      receivedAt: string;
+                      note: string;
+                      recordedBy: string | null;
+                      voidedAt: string | null;
+                      voidReason: string | null;
+                      createdAt: string;
+                    }[];
+                    paymentReports: {
+                      id: string;
+                      bankName: string;
+                      reference: string;
+                      status: string;
+                      createdAt: string;
+                    }[];
+                    events: {
+                      id: string;
+                      fromStatus:
+                        | (
+                            | "awaiting_payment"
+                            | "payment_received"
+                            | "in_progress"
+                            | "ready"
+                            | "completed"
+                            | "cancelled"
+                          )
+                        | null;
+                      /** @enum {string} */
+                      toStatus:
+                        | "awaiting_payment"
+                        | "payment_received"
+                        | "in_progress"
+                        | "ready"
+                        | "completed"
+                        | "cancelled";
+                      /** @enum {string} */
+                      actorType: "customer" | "admin" | "system";
+                      note: string | null;
+                      customerMessage: string | null;
+                      productionStage: string | null;
+                      createdAt: string;
+                    }[];
+                    statusMeta: {
+                      allowedTransitions: (
                         | "awaiting_payment"
                         | "payment_received"
                         | "in_progress"
                         | "ready"
                         | "completed"
                         | "cancelled"
-                      )
-                    | null;
-                  /** @enum {string} */
-                  toStatus:
-                    | "awaiting_payment"
-                    | "payment_received"
-                    | "in_progress"
-                    | "ready"
-                    | "completed"
-                    | "cancelled";
-                  /** @enum {string} */
-                  actorType: "customer" | "admin" | "system";
-                  note: string | null;
-                  customerMessage: string | null;
-                  productionStage: string | null;
-                  createdAt: string;
-                }[];
-                statusMeta: {
-                  allowedTransitions: (
-                    | "awaiting_payment"
-                    | "payment_received"
-                    | "in_progress"
-                    | "ready"
-                    | "completed"
-                    | "cancelled"
-                  )[];
-                  canMoveToInProgress: boolean;
-                };
-                snapshotMeta?: {
-                  photoCount: number;
-                  createdAt: string;
-                } | null;
-                audit: {
-                  id: string;
-                  action: string;
-                  createdAt: string;
-                }[];
+                      )[];
+                      canMoveToInProgress: boolean;
+                    };
+                    snapshotMeta?: {
+                      photoCount: number;
+                      createdAt: string;
+                    } | null;
+                    audit: {
+                      id: string;
+                      action: string;
+                      createdAt: string;
+                    }[];
+                    internalNotes?: {
+                      id: string;
+                      body: string;
+                      authorUserId: string | null;
+                      createdAt: string;
+                    }[];
+                    productionCopy?: {
+                      [key: string]: unknown;
+                    } | null;
+                    renderOutputs?: {
+                      [key: string]: unknown;
+                    }[];
+                    erasure?: {
+                      erased: boolean;
+                      erasedAt: string | null;
+                    };
+                    item?: {
+                      [key: string]: unknown;
+                    };
+                    consent: {
+                      textVersion: string;
+                      privacyPageVersion: string;
+                      consentText: string;
+                      shownAt: string;
+                      recordedAt: string;
+                      userAgentSummary: string;
+                      ipHash: string | null;
+                    } | null;
+                  }
+                | {
+                    [key: string]: unknown;
+                  };
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        423: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+      };
+    };
+    trace?: never;
+  };
+  "/v1/admin/orders/{id}/notes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Append an internal staff-only note to an order */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            body: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              note: {
+                [key: string]: unknown;
               };
             };
           };
@@ -53330,6 +54778,1894 @@ export interface paths {
         };
       };
     };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/orders/{id}/erasure": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Step-up erasure of customer contact personal data on an order record */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            /** @enum {boolean} */
+            confirm: true;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              /** @enum {boolean} */
+              erased: true;
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        423: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/orders/{id}/production-copy": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read production copy and customer final version for comparison */
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": unknown;
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        423: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+      };
+    };
+    /** Save a new production copy revision (never touches the customer snapshot) */
+    put: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            document: {
+              [key: string]: unknown;
+            };
+            revision: number;
+            note?: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": unknown;
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        423: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+      };
+    };
+    /** Create an isolated production copy from customer's final version */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        201: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": unknown;
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        423: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/admin/orders/{id}/production-copy/reset": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Archive the current production copy and recreate from customer's final version */
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            reason: string;
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": unknown;
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        422: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        423: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              type: string;
+              title: string;
+              status: number;
+              detail: string;
+              instance: string;
+              requestId: string;
+              errors?: {
+                path: string;
+                message: string;
+              }[];
+              code?: string;
+              currentRevision?: number;
+              priceListVersionId?: string;
+              priceListVersion?: number;
+              quote?: unknown;
+              currency?: string;
+              blockers?: unknown[];
+              warnings?: unknown[];
+              summary?: unknown;
+              issues?: unknown[];
+              refundableMinor?: number;
+              paymentSummary?: unknown;
+              projectId?: string;
+              retryAfterSeconds?: number;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/v1/admin/orders/{id}/payments": {

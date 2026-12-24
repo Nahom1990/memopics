@@ -58,6 +58,11 @@ export interface ProjectSummary {
   staffLocked: boolean;
   orderLocked?: boolean;
   orderCode?: string | null;
+  duplicateState?: "ready" | "duplicating" | "failed";
+  duplicateProgress?: number;
+  duplicateTotal?: number;
+  duplicateError?: string | null;
+  duplicateSourceProjectId?: string | null;
 }
 
 export interface ProjectDetail extends ProjectSummary {
@@ -460,6 +465,15 @@ export async function fetchProjectPhotos(projectId: string): Promise<ProjectPhot
     throw new Error(problemMessage(error, "We could not load the photos."));
   }
   return data.items as ProjectPhoto[];
+}
+
+export async function retryProjectDuplication(projectId: string): Promise<void> {
+  const { error, response } = await browserApi.POST("/v1/projects/{id}/duplicate/retry", {
+    params: { path: { id: projectId } },
+  });
+  if (!response.ok) {
+    throw new Error(problemMessage(error, "We could not retry duplicating this project."));
+  }
 }
 
 export async function deleteProject(projectId: string): Promise<void> {

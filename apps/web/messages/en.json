@@ -259,7 +259,14 @@
     "photoCount": "{count, plural, one {# photo} other {# photos}}",
     "readyCount": "{count} ready",
     "draft": "Draft",
-    "deleteLabel": "Delete {title}"
+    "deleteLabel": "Delete {title}",
+    "duplicating": "Duplicating…",
+    "duplicatingProgress": "Copying photos ({done} of {total})",
+    "duplicatingHint": "Your original project is untouched. This copy becomes editable when its photos are ready.",
+    "duplicateFailed": "Duplication failed",
+    "duplicateFailedHint": "No photos were left broken. Retry copying this project.",
+    "retryDuplicate": "Retry duplicate",
+    "deletingDuplicate": "Retrying…"
   },
   "upload": {
     "eyebrow": "Add your photos",
@@ -989,10 +996,9 @@
       "email": "Email (optional)",
       "emailHint": "We will email confirmation and status updates if you add one.",
       "note": "Note for the studio (optional)",
-      "delivery": "Delivery preference",
+      "delivery": "Delivery",
       "pickup": "Pick up",
       "pickupHint": "Collect from the studio. We will confirm the address.",
-      "delivery": "Delivery",
       "deliveryHint": "We will call you to arrange this.",
       "consent": "I agree to the privacy policy and to Luma using these details to fulfil this order.",
       "privacy": "Privacy policy",
@@ -1008,7 +1014,9 @@
       "error": "We could not place your order. Please try again.",
       "signedInPrefill": "Prefilled from your last order.",
       "invalidPhone": "Enter a valid phone number, for example 0911 234 567.",
-      "warningsNone": "No pre-flight warnings."
+      "warningsNone": "No pre-flight warnings.",
+      "consentVersion": "Privacy notice version: {textVersion} · Policy dated {privacyVersion}",
+      "consentChanged": "The privacy notice changed. Review and tick the consent box again."
     },
     "confirmation": {
       "eyebrow": "Order received",
@@ -1045,7 +1053,11 @@
       "contactUsed": "Contact used",
       "notes": "Book details",
       "itemised": "Itemised price",
-      "paymentState": { "unpaid": "Unpaid", "partially_paid": "Partially paid", "paid": "Paid" }
+      "paymentState": {
+        "unpaid": "Unpaid",
+        "partially_paid": "Partially paid",
+        "paid": "Paid"
+      }
     },
     "track": {
       "eyebrow": "Order tracking",

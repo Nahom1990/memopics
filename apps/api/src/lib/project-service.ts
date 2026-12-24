@@ -67,6 +67,11 @@ export interface ProjectSummary {
   staffLocked: boolean;
   orderLocked: boolean;
   orderCode: string | null;
+  duplicateState: "ready" | "duplicating" | "failed";
+  duplicateProgress: number;
+  duplicateTotal: number;
+  duplicateError: string | null;
+  duplicateSourceProjectId: string | null;
 }
 
 export interface PhotoWarning {
@@ -237,6 +242,15 @@ export function assertProjectEditable(project: {
 
 export function assertLoadedProjectEditable(row: ProjectRow): void {
   assertProjectEditable({ orderLockId: row.project.orderLockId, orderCode: row.orderCode ?? null });
+  if (row.project.duplicateState === "duplicating") {
+    throw new HttpError(
+      409,
+      "This project is still being duplicated. Wait a moment and try again.",
+      {
+        code: "project_duplicating",
+      },
+    );
+  }
 }
 
 /** Audits out-of-band staff access; owners and guests are not logged here. */
@@ -565,6 +579,11 @@ export async function projectSummary(db: Database, row: ProjectRow): Promise<Pro
     staffLocked: row.project.staffLockAt !== null,
     orderLocked: row.project.orderLockId !== null,
     orderCode: row.orderCode ?? null,
+    duplicateState: row.project.duplicateState as "ready" | "duplicating" | "failed",
+    duplicateProgress: row.project.duplicateProgress,
+    duplicateTotal: row.project.duplicateTotal,
+    duplicateError: row.project.duplicateError,
+    duplicateSourceProjectId: row.project.duplicateSourceProjectId,
   };
 }
 

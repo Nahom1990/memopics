@@ -364,7 +364,12 @@ export const createOrderSchema = z
     selections: orderCheckoutSelectionsSchema,
     acknowledgedWarningIds: z.array(z.string().min(1).max(300)).max(100).default([]),
     contact: orderContactInputSchema,
-    privacyConsent: z.literal(true),
+    privacyConsent: z
+      .object({
+        textVersion: z.string().min(1).max(120),
+        privacyVersion: z.string().min(1).max(120),
+      })
+      .strict(),
   })
   .strict();
 export const cancelOrderSchema = z.object({ reason: z.string().max(500).optional() }).strict();
@@ -380,6 +385,15 @@ export const trackOrderSchema = z
   .strict();
 export const adminOrderListQuerySchema = z.object({
   status: orderStatusValuesSchema.optional(),
+  paymentState: z.enum(["unpaid", "partially_paid", "paid"]).optional(),
+  q: z.string().trim().max(100).optional(),
+  from: z.string().optional(),
+  to: z.string().optional(),
+  binding: z.string().max(60).optional(),
+  size: z.string().max(60).optional(),
+  reportedPayment: z.enum(["true", "false"]).optional(),
+  sort: z.enum(["newest", "oldest", "total_desc", "total_asc", "updated"]).default("newest"),
+  cursor: z.string().max(500).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 export const adminStatusUpdateSchema = z
@@ -496,15 +510,53 @@ export const adminOrderDetailSchema = orderDetailSchema.extend({
     .nullable()
     .optional(),
   audit: z.array(z.object({ id: z.string(), action: z.string(), createdAt: z.string() })),
+  internalNotes: z
+    .array(
+      z.object({
+        id: z.string(),
+        body: z.string(),
+        authorUserId: z.string().nullable(),
+        createdAt: z.string(),
+      }),
+    )
+    .optional(),
+  productionCopy: z.record(z.string(), z.unknown()).nullable().optional(),
+  renderOutputs: z.array(z.record(z.string(), z.unknown())).optional(),
+  erasure: z.object({ erased: z.boolean(), erasedAt: z.string().nullable() }).optional(),
+  item: z.record(z.string(), z.unknown()).optional(),
+  consent: z
+    .object({
+      textVersion: z.string(),
+      privacyPageVersion: z.string(),
+      consentText: z.string(),
+      shownAt: z.string(),
+      recordedAt: z.string(),
+      userAgentSummary: z.string(),
+      ipHash: z.string().nullable(),
+    })
+    .nullable(),
 });
 export const orderListResponseSchema = z.object({ items: z.array(orderSummarySchema) });
 export const orderDetailResponseSchema = z.object({ order: orderDetailSchema });
-export const adminOrderListResponseSchema = z.object({ items: z.array(orderSummarySchema) });
-export const adminOrderDetailResponseSchema = z.object({ order: adminOrderDetailSchema });
+export const adminOrderListResponseSchema = z.object({
+  items: z.array(z.union([orderSummarySchema, z.record(z.string(), z.unknown())])),
+  nextCursor: z.string().nullable().optional(),
+  total: z.number().int().optional(),
+  counts: z.record(z.string(), z.number()).optional(),
+});
+export const adminOrderDetailResponseSchema = z.object({
+  order: z.union([adminOrderDetailSchema, z.record(z.string(), z.unknown())]),
+});
 export const orderConfigResponseSchema = z.object({
   defaultPhoneCountry: z.string(),
   maxCopies: z.number().int(),
   orderPrefix: z.string(),
+  consent: z.object({
+    textVersion: z.string(),
+    privacyPageVersion: z.string(),
+    consentText: z.string(),
+    privacyUrl: z.string(),
+  }),
   lastContact: z
     .object({
       fullName: z.string(),
@@ -560,6 +612,11 @@ export const projectSummarySchema = z.object({
   staffLocked: z.boolean().default(false),
   orderLocked: z.boolean().default(false),
   orderCode: z.string().nullable().default(null),
+  duplicateState: z.enum(["ready", "duplicating", "failed"]).default("ready"),
+  duplicateProgress: z.number().int().default(0),
+  duplicateTotal: z.number().int().default(0),
+  duplicateError: z.string().nullable().default(null),
+  duplicateSourceProjectId: z.string().nullable().default(null),
 });
 
 export const projectDetailSchema = projectSummarySchema.extend({

@@ -1,14 +1,13 @@
 import { createGuestSession, GUEST_COOKIE_NAME, resolveApiSession } from "@photobook/auth";
 import {
-  documentVersions,
-  documents,
+  auditLog,
   featureFlags,
   photoDerivatives,
   photos,
   projectProductConfigs,
   projects,
 } from "@photobook/db/schema";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, count, eq, isNull, sum } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -34,7 +33,9 @@ import {
   requireProjectAccess,
   updateProject,
 } from "../lib/project-service";
-import { enqueueProjectCleanup } from "../lib/queue";
+import { enqueueProjectCleanup, enqueueProjectDuplication } from "../lib/queue";
+import { processProjectDuplication, cleanFailedDuplication } from "@photobook/project-duplication";
+import { bucketForDerivatives, bucketForOriginals, resolveStorage } from "../lib/storage";
 import {
   changeProjectSize,
   projectSizeChangeContext,
@@ -364,6 +365,35 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
           "A designer is reviewing this book. Editing is paused until they unlock it.",
         );
       }
+      if (row.project.duplicateState === "duplicating") {
+        throw new HttpError(
+          409,
+          "Wait for this project's duplication to finish before deleting it.",
+          {
+            code: "project_duplicating",
+          },
+        );
+      }
+      const [child] = await db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(
+          and(
+            eq(projects.duplicateSourceProjectId, request.params.id),
+            eq(projects.duplicateState, "duplicating"),
+            isNull(projects.deletedAt),
+          ),
+        )
+        .limit(1);
+      if (child) {
+        throw new HttpError(
+          409,
+          "A project is still being duplicated from this book. Try again shortly.",
+          {
+            code: "project_duplicating",
+          },
+        );
+      }
       await markProjectDeleted(db, request.params.id);
       const queued = await enqueueProjectCleanup(request.params.id).catch(() => false);
       if (!queued) {
@@ -441,13 +471,139 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
       });
     },
   );
+  async function ownerProjectCountAndBytes(
+    db: ReturnType<typeof requireDatabase>,
+    ownerRows: Array<{ userId: string | null; guestSessionId: string | null }>,
+  ): Promise<{ projects: number; bytes: number }> {
+    let totalProjects = 0;
+    let totalBytes = 0;
+    for (const owner of ownerRows) {
+      const condition = owner.userId
+        ? eq(projects.userId, owner.userId)
+        : owner.guestSessionId
+          ? eq(projects.guestSessionId, owner.guestSessionId)
+          : undefined;
+      if (!condition) continue;
+      const [proj] = await db
+        .select({ value: count() })
+        .from(projects)
+        .where(and(condition, isNull(projects.deletedAt)));
+      totalProjects += Number(proj?.value ?? 0);
+      const [orig] = await db
+        .select({ value: sum(photos.originalSizeBytes) })
+        .from(photos)
+        .innerJoin(projects, eq(photos.projectId, projects.id))
+        .where(and(condition, isNull(projects.deletedAt)));
+      const [deriv] = await db
+        .select({ value: sum(photoDerivatives.sizeBytes) })
+        .from(photoDerivatives)
+        .innerJoin(photos, eq(photoDerivatives.photoId, photos.id))
+        .innerJoin(projects, eq(photos.projectId, projects.id))
+        .where(and(condition, isNull(projects.deletedAt)));
+      totalBytes += Number(orig?.value ?? 0) + Number(deriv?.value ?? 0);
+    }
+    return { projects: totalProjects, bytes: totalBytes };
+  }
+
+  async function sourceObjectBytes(
+    db: ReturnType<typeof requireDatabase>,
+    projectId: string,
+  ): Promise<{ bytes: number; objects: number; photos: number }> {
+    const [orig] = await db
+      .select({ value: sum(photos.originalSizeBytes), n: count() })
+      .from(photos)
+      .where(eq(photos.projectId, projectId));
+    const [deriv] = await db
+      .select({ value: sum(photoDerivatives.sizeBytes), n: count() })
+      .from(photoDerivatives)
+      .innerJoin(photos, eq(photoDerivatives.photoId, photos.id))
+      .where(eq(photos.projectId, projectId));
+    const photoCount = Number(orig?.n ?? 0);
+    return {
+      bytes: Number(orig?.value ?? 0) + Number(deriv?.value ?? 0),
+      objects: photoCount + Number(deriv?.n ?? 0),
+      photos: photoCount,
+    };
+  }
+
+  async function runDuplicationFallback(
+    db: ReturnType<typeof requireDatabase>,
+    projectId: string,
+    sourceProjectId: string,
+    sourceObjects = 0,
+  ): Promise<void> {
+    const storage = resolveStorage();
+    if (!storage) {
+      if (sourceObjects === 0) {
+        const noopStorage = {
+          getObject: async () => new Uint8Array(),
+          putObject: async () => undefined,
+          headObject: async () => ({ sizeBytes: 0, mimeType: null }),
+          deletePrefix: async () => 0,
+        };
+        await processProjectDuplication({
+          db,
+          storage: noopStorage,
+          projectId,
+          sourceProjectId,
+          originalsBucket: "luma-originals",
+          derivativesBucket: "luma-derivatives",
+        }).catch(async (error: unknown) => {
+          await db
+            .update(projects)
+            .set({
+              duplicateState: "failed",
+              duplicateError: error instanceof Error ? error.message : "Duplication failed.",
+              duplicateFinishedAt: new Date(),
+            })
+            .where(eq(projects.id, projectId));
+        });
+        return;
+      }
+      await db
+        .update(projects)
+        .set({
+          duplicateState: "failed",
+          duplicateError: "Object storage is not configured.",
+          duplicateFinishedAt: new Date(),
+        })
+        .where(eq(projects.id, projectId));
+      return;
+    }
+    try {
+      await processProjectDuplication({
+        db,
+        storage,
+        projectId,
+        sourceProjectId,
+        originalsBucket: bucketForOriginals(),
+        derivativesBucket: bucketForDerivatives(),
+        onProgress: async (progress, total) => {
+          await db
+            .update(projects)
+            .set({ duplicateProgress: progress, duplicateTotal: total })
+            .where(eq(projects.id, projectId));
+        },
+      });
+    } catch (error) {
+      await cleanFailedDuplication({
+        db,
+        storage,
+        projectId,
+        originalsBucket: bucketForOriginals(),
+        derivativesBucket: bucketForDerivatives(),
+        error: error instanceof Error ? error.message : "Duplication failed.",
+      });
+    }
+  }
+
   app.post(
     "/projects/:id/duplicate",
     {
-      config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
       schema: {
         tags: ["projects"],
-        summary: "Duplicate a project (including an ordered book) to make changes",
+        summary: "Duplicate a project into an isolated copy (including ordered books)",
         params: projectParamsSchema,
         response: { 201: projectDetailSchema, ...problemResponses },
       },
@@ -457,6 +613,38 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
       const session = await resolveApiSession(db, request.headers.cookie);
       const row = await loadProject(db, request.params.id);
       requireProjectAccess(row, session);
+      if (row.project.duplicateState === "duplicating") {
+        throw new HttpError(409, "Wait for the current duplication to finish.", {
+          code: "project_duplicating",
+        });
+      }
+      if (row.project.duplicateState === "failed") {
+        throw new HttpError(
+          409,
+          "This copy failed. Delete it or retry it before duplicating again.",
+          {
+            code: "duplicate_failed",
+          },
+        );
+      }
+      const owners = row.project.userId
+        ? [{ userId: row.project.userId, guestSessionId: null }]
+        : [{ userId: null, guestSessionId: row.project.guestSessionId }];
+      const usage = await ownerProjectCountAndBytes(db, owners);
+      if (usage.projects >= env.PROJECT_MAX_PER_OWNER) {
+        throw new HttpError(
+          403,
+          "You have reached the project limit. Delete a draft to make room.",
+        );
+      }
+      const sourceSize = await sourceObjectBytes(db, row.project.id);
+      if (usage.bytes + sourceSize.bytes > env.PROJECT_MAX_STORAGE_BYTES) {
+        throw new HttpError(
+          413,
+          "Duplicating this project would exceed your storage limit. Delete a project or some photos first.",
+          { code: "storage_quota_exceeded" },
+        );
+      }
       const newId = await db.transaction(async (tx) => {
         const now = new Date();
         const [created] = await tx
@@ -471,6 +659,11 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
             productConfig: row.project.productConfig,
             autoFill: row.project.autoFill,
             lastEditedAt: now,
+            duplicateState: "duplicating",
+            duplicateProgress: 0,
+            duplicateTotal: sourceSize.objects,
+            duplicateSourceProjectId: row.project.id,
+            duplicateStartedAt: now,
           })
           .returning({ id: projects.id });
         if (!created) throw new HttpError(500, "Could not duplicate the project.");
@@ -485,121 +678,71 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
             productionSnapshot: row.config.productionSnapshot,
           });
         }
-        const sourcePhotos = await tx
-          .select()
-          .from(photos)
-          .where(eq(photos.projectId, row.project.id));
-        const photoMap = new Map<string, string>();
-        const derivativeRows: Array<typeof photoDerivatives.$inferInsert> = [];
-        for (const photo of sourcePhotos) {
-          const [copy] = await tx
-            .insert(photos)
-            .values({
-              projectId: created.id,
-              originalBucket: photo.originalBucket,
-              originalKey: `${photo.originalKey}.copy-${now.getTime()}`,
-              originalFilename: photo.originalFilename,
-              originalSizeBytes: photo.originalSizeBytes,
-              declaredMimeType: photo.declaredMimeType,
-              detectedMimeType: photo.detectedMimeType,
-              state: photo.state,
-              width: photo.width,
-              height: photo.height,
-              capturedAt: photo.capturedAt,
-              cameraMake: photo.cameraMake,
-              cameraModel: photo.cameraModel,
-              lens: photo.lens,
-              exif: photo.exif,
-              perceptualHash: photo.perceptualHash,
-              blurScore: photo.blurScore,
-              exposure: photo.exposure,
-              dominantColors: photo.dominantColors,
-              dpi: photo.dpi,
-              warnings: photo.warnings,
-              faceBoxes: photo.faceBoxes,
-              processedAt: photo.processedAt,
-            })
-            .returning({ id: photos.id });
-          if (!copy) continue;
-          photoMap.set(photo.id, copy.id);
-          const derivatives = await tx
-            .select()
-            .from(photoDerivatives)
-            .where(eq(photoDerivatives.photoId, photo.id));
-          for (const derivative of derivatives) {
-            derivativeRows.push({
-              photoId: copy.id,
-              kind: derivative.kind,
-              bucket: derivative.bucket,
-              objectKey: derivative.objectKey,
-              mimeType: derivative.mimeType,
-              width: derivative.width,
-              height: derivative.height,
-              sizeBytes: derivative.sizeBytes,
-            });
-          }
-        }
-        if (derivativeRows.length > 0) await tx.insert(photoDerivatives).values(derivativeRows);
-        const [sourceDocument] = await tx
-          .select()
-          .from(documents)
-          .where(eq(documents.projectId, row.project.id))
-          .limit(1);
-        let revision = 0;
-        if (sourceDocument) {
-          const remap = (value: unknown): unknown => {
-            if (typeof value === "string") return photoMap.get(value) ?? value;
-            if (Array.isArray(value)) return value.map(remap);
-            if (value && typeof value === "object") {
-              const record = value as Record<string, unknown>;
-              const next: Record<string, unknown> = {};
-              for (const [key, child] of Object.entries(record)) {
-                next[key] =
-                  key === "photoId" && typeof child === "string"
-                    ? (photoMap.get(child) ?? child)
-                    : remap(child);
-              }
-              return next;
-            }
-            return value;
-          };
-          const [doc] = await tx
-            .insert(documents)
-            .values({
-              projectId: created.id,
-              document: {
-                ...(remap(sourceDocument.document) as Record<string, unknown>),
-                revision: 1,
-                updatedAt: now.toISOString(),
-              },
-              revision: 1,
-              updatedAt: now,
-            })
-            .returning({ revision: documents.revision });
-          revision = doc?.revision ?? 1;
-          await tx.insert(documentVersions).values({
-            documentId: (
-              await tx
-                .select({ id: documents.id })
-                .from(documents)
-                .where(eq(documents.projectId, created.id))
-                .limit(1)
-            )[0]!.id,
-            revision,
-            document: {
-              ...(remap(sourceDocument.document) as Record<string, unknown>),
-              revision,
-              updatedAt: now.toISOString(),
-            },
-            actorUserId: session.kind === "user" ? session.userId : null,
-            actorRole: session.kind === "user" ? session.role : null,
-          });
-        }
+        await tx.insert(auditLog).values({
+          actorUserId: session.kind === "user" ? session.userId : null,
+          action: "project.duplicate.start",
+          entityType: "project",
+          entityId: created.id,
+          metadata: { sourceProjectId: row.project.id, objects: sourceSize.objects },
+        });
         return created.id;
       });
+      const queued = await enqueueProjectDuplication({
+        projectId: newId,
+        sourceProjectId: row.project.id,
+      }).catch(() => false);
+      if (!queued) await runDuplicationFallback(db, newId, row.project.id, sourceSize.objects);
       const duplicated = await loadProject(db, newId);
       reply.status(201).header("cache-control", "no-store");
       return projectDetail(db, duplicated, {
+        userId: session.kind === "user" ? session.userId : undefined,
+        role: session.kind === "user" ? session.role : undefined,
+      });
+    },
+  );
+
+  app.post(
+    "/projects/:id/duplicate/retry",
+    {
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+      schema: {
+        tags: ["projects"],
+        summary: "Retry a failed project duplication",
+        params: projectParamsSchema,
+        response: { 200: projectDetailSchema, ...problemResponses },
+      },
+    },
+    async (request, reply) => {
+      const db = requireDatabase(app);
+      const session = await resolveApiSession(db, request.headers.cookie);
+      const row = await loadProject(db, request.params.id);
+      requireProjectAccess(row, session);
+      if (row.project.duplicateState !== "failed" || !row.project.duplicateSourceProjectId) {
+        throw new HttpError(409, "This project did not fail duplication.", {
+          code: "not_failed_duplicate",
+        });
+      }
+      const source = await loadProject(db, row.project.duplicateSourceProjectId);
+      const sourceSize = await sourceObjectBytes(db, source.project.id);
+      await db
+        .update(projects)
+        .set({
+          duplicateState: "duplicating",
+          duplicateProgress: 0,
+          duplicateTotal: sourceSize.objects,
+          duplicateError: null,
+          duplicateStartedAt: new Date(),
+          duplicateFinishedAt: null,
+        })
+        .where(eq(projects.id, row.project.id));
+      const queued = await enqueueProjectDuplication({
+        projectId: row.project.id,
+        sourceProjectId: source.project.id,
+      }).catch(() => false);
+      if (!queued)
+        await runDuplicationFallback(db, row.project.id, source.project.id, sourceSize.objects);
+      reply.header("cache-control", "no-store");
+      return projectDetail(db, await loadProject(db, row.project.id), {
         userId: session.kind === "user" ? session.userId : undefined,
         role: session.kind === "user" ? session.role : undefined,
       });

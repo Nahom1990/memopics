@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 const items = [
   { href: "/admin", label: "Dashboard", adminOnly: false },
+  { href: "/admin/orders", label: "Orders", adminOnly: false },
   { href: "/admin/templates", label: "Templates", adminOnly: false },
   { href: "/admin/catalog", label: "Catalog groups", adminOnly: false },
   { href: "/admin/pricing", label: "Pricing", adminOnly: false },
@@ -18,6 +19,9 @@ const items = [
 
 const labels: Record<string, string> = {
   admin: "Admin",
+  orders: "Orders",
+  "order-sheet": "Order sheet",
+  production: "Production copy",
   templates: "Templates",
   catalog: "Catalog groups",
   pricing: "Pricing",

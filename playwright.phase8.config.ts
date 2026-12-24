@@ -48,14 +48,14 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "pnpm --filter @photobook/api dev",
+      command: "pnpm --filter @photobook/api start",
       url: `${apiURL}/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       env,
     },
     {
-      command: `pnpm --filter @photobook/web exec dotenv -e ../../.env -- next dev --hostname 0.0.0.0 --port ${webPort}`,
+      command: `pnpm --filter @photobook/web exec next start --hostname 0.0.0.0 --port ${webPort}`,
       url: `${baseURL}/api/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
@@ -65,11 +65,29 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
-      testMatch: /pricing\.spec\.ts/,
+      testMatch: /(pricing|orders)\.spec\.ts/,
       use: {
         ...devices["Desktop Chrome"],
         channel: "chrome",
         viewport: { width: 1280, height: 900 },
+      },
+    },
+    {
+      name: "tablet",
+      testMatch: /orders\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: "chrome",
+        viewport: { width: 768, height: 1024 },
+      },
+    },
+    {
+      name: "mobile",
+      testMatch: /orders\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: "chrome",
+        viewport: { width: 390, height: 844 },
       },
     },
   ],

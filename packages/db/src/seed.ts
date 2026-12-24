@@ -408,6 +408,37 @@ export async function seedDatabase(
         },
         "Order code prefix, phone default country, copy limit, notification and retention settings.",
       ],
+      [
+        "orderAlerts",
+        {
+          unpaidAttentionDays: 3,
+          readyNotCollectedDays: 7,
+          notifyOwnerOnNewOrder: false,
+          notifyOwnerOnCustomerReport: false,
+          ownerEmail: "",
+        },
+        "Admin dashboard attention thresholds and optional owner notification emails.",
+      ],
+      [
+        "orderRetentionPolicy",
+        {
+          orderRecordYears: 7,
+          photoRetentionDays: 30,
+          legalReviewRequired: true,
+          legalReviewOwner: "studio owner",
+        },
+        "Configurable order/contact record retention (default 7 years) pending owner legal review.",
+      ],
+      [
+        "orderConsent",
+        {
+          textVersion: "order-consent-v1",
+          privacyPageVersion: "privacy-2026-11-30",
+          consentText:
+            "I agree to the privacy policy and to Luma using these details to fulfil this order.",
+        },
+        "Versioned checkout privacy consent wording recorded immutably with each order.",
+      ],
       ["contact", siteContent.settings.contact, "Owner-supplied contact details; may be empty."],
       [
         "socials",
@@ -524,6 +555,6 @@ export async function seedDatabase(
     groups: catalog.groups.length,
     series: catalog.series.length,
     templates: catalog.templates.length,
-    settings: Object.keys(siteContent.settings).length + 2,
+    settings: Object.keys(siteContent.settings).length + 5,
   };
 }

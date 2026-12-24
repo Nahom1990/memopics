@@ -1,5 +1,6 @@
 import { resolveApiSession } from "@photobook/auth";
 import { createHash } from "node:crypto";
+import { env } from "../env";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 
@@ -88,7 +89,23 @@ export const orderRoutes: FastifyPluginAsyncZod = async (app) => {
       const session = await resolveApiSession(db, request.headers.cookie);
       const key = request.headers["idempotency-key"];
       const idempotencyKey = Array.isArray(key) ? key[0] : key;
-      const result = await createOrder(db, session, request.body, idempotencyKey ?? "", request.id);
+      const userAgent =
+        typeof request.headers["user-agent"] === "string"
+          ? request.headers["user-agent"].slice(0, 200)
+          : "";
+      const ipSalt = env.AUTH_SECRET ?? "local-consent-ip-salt";
+      const ipHash = createHash("sha256")
+        .update(`${ipSalt}:${request.ip}`)
+        .digest("hex")
+        .slice(0, 32);
+      const result = await createOrder(
+        db,
+        session,
+        request.body,
+        idempotencyKey ?? "",
+        request.id,
+        { ipHash, userAgentSummary: userAgent },
+      );
       reply
         .status(result.replayed ? 200 : 201)
         .header("cache-control", "no-store")

@@ -49,6 +49,7 @@
     "audit:geometry": "dotenv -e .env -- tsx apps/api/scripts/audit-element-geometry.mts",
     "templates:export": "dotenv -e .env -- tsx apps/api/src/template-cli.ts export",
     "templates:import": "dotenv -e .env -- tsx apps/api/src/template-cli.ts import",
+    "duplicates:repair": "dotenv -e .env -- tsx scripts/repair-duplicate-projects.mts",
     "adapt:contact-sheet": "tsx scripts/adapt-contact-sheet.mts"
   },
   "devDependencies": {

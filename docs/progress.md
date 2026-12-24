@@ -5,28 +5,28 @@
 
 ## Status board
 
-| Phase | Title                                | Status    | Completed  |
-| ----- | ------------------------------------ | --------- | ---------- |
-| 0     | Foundations & tooling                | ✅ done   | 2026-11-30 |
-| 1     | Data model, auth & catalog backend   | ✅ done   | 2026-12-01 |
-| 2     | Public storefront                    | ✅ done   | 2026-12-02 |
-| 3     | Project creation & upload pipeline   | ✅ done   | 2026-12-04 |
-| 4     | Editor core                          | ✅ done   | 2026-12-05 |
-| 5     | Editor advanced features & mobile    | ✅ merged | 2026-12-10 |
-| 5B.1  | Admin & designer sign-in, 2FA, roles | ✅ done   | 2026-12-11 |
-| 5B.2  | Admin shell                          | ✅ done   | 2026-12-11 |
-| 5B.3  | Template data model & versioning     | ✅ done   | 2026-12-12 |
-| 5B.4  | Template mode in the editor          | ✅ done   | 2026-12-12 |
-| 5B.5  | Template management                  | ✅ done   | 2026-12-12 |
-| 5B.6  | Customer preview, start & auto-fill  | ✅ done   | 2026-12-12 |
-| 5B.7  | Designer access to customer projects | ✅ done   | 2026-12-12 |
-| 5C    | Sizes and adaptation                 | ✅ done   | 2026-12-20 |
-| 5D    | Animated book viewer                 | ✅ done   | 2026-12-22 |
-| 6     | Smart creation (AI service)          | ⬜        | —          |
-| 7     | Rendering & print-ready output       | ⬜        | —          |
-| 8     | Pricing, cart, checkout & payments   | ⬜        | —          |
-| 9     | Proofing & admin back office         | ⬜        | —          |
-| 10    | Hardening & launch                   | ⬜        | —          |
+| Phase | Title                                | Status                      | Completed  |
+| ----- | ------------------------------------ | --------------------------- | ---------- |
+| 0     | Foundations & tooling                | ✅ done                     | 2026-11-30 |
+| 1     | Data model, auth & catalog backend   | ✅ done                     | 2026-12-01 |
+| 2     | Public storefront                    | ✅ done                     | 2026-12-02 |
+| 3     | Project creation & upload pipeline   | ✅ done                     | 2026-12-04 |
+| 4     | Editor core                          | ✅ done                     | 2026-12-05 |
+| 5     | Editor advanced features & mobile    | ✅ merged                   | 2026-12-10 |
+| 5B.1  | Admin & designer sign-in, 2FA, roles | ✅ done                     | 2026-12-11 |
+| 5B.2  | Admin shell                          | ✅ done                     | 2026-12-11 |
+| 5B.3  | Template data model & versioning     | ✅ done                     | 2026-12-12 |
+| 5B.4  | Template mode in the editor          | ✅ done                     | 2026-12-12 |
+| 5B.5  | Template management                  | ✅ done                     | 2026-12-12 |
+| 5B.6  | Customer preview, start & auto-fill  | ✅ done                     | 2026-12-12 |
+| 5B.7  | Designer access to customer projects | ✅ done                     | 2026-12-12 |
+| 5C    | Sizes and adaptation                 | ✅ done                     | 2026-12-20 |
+| 5D    | Animated book viewer                 | ✅ done                     | 2026-12-22 |
+| 6     | Smart creation (AI service)          | ⬜                          | —          |
+| 7     | Rendering & print-ready output       | ⬜                          | —          |
+| 8     | Pricing, cart, checkout & payments   | 🟡 Stage C ready for review | 2026-12-24 |
+| 9     | Proofing & admin back office         | ⬜                          | —          |
+| 10    | Hardening & launch                   | ⬜                          | —          |
 
 `5B.1`/`5B.2` use the owner's extended numbering. The earlier implementation log calls these `5B-1`, and the initial template slice `5B-2`; that template slice is partial coverage of 5B.3–5B.6.
 
@@ -3072,9 +3072,11 @@ phase-5d/book-viewer main` exits 0, so every accepted phase through 5D is
     **desktop** preset — **1.0** performance/a11y/SEO on all four pages,
     LCP ≤**0.2 s**, TBT **0 ms**, CLS **0**, JS **241–248 KiB**.
     Accessibility/SEO are **1.0** in both modes; all performance, LCP, CLS and
-    script-size assertions pass. The desktop script budget is 256 KiB because
-    desktop header links prefetch route chunks; the initial app bundle is
-    unchanged from the mobile baseline and mobile budgets are unchanged.
+    script-size assertions pass. The desktop budget is 256 KiB. During Stage C,
+    prefetch was disabled on the global `/projects` and `/orders` navigation links
+    to keep the expanded order client out of storefront route prefetches, bringing
+    desktop JS back to **155–161 KiB** (matching the mobile baseline); the budgets
+    themselves were not raised.
 
 ### Phase 8 Stage B — Checkout, orders and customer tracking
 
@@ -3083,11 +3085,135 @@ phase-5d/book-viewer main` exits 0, so every accepted phase through 5D is
 - **Web:** editor Order button now opens pre-flight (still no admin template mode), rejects critical issues, requires explicit “Order anyway” with acknowledged warning ids stored on the order, flushes save and navigates to `/checkout/[projectId]`; locked projects show “This book has been ordered. You can duplicate it to make changes.” with Duplicate project/View order actions. `/checkout/[projectId]` is mobile-first with sticky desktop summary, live local quote computation via `@photobook/pricing` + `expandQuoteForCopies`, relative deltas, premium board explanation, copies/extras, friendly unavailable states, contact validation (`libphonenumber-js`), privacy consent, prefilled signed-in contact, robust idempotent place-order/loading/error/price-change handling. `/orders/[code]/confirmation` shows big copyable code, amount due/balance, itemised summary, numbered payment instructions, active bank accounts with copy buttons, highlighted transfer-reference rule, print button, tracking/projects links, “I have paid” one-pending report form, cancel confirmation dialog, status/contact used. `/track` requires code+phone, shows status/timeline/limited identity, noindex. Signed-in `/orders` “My orders” next to “My projects” shows thumbnail, code, date, total, icon+text status badge and detail; `/orders/[code]` shows timeline, itemised price, unpaid instructions, contact used and read-only book-viewer preview with no export/download. Customer status labels/explanations added to i18n. Project cards show Ordered + View order instead of delete.
 - **Tests delivered:** `packages/orders` unit tests (13) for code alphabet/parsing/checksum, status transitions/reopen, payments/refunds, quote copies, phone. `apps/api/src/orders.test.ts` (2 integration tests on PGlite) covers idempotent create/replay/conflict, lock enforcement, duplicate, public tracking normalisation/identical 404/no PII, owner IDOR 404, payment report one-pending and no status change, cancel/unlock, no export route 404, stale total 409, no critical pre-flight, designer 403 admin detail, admin lifecycle (illegal transitions, void arithmetic, payment-required production, production stage, revision conflict, reopen reason, audit/list).
 - **ADRs/docs:** ADR 0034 order codes (including visible check-character `PREFIX-XXXX-XXXX-C` nuance), ADR 0035 snapshot/project lock/retention, ADR 0036 status machine/payment model, ADR 0037 tracking anti-enumeration; `spec.md` §12 updated to implemented state machine/tables; permissions matrix updated.
-- **Not yet done exactly / open gaps (not claimed):**
-  - Full Stage B Playwright desktop + 390 px suite, axe scans, screenshots under `docs/screenshots/phase-8b/`, and 50-concurrent-creation load check were not created/run in this session; only API/domain tests and workspace typecheck were run for these changes.
-  - Native PostgreSQL integration/race tests were not extended (existing optional native Postgres suite remains environment-gated); PGlite tests cover single-process transactions/idempotency/lock behavior, not true concurrent connections.
-  - No dedicated worker retention unit/integration test was added; worker typechecks and retention guard is implemented.
-  - Project duplication clones photo rows/derivative references without copying original object bytes; full storage copy is a follow-up if ordered projects with uploads are duplicated.
-  - Order checkout consent is enforced client + Zod literal but not persisted as a separate consent record/audit field.
-  - No admin order screens (Stage C intentionally excluded); internal API/CLI lifecycle only. No production copy, PDF/print export, online payments, discounts, shipping fees or SMS/WhatsApp.
-- **Stage B verification actually run (2026-12-24):** `pnpm format:check`, `pnpm lint`, `pnpm typecheck` (15 tasks), `pnpm build`, and `pnpm api:openapi` passed; `@photobook/orders` 13 tests passed; `@photobook/db` 6 passed / 1 skipped after updating migration rollback/seed counts for `0013_orders`; API `orders.test.ts` 2 integration tests passed plus regression files `preflight/share/size-change` 19 tests passed. `pnpm api:openapi` regenerated `apps/api/openapi.json` and `packages/api-client/src/schema.d.ts`. The Playwright/axe/Lighthouse/load/retention-test gaps listed above remain open and Stage B is not presented as fully gate-verified.
+
+### Phase 8 Stage B gap closure (2026-12-24)
+
+- **0.1 Duplicate projects/shared objects — closed (implementation + focused tests):** migration
+  `0014_project_duplication`, new `@photobook/project-duplication` package copies originals and
+  derivatives to deterministic target keys, remaps document photo ids, writes rows only after all
+  copies succeed, supports resume after mid-copy failure and cleans failed target objects.
+  BullMQ queue `luma-project-duplication` runs in the worker with inline fallback for empty
+  projects; API duplicate endpoint enforces quota before start and exposes duplicating status;
+  the project list polls duplication progress and offers retry. `scripts/repair-duplicate-projects.mts`
+  (`pnpm duplicates:repair`) repairs existing shared-key duplicate projects. ADR 0038 records the
+  copy model. Verified: `@photobook/project-duplication` **2 passed** (isolated copies survive
+  source purge; idempotent resume after half-copy and failed-state cleanup); API `orders.test.ts`
+  duplicate/retry/quota assertions; worker duplicate queue/cleanup tests.
+- **0.2 Immutable consent record — closed:** migration `0015_order_consents` adds immutable
+  per-order consent with a DB trigger rejecting update/delete; checkout displays and sends
+  `privacyConsent { textVersion, privacyVersion }`; the server checks the seeded
+  `site_settings.orderConsent` versions and records wording, versions, shown timestamp, order id,
+  keyed SHA-256 IP hash and truncated user-agent summary. Admin detail displays consent. Verified:
+  API `orders.test.ts` rejects missing consent (`400`) and stale consent (`422`) and returns the
+  admin consent record with hashed IP/summary; ADR 0039.
+- **0.3 Browser/a11y/visual checks — partial closure:** `tests/e2e-phase8/orders.spec.ts` runs at
+  desktop (1280), tablet (768), and 390 px against production builds. It verifies checkout live
+  premium-board total update, pre-flight warning acknowledgement and place order, confirmation code,
+  tracking generic wrong-phone/unknown-code message and correct tracking, signed-in same-email
+  “My orders” claim (fixed guest-order email claim in `/v1/orders`), customer detail with no
+  download/export controls, admin list/detail lifecycle timeline, production-copy creation and
+  disabled Phase 7 print PDF, and printable QR order sheet; axe serious/critical checks run on
+  checkout, confirmation, tracking, My orders, order detail, admin list, admin detail and
+  production copy. Screenshots: `docs/screenshots/phase-8b/{checkout,confirmation,tracking,my-orders,order-detail,admin-orders,admin-order-detail,admin-production-copy,admin-order-sheet}-{desktop,tablet,mobile}.png`
+  (mobile browser project files are named `mobile`; widths are 1280/768/390). Playwright Phase 8
+  config **7 passed** (`pricing.spec.ts` 4 + `orders.spec.ts` 3). Remaining browser gaps: no
+  dedicated UI test for mid-checkout price-list publish acceptance, browser-level cancel-unpaid
+  project unlock, or the worked calculator examples at 390 px (API tests cover stale-price 409,
+  cancel/unlock and examples; Stage A pricing spec covers examples). `docs/screenshots/phase-8b/`
+  contains 390/768/1280 captures.
+- **0.4 Native PostgreSQL concurrency/load — closed:** `apps/api/src/postgres.integration.test.ts`
+  connects to native PostgreSQL (not PGlite) and covers double-click/idempotency replay, two-tab
+  same-project lock, stale document save, price-list publish during checkout, concurrent admin
+  status revision conflict, and 50 concurrent order creations producing 50 unique codes and
+  consistent totals. Verified `RUN_POSTGRES_INTEGRATION=true` **3 passed** (suite 23.4s; 50-project
+  prepare **1247 ms**, 50-order creation **715 ms**, test body **1970 ms**). Fixed the concurrent
+  same-idempotency-key double-click loser race to return replay/conflict instead of `423`.
+- **0.5 Retention worker test — closed:** `apps/worker/src/retention.test.ts` verifies photos for
+  `awaiting_payment`, `payment_received`, `in_progress` and `ready` are never purged; recent
+  completed/cancelled orders are not purged; completed/cancelled orders past configured retention
+  days purge photo objects/project data while order/snapshot/payment records remain. Worker suite
+  **4 files / 15 passed**.
+- **0.6 Checkpoint:** noted truthfully above; Stage C work was started before the remaining 0.3
+  browser matrix was fully exhaustive, and those remaining narrow browser gaps are listed rather
+  than marked complete.
+
+### Phase 8 Stage C — Admin order management, production copy and retention
+
+- **Backend/data:** migration `0016_stage_c_admin_ops` adds append-only `order_internal_notes`,
+  `order_production_copies` (partial unique index allows one active copy per order),
+  `order_production_copy_revisions` and empty `order_render_outputs`; seed adds
+  `orderAlerts` thresholds (unpaid 3 days, ready-not-collected 7 days, owner notifications default
+  off with optional `ownerEmail`) and `orderRetentionPolicy` (order record 7 years, photo
+  retention 30 days, owner legal-review flag, default studio owner). Existing status machine is
+  reused; production stages are `Design check`, `Printing`, `Binding`, `Finishing`. Stage-only
+  changes inside `in_progress` are audited (`order.production_stage.change`) and appear on the
+  customer timeline only when a customer message is supplied; staff see full stage history.
+  `lib/order-stage-c.ts` implements role-projected staff list/detail, tolerant code/name/phone
+  search/filter/sort/cursor/counts, CSV export with admin-only phone/email and audit,
+  dashboard cards/attention lists (unpaid, reported payments, ready-not-collected, photos nearing
+  purge), append-only notes, erasure, production-copy lifecycle with independent revisions,
+  conflict check, reset/archive and signed admin-only photo URLs with unavailable markers.
+- **Permissions/security:** shared `/v1/admin/orders` routes allow admin or designer; designers get
+  API-redacted payloads limited to order number, project title, size/binding/cover, status,
+  production stage and production-copy data; contact, delivery, price, payment, bank, consent and
+  audit fields are absent from JSON. Designers may move `payment_received`/`in_progress`/`ready`
+  and change production stage (with transition reasons/revision/same-origin) and edit production
+  copies, but cannot record payments, notes, cancel/reopen/complete, export CSV, view dashboard or
+  erase. Admin mutations (payments/voids/refunds/post-payment cancels/reopen/erasure/notes/copy
+  reset) require step-up TOTP and write audit rows with metadata-only PII. Erasure replaces name
+  `[erased]`, phone `+100000000000` (DB E.164-safe placeholder), email `null`, note `[erased]`,
+  keeps amounts/statuses and audits without previous PII. Owner notifications are best-effort and
+  default off. API logger scan test confirms customer phone/email never appear in logs.
+- **Admin web UI:** `/admin/orders` dashboard cards link to status-filtered lists; attention
+  links cover unpaid, reported payments, ready-not-collected and photos-nearing-purge; filters and
+  quick status-count bar, search, cursor load-more, CSV download, badges and table columns;
+  `/admin/orders/[id]` sections for header/actions/status transitions and reasons, customer
+  message, contact/delivery, itemised snapshot/pricing/copies/extras, acknowledged pre-flight
+  warnings, payment summary/record/void/refund, customer-reported payment with “Use these details”
+  prefill and Dismiss, one-click “Mark as payment received”, timeline, internal notes, consent,
+  audit trail, open customer project, production copy and A4 order sheet links, erasure dialog.
+  `/admin/orders/[id]/production` shows read-only customer snapshot with the required banner and
+  BookViewer, signed photo strip/unavailable retention message, creates an independent production
+  copy (structured JSON working editor with revision note save, revision conflict, before/after
+  modes, BookViewer, reset confirmation that archives old copy read-only and creates a fresh
+  revision-1 copy) and disabled “Generate print PDF (coming in Phase 7)”. `/admin/order-sheet/[id]`
+  is standalone printable A4 with large order number, QR to admin order, customer contact,
+  format/paper/cover/page count/copies/extras/delivery, customer note, production-stage checkboxes
+  and handwritten note space. Admin shell/sidebar nav and print hiding updated; 2 img lint
+  warnings only.
+- **Docs:** ADR 0040 production-copy isolation, ADR 0041 designer redaction, ADR 0042
+  erasure/order retention; `docs/security/permissions.md` matrix updated; `docs/admin-guide.md`
+  “Handling an order” non-developer step-by-step added.
+- **Stage C tests/evidence:** `apps/api/src/stage-c.test.ts` **2 passed** covers designer field
+  redaction and forbidden route matrix, designer allowed status/stage-only updates, customer
+  timeline hiding staff-only stages, production-copy create/update/conflict/reset/archive and
+  snapshot independence, admin notes, CSV/audit, dashboard/list parity, erasure placeholder
+  keeping amounts/status and audit PII absence, and API log-output scan. `orders.spec.ts` passes at
+  desktop/tablet/mobile (3 passed) with axe checks and admin Stage C screenshots copied to
+  `docs/screenshots/phase-8c/`. Native Postgres and worker/db/duplication suites above pass.
+- **Known limitations / not claimed complete:**
+  - Production-copy UI is a functional structured-document editor with revisions, reset/archive,
+    before/after, BookViewer and signed photos, but does **not** integrate the full visual canvas
+    editor with autosave, undo/redo stack or named milestones, and does not render a pre-flight
+    panel on the production page. The immutable snapshot is never edited/saved and customer project
+    isolation is tested.
+  - Owner notification emails are implemented as best-effort configurable hooks (seeded default
+    off, `ownerEmail` setting) but have no dedicated test or admin settings UI.
+  - Stage C browser coverage exercises admin list/detail/production/order-sheet, but not every
+    listed scenario in a browser: designer production browser view, conflict reload dialog UI,
+    UI reset/reopen/erasure/CSV interactions, and 12-scenario axe matrix are covered partly by
+    API tests and partly at desktop/tablet/mobile rather than as 12 separate browser tests.
+  - `owner legal review` remains a launch-gate flag for the owner; `orderRecordYears` is stored
+    policy configuration and does not itself auto-delete order records in this implementation
+    (photos are purged by retention worker; order records retained).
+  - Full `pnpm test` under high parallel PGlite contention initially timed out API tests; API
+    vitest config now caps `maxWorkers: 3` and timeout 60s, and API rerun passed **18 files / 102
+    passed / 5 skipped**; packages also passed individually (`db` 8/1 skipped, duplication 2,
+    worker 15, web 151, auth 28, AI 4).
+- **Final gate evidence (2026-12-24):** `pnpm build` passed; `pnpm typecheck`, `pnpm lint`
+  (0 errors, 2 img warnings), `pnpm format:check` recorded after final formatting; Playwright
+  Phase 8 **7 passed**; native Postgres **3 passed**; Lighthouse with production server:
+  **mobile** Home 0.95, Template 0.98, FAQ 0.98, About 0.97, LCP 1.72–1.88 s, TBT 102–226 ms,
+  CLS ≤0.043, JS 155–161 KiB; **desktop** all four **1.0** performance/a11y/SEO, LCP 0.14–0.30 s,
+  TBT 0 ms, CLS 0, JS 155–161 KiB. Accessibility/SEO are 1.0 in both modes and all Lighthouse
+  assertions pass after a clean production run (stale servers were killed before the run).

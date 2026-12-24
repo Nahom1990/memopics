@@ -38,11 +38,65 @@ admins, 60 minutes for designers by default) and have an absolute maximum
 (8 hours for admins, 12 hours for designers). These are configurable by the
 operator.
 
+## Handling an order (day-to-day)
+
+1. Open **Orders** in the admin sidebar (or the **Orders** section of the
+   dashboard). The top cards show awaiting-payment, paid/not-started, in-progress,
+   ready, completed-this-month and non-voided revenue received this month.
+2. Use **Needs attention** for orders unpaid past the configured days, customer
+   payment reports awaiting verification, and ready books not collected. Use the
+   search box for a tolerant order number, customer name or phone suffix, then
+   narrow with status/payment/date/binding/size/reported-payment filters. Press
+   **Export CSV** only when you need the audited spreadsheet containing customer
+   contact details.
+3. Open an order. Check the customer contact, book choices and itemised pricing
+   snapshot, pre-flight warnings the customer acknowledged, payment summary,
+   timeline, internal notes and consent record.
+4. When a customer taps **I have paid**, a yellow **Customer reports payment**
+   card appears. Press **Use these details** to copy their bank/reference into the
+   Record payment form (or Dismiss only if it is clearly not a payment). Enter the
+   amount in ETB, the bank, reference and received date, then **Record payment**.
+   If the amount covers the required deposit, **Mark as payment received** becomes
+   available; recording a payment never changes status automatically. If the
+   amount differs from due, review the warning first. To reverse an entry, give a
+   reason and **Void** it — payment rows are never deleted. Cancelled paid orders
+   can record a manual refund.
+5. Move the order through the allowed status buttons (only legal transitions are
+   offered). Cancelling after payment, moving back, or reopening a closed order
+   requires a reason; reopening also requires the admin step-up session. Add an
+   optional staff-only note and/or a customer-visible message (shown on tracking
+   and in the status email), then **Update status**. If someone else changed the
+   order, Luma shows a conflict and offers **Reload order** so you do not overwrite
+   their change.
+6. Inside **In progress**, set the workshop stage: Design check, Printing, Binding
+   or Finishing. Print the A4 **Order sheet** for the bench (large order number,
+   QR link back to the admin order, paper/cover/copies/extras, stage checkboxes
+   and handwritten note space).
+7. To prepare production, open **Production copy**. The customer's final version
+   is read-only. Press **Create production copy** to make a separate working
+   document; edits create revisions and are audit-logged with your account. Use
+   **Before / after** to compare against the customer snapshot. **Reset to
+   customer's version** asks for confirmation, archives the old working copy
+   read-only and starts a fresh copy. Customer projects and snapshots never
+   change. Missing photos show “Photo no longer available” after retention.
+   **Generate print PDF** is intentionally disabled until Phase 7.
+8. If the owner asks to erase a customer's personal data, open the order, press
+   **Erase customer personal data** and confirm. Name, phone, email and note are
+   replaced with anonymised placeholders; amounts, statuses and audit stay.
+   Only admins with a recent authenticator step-up can do this.
+
+Designers see a limited production view (order number, project title, book
+format, status, production stage and production copy) and can move paid orders
+into/through production or edit the production copy. They cannot see customer
+contact, delivery, prices, payments or bank references, export CSV, open the
+dashboard, add internal notes, cancel/reopen/complete orders or erase data.
+
 ## 3. The admin shell
 
 | Section          | What it does                                                                                                                                                                                                                                                                                                                                         |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboard        | Template counts by status, recent template edits, recent customer projects and catalog items needing attention.                                                                                                                                                                                                                                      |
+| Dashboard        | Order operations cards (awaiting payment, paid/not started, in-progress, ready, completed/revenue this month) and links to needs-attention orders; plus template counts, recent edits/projects and catalog items needing attention.                                                                                                                  |
+| Orders           | Search/filter/export orders and open order detail for status, payments, notes, consent, erasure, production copy and printable order sheet. Designers see the redacted production view.                                                                                                                                                              |     |
 | Templates        | Filter/sort by status, series, group or featured; inspect thumbnails, usage and last editor; bulk unpublish/archive/restore; open the editor, metadata form and version history.                                                                                                                                                                     |
 | Catalog groups   | Rename and reorder storefront groups and series. Admins can hide a group or series without deleting its templates.                                                                                                                                                                                                                                   |
 | Assets           | Upload reusable photos, cover images, backgrounds, stickers, logos and fonts with a licence, attribution and public-use flag; search, filter, bulk-tag and delete with usage guards.                                                                                                                                                                 |

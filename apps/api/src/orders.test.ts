@@ -100,7 +100,10 @@ async function prepare(app: TestApp["app"], cookie: string, projectId: string, r
         note: "",
         deliveryPreference: "pickup",
       },
-      privacyConsent: true,
+      privacyConsent: {
+        textVersion: "order-consent-v1",
+        privacyVersion: "privacy-2026-11-30",
+      },
     },
     issues,
   };
@@ -170,6 +173,42 @@ describe("orders API integration", () => {
         payload: ready.payload,
       });
       expect(second.statusCode).toBe(423);
+
+      const copyProject = await test.app.inject({
+        method: "POST",
+        url: `/v1/projects/${project.id}/duplicate`,
+        headers: { cookie: project.cookie, origin },
+      });
+      expect(copyProject.statusCode).toBe(201);
+      const noConsent = await test.app.inject({
+        method: "POST",
+        url: "/v1/orders",
+        headers: orderHeaders(project.cookie, {
+          "idempotency-key": `noconsent-${crypto.randomUUID()}`,
+        }),
+        payload: {
+          ...ready.payload,
+          projectId: copyProject.json<{ id: string }>().id,
+          privacyConsent: undefined,
+        },
+      });
+      expect(noConsent.statusCode).toBe(400);
+      const staleConsent = await test.app.inject({
+        method: "POST",
+        url: "/v1/orders",
+        headers: orderHeaders(project.cookie, {
+          "idempotency-key": `staleconsent-${crypto.randomUUID()}`,
+        }),
+        payload: {
+          ...ready.payload,
+          projectId: copyProject.json<{ id: string }>().id,
+          privacyConsent: {
+            textVersion: "order-consent-v0",
+            privacyVersion: "privacy-2026-11-30",
+          },
+        },
+      });
+      expect(staleConsent.statusCode, staleConsent.body).toBe(422);
 
       const locked = await test.app.inject({
         method: "PUT",
@@ -370,20 +409,38 @@ describe("orders API integration", () => {
         twoFactorEnabled: true,
       });
       const headers = orderHeaders(admin.cookie);
+      const designerDetail = await test.app.inject({
+        url: `/v1/admin/orders/${order.id}`,
+        headers: { cookie: designer.cookie },
+      });
+      expect(designerDetail.statusCode).toBe(200);
+      expect(designerDetail.body).not.toContain("0911234567");
+      expect(designerDetail.body).not.toContain("hana@example.test");
+      expect(designerDetail.body).not.toContain("totalMinor");
       expect(
-        (
-          await test.app.inject({
-            url: `/v1/admin/orders/${order.id}`,
-            headers: { cookie: designer.cookie },
-          })
-        ).statusCode,
-      ).toBe(403);
+        designerDetail.json<{ order: { contact?: unknown; payments?: unknown } }>().order.contact,
+      ).toBeUndefined();
       const detail = await test.app.inject({ url: `/v1/admin/orders/${order.id}`, headers });
       expect(detail.statusCode).toBe(200);
       expect(
         detail.json<{ order: { contact: { phone: string }; payments: unknown[] } }>().order.contact
           .phone,
       ).toBe("+251911234567");
+      const consentDetail = detail.json<{
+        order: {
+          consent: {
+            textVersion: string;
+            privacyPageVersion: string;
+            ipHash: string | null;
+            userAgentSummary: string;
+          };
+        };
+      }>().order.consent;
+      expect(consentDetail).toMatchObject({
+        textVersion: "order-consent-v1",
+        privacyPageVersion: "privacy-2026-11-30",
+      });
+      expect(consentDetail?.ipHash).toMatch(/^[0-9a-f]{32}$/);
 
       expect(
         (
