@@ -267,15 +267,12 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
         type="button"
         size="sm"
         className="h-9 px-3"
-        disabled
-        title={t("orderSoon")}
-        aria-describedby="order-soon"
+        disabled={Boolean(project.orderLocked)}
+        onClick={() => setPreflightOpen(true)}
+        title={project.orderLocked ? t("orderReadOnly") : t("preflightTitle")}
       >
         {t("order")}
       </Button>
-      <span id="order-soon" className="sr-only">
-        {t("orderSoon")}
-      </span>
 
       <p className="sr-only" aria-live="polite">
         {saveLabel}

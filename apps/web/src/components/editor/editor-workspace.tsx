@@ -22,6 +22,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useCopy } from "@/components/client-copy";
+import { duplicateProject } from "@/lib/order-client";
 import {
   changeProjectSize,
   DocumentConflictError,
@@ -191,6 +192,25 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
     refetchOnWindowFocus: true,
     refetchInterval: 4 * 60 * 1000,
   });
+
+  const [duplicating, setDuplicating] = useState(false);
+  const [duplicateError, setDuplicateError] = useState<string | null>(null);
+  const orderLocked = Boolean(projectQuery.data?.orderLocked);
+
+  async function duplicate() {
+    if (!projectQuery.data || duplicating) return;
+    setDuplicating(true);
+    setDuplicateError(null);
+    try {
+      const copy = await duplicateProject(projectQuery.data.id);
+      window.location.assign(`/projects/${copy.id}/editor`);
+    } catch (cause) {
+      setDuplicateError(
+        cause instanceof Error ? cause.message : "Could not duplicate this project.",
+      );
+      setDuplicating(false);
+    }
+  }
 
   const documentQuery = useQuery({
     queryKey: ["document", projectId],
@@ -644,9 +664,35 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
           Skip to canvas
         </a>
         <EditorTopBar project={projectQuery.data} />
-        {projectQuery.data.staffLocked ||
-        projectQuery.data.staffMode ||
-        projectQuery.data.lastStaffEdit ? (
+        {orderLocked ? (
+          <div
+            role="status"
+            className="border-amber-300 bg-amber-50 text-amber-950 flex flex-wrap items-center justify-center gap-3 border-b px-4 py-2 text-center text-xs font-medium"
+          >
+            <span>{t("orderedBanner")}</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => void duplicate()}
+              disabled={duplicating}
+            >
+              {duplicating ? t("duplicating") : t("duplicateProject")}
+            </Button>
+            {projectQuery.data?.orderCode ? (
+              <Link href={`/orders/${projectQuery.data.orderCode}`} className="underline">
+                {t("viewOrder")}
+              </Link>
+            ) : null}
+            {duplicateError ? (
+              <span role="alert" className="text-danger">
+                {duplicateError}
+              </span>
+            ) : null}
+          </div>
+        ) : projectQuery.data.staffLocked ||
+          projectQuery.data.staffMode ||
+          projectQuery.data.lastStaffEdit ? (
           <div
             role="status"
             className="border-amber-200 bg-amber-50 text-amber-950 border-b px-4 py-2 text-center text-xs font-medium"
@@ -660,10 +706,13 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
                   })}
           </div>
         ) : null}
-        <div className="grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)]">
+        <div
+          className={`grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)] ${orderLocked ? "pointer-events-none opacity-60" : ""}`}
+        >
           <EditorLeftRail project={projectQuery.data} />
           <main
             id="editor-canvas-host"
+            aria-disabled={orderLocked}
             className="relative min-h-0 min-w-0 overflow-hidden bg-[radial-gradient(circle_at_50%_0%,#fffaf4_0%,#f4ede3_45%,#e9ddce_100%)]"
             tabIndex={-1}
           >
@@ -681,7 +730,9 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
             ) : null}
           </main>
         </div>
-        <EditorBottomBar project={projectQuery.data} />
+        <div className={orderLocked ? "pointer-events-none opacity-60" : ""}>
+          <EditorBottomBar project={projectQuery.data} />
+        </div>
         <EditorShortcuts open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
         <EditorTour enabled={Boolean(bookDocument)} />
         <p className="sr-only" aria-live="polite">

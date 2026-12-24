@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@photobook/ui";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useCopy } from "@/components/client-copy";
@@ -47,7 +48,12 @@ export function EditorPreflight({
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useCopy("editor");
+  const router = useRouter();
   const document = useEditorStore((state) => state.document);
+  const saveStatus = useEditorStore((state) => state.saveStatus);
+  const dirty = useEditorStore((state) => Boolean(state.history?.isDirty));
+  const requestSave = useEditorStore((state) => state.requestSave);
+  const [checkoutPending, setCheckoutPending] = useState(false);
   const setView = useEditorStore((state) => state.setView);
   const setPageMode = useEditorStore((state) => state.setPageMode);
   const setActivePage = useEditorStore((state) => state.setActivePage);
@@ -116,6 +122,29 @@ export function EditorPreflight({
   const warningCount = grouped.warning.length;
   const blocked = criticalCount > 0;
   const needsAcknowledgement = warningCount > 0 && !acknowledged;
+  const warningIds = useMemo(() => grouped.warning.map((issue) => issue.id), [grouped]);
+  const canCheckout = Boolean(result) && !loading && !blocked && !needsAcknowledgement;
+
+  useEffect(() => {
+    if (!checkoutPending) return;
+    if (saveStatus === "saved" && !dirty) {
+      onOpenChange(false);
+      router.push(`/checkout/${project.id}`);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear pending after navigation starts
+      setCheckoutPending(false);
+    }
+  }, [checkoutPending, dirty, onOpenChange, project.id, router, saveStatus]);
+
+  function goToCheckout() {
+    if (!canCheckout) return;
+    try {
+      window.sessionStorage.setItem(`luma-order-ack:${project.id}`, JSON.stringify(warningIds));
+    } catch {
+      // Storage may be unavailable; the server still re-runs pre-flight.
+    }
+    setCheckoutPending(true);
+    requestSave();
+  }
 
   function jump(issue: PreflightIssue) {
     if (!document || !issue.spreadId) return;
@@ -270,6 +299,9 @@ export function EditorPreflight({
             ) : null}
           </div>
           <div className="flex items-center gap-2">
+            {saveStatus === "error" ? (
+              <span className="text-xs text-danger">{t("saveError")}</span>
+            ) : null}
             <Button
               type="button"
               variant="secondary"
@@ -277,8 +309,13 @@ export function EditorPreflight({
             >
               {t("preflightRecheck")}
             </Button>
-            <Button type="button" disabled title={t("orderComingSoon")}>
-              {t("order")}
+            <Button
+              type="button"
+              disabled={!canCheckout || checkoutPending}
+              onClick={goToCheckout}
+              title={project.orderLocked ? t("orderReadOnly") : undefined}
+            >
+              {checkoutPending ? t("saving") : t("order")}
             </Button>
           </div>
         </DialogFooter>

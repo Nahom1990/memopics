@@ -16,6 +16,7 @@ interface SessionUser {
 const navItems = [
   { href: "/", key: "home" as const },
   { href: "/projects", key: "projects" as const },
+  { href: "/orders", key: "orders" as const },
   { href: "/faq", key: "faq" as const },
   { href: "/about", key: "about" as const },
 ];

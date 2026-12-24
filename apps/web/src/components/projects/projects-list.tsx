@@ -131,7 +131,7 @@ export function ProjectsList({ minimum }: { minimum: number }) {
                   </div>
                 )}
                 <span className="absolute left-3 top-3 rounded-full bg-surface-raised/95 px-2.5 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-700 shadow-soft">
-                  {t("draft")}
+                  {project.orderLocked ? "Ordered" : t("draft")}
                 </span>
               </div>
               <div className="flex flex-1 flex-col p-5">
@@ -157,16 +157,28 @@ export function ProjectsList({ minimum }: { minimum: number }) {
                   <ButtonLink href={resumeHref} size="sm">
                     {ready ? t("chooseMode") : t("resume")}
                   </ButtonLink>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void remove(project)}
-                    disabled={deleting === project.id}
-                    aria-label={t("deleteLabel", { title: project.title })}
-                  >
-                    {deleting === project.id ? t("deleting") : t("delete")}
-                  </Button>
+                  {project.orderLocked ? (
+                    project.orderCode ? (
+                      <ButtonLink
+                        href={`/orders/${project.orderCode}/confirmation`}
+                        size="sm"
+                        variant="secondary"
+                      >
+                        View order
+                      </ButtonLink>
+                    ) : null
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void remove(project)}
+                      disabled={deleting === project.id}
+                      aria-label={t("deleteLabel", { title: project.title })}
+                    >
+                      {deleting === project.id ? t("deleting") : t("delete")}
+                    </Button>
+                  )}
                 </div>
               </div>
             </li>

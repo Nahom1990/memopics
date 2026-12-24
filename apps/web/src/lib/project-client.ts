@@ -56,6 +56,8 @@ export interface ProjectSummary {
   autoFill: boolean;
   ownerEmail: string | null;
   staffLocked: boolean;
+  orderLocked?: boolean;
+  orderCode?: string | null;
 }
 
 export interface ProjectDetail extends ProjectSummary {
