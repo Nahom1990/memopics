@@ -38,6 +38,7 @@ import { EditorOverview } from "./editor-overview";
 import { EditorPreflight } from "./editor-preflight";
 import { EditorPreview } from "./editor-preview";
 import { EditorShortcuts, useShortcutHelp } from "./editor-shortcuts";
+import { useEditorRuntime } from "./editor-runtime";
 import { useEditorStore, type EditorPanel } from "./editor-store";
 import { HistoryDialog } from "./editor-top-bar";
 import { EditorTour, restartEditorTour } from "./editor-tour";
@@ -69,6 +70,8 @@ function sheetTitle(sheet: Sheet | null, t: (key: string) => string): string {
 
 export function EditorMobile({ project }: { project: ProjectDetail }) {
   const t = useCopy("editor");
+  const runtime = useEditorRuntime();
+  const production = runtime.mode === "production";
   const document = useEditorStore((state) => state.document);
   const view = useEditorStore((state) => state.view);
   const selectedIds = useEditorStore((state) => state.selectedIds);
@@ -192,9 +195,9 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
         <Link
-          href={`/projects/${project.id}`}
+          href={runtime.backHref ?? `/projects/${project.id}`}
           className="inline-flex h-11 w-11 items-center justify-center rounded-md text-ink-700 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-          aria-label={t("backToProject")}
+          aria-label={production ? "Back to order" : t("backToProject")}
         >
           <ArrowLeftIcon className="h-5 w-5" />
         </Link>
@@ -210,22 +213,26 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
                   : t("unsaved")}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setSizeDialogOpen(true)}
-          disabled={project.status !== "draft" || project.staffLocked}
-          aria-label={`Change book size, ${
-            document ? (document.product.sizeLabel ?? getSize(document.product.size).label) : "Size"
-          }`}
-          title="Change book size"
-          className="inline-flex h-9 max-w-20 shrink-0 items-center rounded-full border border-line bg-surface-muted px-2 text-[10px] font-semibold text-ink-800 disabled:opacity-60"
-        >
-          <span className="truncate">
-            {document
-              ? (document.product.sizeLabel ?? getSize(document.product.size).label)
-              : "Size"}
-          </span>
-        </button>
+        {!production ? (
+          <button
+            type="button"
+            onClick={() => setSizeDialogOpen(true)}
+            disabled={project.status !== "draft" || project.staffLocked}
+            aria-label={`Change book size, ${
+              document
+                ? (document.product.sizeLabel ?? getSize(document.product.size).label)
+                : "Size"
+            }`}
+            title="Change book size"
+            className="inline-flex h-9 max-w-20 shrink-0 items-center rounded-full border border-line bg-surface-muted px-2 text-[10px] font-semibold text-ink-800 disabled:opacity-60"
+          >
+            <span className="truncate">
+              {document
+                ? (document.product.sizeLabel ?? getSize(document.product.size).label)
+                : "Size"}
+            </span>
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={undo}
@@ -544,20 +551,22 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
                   >
                     <StickerIcon className="h-4 w-4" /> {t("stickers")}
                   </button>
-                  <button
-                    type="button"
-                    disabled={project.status !== "draft" || project.staffLocked}
-                    onClick={() => {
-                      setSheet(null);
-                      setSizeDialogOpen(true);
-                    }}
-                    className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800 disabled:opacity-60"
-                  >
-                    <SettingsIcon className="h-4 w-4" /> Book size:{" "}
-                    {document
-                      ? (document.product.sizeLabel ?? getSize(document.product.size).label)
-                      : "—"}
-                  </button>
+                  {!production ? (
+                    <button
+                      type="button"
+                      disabled={project.status !== "draft" || project.staffLocked}
+                      onClick={() => {
+                        setSheet(null);
+                        setSizeDialogOpen(true);
+                      }}
+                      className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800 disabled:opacity-60"
+                    >
+                      <SettingsIcon className="h-4 w-4" /> Book size:{" "}
+                      {document
+                        ? (document.product.sizeLabel ?? getSize(document.product.size).label)
+                        : "—"}
+                    </button>
+                  ) : null}
                   <button
                     ref={overviewButtonRef}
                     type="button"
@@ -569,16 +578,42 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
                   >
                     <GridIcon className="h-4 w-4" /> {t("overview")}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSheet(null);
-                      setPreflightOpen(true);
-                    }}
-                    className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800"
-                  >
-                    <CheckCircleIcon className="h-4 w-4" /> {t("preflight")}
-                  </button>
+                  {production && runtime.onOpenCustomerVersion ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSheet(null);
+                        runtime.onOpenCustomerVersion?.();
+                      }}
+                      className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800"
+                    >
+                      <EyeIcon className="h-4 w-4" /> Customer&apos;s final version
+                    </button>
+                  ) : null}
+                  {production && runtime.onOpenRevisions ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSheet(null);
+                        runtime.onOpenRevisions?.();
+                      }}
+                      className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800"
+                    >
+                      <HistoryIcon className="h-4 w-4" /> Revisions &amp; reset
+                    </button>
+                  ) : null}
+                  {!production ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSheet(null);
+                        setPreflightOpen(true);
+                      }}
+                      className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800"
+                    >
+                      <CheckCircleIcon className="h-4 w-4" /> {t("preflight")}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => {
@@ -589,16 +624,18 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
                   >
                     ? {t("shortcuts")}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSheet(null);
-                      restartEditorTour();
-                    }}
-                    className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800"
-                  >
-                    {t("tourWelcomeTitle")}
-                  </button>
+                  {!production ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSheet(null);
+                        restartEditorTour();
+                      }}
+                      className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm font-medium text-ink-800"
+                    >
+                      {t("tourWelcomeTitle")}
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -621,9 +658,11 @@ export function EditorMobile({ project }: { project: ProjectDetail }) {
           requestAnimationFrame(() => overviewButtonRef.current?.focus());
         }}
       />
-      <EditorPreflight project={project} open={preflightOpen} onOpenChange={setPreflightOpen} />
+      {!production ? (
+        <EditorPreflight project={project} open={preflightOpen} onOpenChange={setPreflightOpen} />
+      ) : null}
       <EditorShortcuts open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
-      <EditorTour enabled />
+      <EditorTour enabled={!production} />
     </div>
   );
 }

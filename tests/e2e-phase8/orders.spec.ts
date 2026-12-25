@@ -26,6 +26,29 @@ async function hideOverlay(page: Page) {
   });
 }
 
+async function addCanvasText(page: Page, viewportName: string) {
+  if (viewportName === "mobile") {
+    await page.getByRole("tab", { name: "More", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Add text" }).click();
+  } else {
+    await page.getByRole("button", { name: "Add text" }).click();
+  }
+  // The text tool enters inline editing immediately; commit real content so the
+  // empty-text cleanup does not create a second revision while later steps run.
+  const editor = page.getByLabel("Edit text on canvas");
+  await editor.fill("Production note");
+  await editor.press("Escape");
+}
+
+async function openProductionPanel(page: Page, viewportName: string, name: string) {
+  if (viewportName === "mobile") {
+    await page.getByRole("tab", { name: "More", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name }).click();
+  } else {
+    await page.getByRole("button", { name }).click();
+  }
+}
+
 async function createSession(db: Client, role: string, name: string) {
   const email = `phase8b-${role}-${Date.now()}-${Math.random().toString(36).slice(2)}@luma.test`;
   const token = randomBytes(32).toString("base64url");
@@ -279,23 +302,151 @@ test("browser checkout, tracking, account order list and admin lifecycle", async
         path: `${screenshots}/admin-order-detail-${viewportName}.png`,
         fullPage: true,
       });
+      const projectDocumentBefore = (
+        await db.query<{ revision: number; document: Record<string, unknown> }>(
+          "select revision, document from documents where project_id = $1",
+          [prepared.project.id],
+        )
+      ).rows[0];
+      expect(projectDocumentBefore).toBeTruthy();
       await page.goto(`/admin/orders/${order.id}/production`);
       await expect(page.getByText(`Customer's final version, order ${order.code}`)).toBeVisible({
         timeout: 30_000,
       });
-      await page.getByRole("button", { name: "Production copy", exact: true }).click();
-      await page.getByRole("button", { name: "Create production copy" }).click();
-      await expect(page.getByText(`Production copy for order ${order.code}`)).toBeVisible({
-        timeout: 20_000,
-      });
+      await page.getByRole("button", { name: /Create production copy/i }).click();
+      await expect(page.locator("[data-editor]")).toBeVisible({ timeout: 30_000 });
       await expect(
-        page.getByRole("button", { name: /Generate print PDF \(coming in Phase 7\)/ }),
-      ).toBeDisabled();
+        page.locator("[data-editor] p:visible", { hasText: order.code }).first(),
+      ).toBeVisible({ timeout: 30_000 });
+
+      const beforeEditRes = await page.request.get(
+        `${apiURL}/v1/admin/orders/${order.id}/production-copy`,
+        { headers: authHeaders(admin.cookie) },
+      );
+      expect(beforeEditRes.ok()).toBe(true);
+      const beforeEdit = (await beforeEditRes.json()) as {
+        customerDocument: Record<string, unknown>;
+        productionCopy: { revision: number; document: Record<string, unknown> };
+      };
+      expect(beforeEdit.productionCopy.revision).toBe(1);
+
+      const adminSave = page.waitForResponse(
+        (r) =>
+          r.url().endsWith(`/v1/admin/orders/${order.id}/production-copy`) &&
+          r.request().method() === "PUT",
+        { timeout: 30_000 },
+      );
+      await addCanvasText(page, viewportName);
+      const adminSaveResponse = await adminSave;
+      expect(adminSaveResponse.status(), await adminSaveResponse.text()).toBe(200);
+
+      const afterAdminRes = await page.request.get(
+        `${apiURL}/v1/admin/orders/${order.id}/production-copy`,
+        { headers: authHeaders(admin.cookie) },
+      );
+      const afterAdmin = (await afterAdminRes.json()) as {
+        customerDocument: Record<string, unknown>;
+        productionCopy: { revision: number; document: Record<string, unknown> };
+      };
+      expect(afterAdmin.productionCopy.revision).toBe(2);
+      expect(afterAdmin.customerDocument).toEqual(beforeEdit.customerDocument);
+      expect(afterAdmin.productionCopy.document).not.toEqual(beforeEdit.customerDocument);
+
       await expectNoSeriousAxeViolations(page);
       await page.screenshot({
         path: `${screenshots}/admin-production-copy-${viewportName}.png`,
-        fullPage: true,
+        fullPage: false,
       });
+
+      await openProductionPanel(page, viewportName, "Customer's final version");
+      const compareDialog = page.getByRole("dialog");
+      await expect(compareDialog.getByRole("heading", { name: "Compare versions" })).toBeVisible();
+      await expect(
+        compareDialog.getByRole("tab", { name: "Customer's final version" }),
+      ).toBeVisible();
+      await expect(
+        compareDialog.getByRole("tab", { name: "Latest saved production copy" }),
+      ).toBeEnabled();
+      await page.keyboard.press("Escape");
+      await expect(compareDialog).toHaveCount(0);
+
+      // Designers can reopen the same canvas editor and save another revision.
+      const designer = await createSession(db, "designer", "Phase 8 Designer");
+      await page.context().clearCookies();
+      await page
+        .context()
+        .addCookies([
+          { name: "authjs.session-token", value: designer.token, domain: "localhost", path: "/" },
+        ]);
+      await page.goto(`/admin/orders/${order.id}/production`);
+      await expect(page.locator("[data-editor]")).toBeVisible({ timeout: 30_000 });
+      await expect(
+        page.locator("[data-editor] p:visible", { hasText: order.code }).first(),
+      ).toBeVisible({ timeout: 30_000 });
+      const designerSave = page.waitForResponse(
+        (r) =>
+          r.url().endsWith(`/v1/admin/orders/${order.id}/production-copy`) &&
+          r.request().method() === "PUT",
+        { timeout: 30_000 },
+      );
+      await addCanvasText(page, viewportName);
+      const designerSaveResponse = await designerSave;
+      expect(designerSaveResponse.status(), await designerSaveResponse.text()).toBe(200);
+      const afterDesignerRes = await page.request.get(
+        `${apiURL}/v1/admin/orders/${order.id}/production-copy`,
+        { headers: authHeaders(designer.cookie) },
+      );
+      const afterDesigner = (await afterDesignerRes.json()) as {
+        customerDocument: Record<string, unknown>;
+        productionCopy: { revision: number };
+      };
+      expect(afterDesigner.productionCopy.revision).toBe(3);
+      expect(afterDesigner.customerDocument).toEqual(beforeEdit.customerDocument);
+
+      await page.context().clearCookies();
+      await page
+        .context()
+        .addCookies([
+          { name: "authjs.session-token", value: admin.token, domain: "localhost", path: "/" },
+        ]);
+      await page.goto(`/admin/orders/${order.id}/production`);
+      await expect(page.locator("[data-editor]")).toBeVisible({ timeout: 30_000 });
+      await openProductionPanel(page, viewportName, "Revisions & reset");
+      const revisionsDialog = page.getByRole("dialog");
+      await expect(revisionsDialog.getByText("Current working revision:")).toContainText(
+        "Revision 3",
+      );
+      await expect(revisionsDialog.getByText("Revision 3").first()).toBeVisible();
+      await revisionsDialog.getByLabel("Reset reason").fill("Reset from browser coverage");
+      page.once("dialog", (dialog) => void dialog.accept());
+      const resetReload = page.waitForEvent("framenavigated");
+      const resetResponse = page.waitForResponse(
+        (r) =>
+          r.url().endsWith(`/v1/admin/orders/${order.id}/production-copy/reset`) &&
+          r.request().method() === "POST",
+      );
+      await revisionsDialog.getByRole("button", { name: "Reset production copy" }).click();
+      expect((await resetResponse).status()).toBe(200);
+      await resetReload;
+      await expect(page.locator("[data-editor]")).toBeVisible({ timeout: 30_000 });
+      const afterResetRes = await page.request.get(
+        `${apiURL}/v1/admin/orders/${order.id}/production-copy`,
+        { headers: authHeaders(admin.cookie) },
+      );
+      const afterReset = (await afterResetRes.json()) as {
+        customerDocument: Record<string, unknown>;
+        productionCopy: { revision: number };
+      };
+      expect(afterReset.productionCopy.revision).toBe(1);
+      expect(afterReset.customerDocument).toEqual(beforeEdit.customerDocument);
+      const projectDocumentAfter = (
+        await db.query<{ revision: number; document: Record<string, unknown> }>(
+          "select revision, document from documents where project_id = $1",
+          [prepared.project.id],
+        )
+      ).rows[0];
+      expect(projectDocumentAfter).toEqual(projectDocumentBefore);
+
       await page.goto(`/admin/order-sheet/${order.id}`);
       await expect(page.getByRole("heading", { name: order.code })).toBeVisible({
         timeout: 30_000,

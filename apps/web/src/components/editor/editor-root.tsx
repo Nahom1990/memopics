@@ -15,7 +15,11 @@ const EditorWorkspace = dynamic(
   },
 );
 
-export function EditorRoot({ projectId }: { projectId: string }) {
+export function EditorRoot(
+  props:
+    | { projectId: string; productionOrderId?: undefined }
+    | { productionOrderId: string; projectId?: undefined },
+) {
   const [client] = useState(
     () =>
       new QueryClient({
@@ -32,7 +36,7 @@ export function EditorRoot({ projectId }: { projectId: string }) {
   return (
     <QueryClientProvider client={client}>
       <EditorFontFaces />
-      <EditorWorkspace projectId={projectId} />
+      <EditorWorkspace {...props} />
     </QueryClientProvider>
   );
 }

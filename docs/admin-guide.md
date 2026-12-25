@@ -73,13 +73,20 @@ operator.
    QR link back to the admin order, paper/cover/copies/extras, stage checkboxes
    and handwritten note space).
 7. To prepare production, open **Production copy**. The customer's final version
-   is read-only. Press **Create production copy** to make a separate working
-   document; edits create revisions and are audit-logged with your account. Use
-   **Before / after** to compare against the customer snapshot. **Reset to
-   customer's version** asks for confirmation, archives the old working copy
-   read-only and starts a fresh copy. Customer projects and snapshots never
-   change. Missing photos show “Photo no longer available” after retention.
-   **Generate print PDF** is intentionally disabled until Phase 7.
+   is read-only; use **Open customer's final version** to inspect it at any time.
+   Press **Create production copy & open canvas editor** to create a separate
+   working document in the full visual book editor. Use the same canvas, layouts,
+   photos, text, backgrounds, stickers, photo adjustments, undo/redo and history
+   as the customer editor; autosave records each saved revision and the top bar
+   shows **Saved · Rev N**. The ordered size, binding and cover type are locked,
+   and photo uploads/deletions are disabled because production reuses the
+   customer's snapshot photos read-only. Use **Customer's final version** to
+   compare against the read-only snapshot and **Revisions & reset** to inspect
+   saved canvas revisions. Resetting asks for confirmation and a reason, archives
+   the old working copy read-only and starts a fresh revision-1 copy from the
+   customer snapshot. Customer projects and snapshots never change. Missing
+   photos show “Photo no longer available” after retention. **Generate print PDF**
+   is intentionally disabled until Phase 7.
 8. If the owner asks to erase a customer's personal data, open the order, press
    **Erase customer personal data** and confirm. Name, phone, email and note are
    replaced with anonymised placeholders; amounts, statuses and audit stay.

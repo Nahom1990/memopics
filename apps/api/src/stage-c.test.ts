@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+
+import { createStarterDocument } from "@photobook/document";
 import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { buildApp } from "./app";
@@ -87,12 +90,25 @@ async function setup() {
     .insert(siteSettings)
     .values({ key: "orderSnapshotsTest", value: {} })
     .onConflictDoNothing();
-  // Snapshot with empty document via direct SQL table import lazily
+  // Snapshot with a valid immutable starter document via direct SQL table import lazily
   const { orderSnapshots } = await import("@photobook/db/schema");
+  const snapshotConfig = {
+    size: "20x20" as const,
+    binding: "hardcover" as const,
+    cover: "linen" as const,
+    pageCount: 24,
+  };
+  const snapshotDocument = createStarterDocument({
+    projectId: randomUUID(),
+    title: "Secret Book",
+    config: snapshotConfig,
+    photos: [],
+    now: "2026-12-04T00:00:00.000Z",
+  });
   await database.db.insert(orderSnapshots).values({
     orderId: order!.id,
-    document: { revision: 1, pages: [] },
-    productConfig: { size: "20x20", binding: "hardcover", cover: "linen" },
+    document: snapshotDocument as unknown as Record<string, unknown>,
+    productConfig: snapshotConfig as unknown as Record<string, unknown>,
   });
   return {
     database,
@@ -100,6 +116,7 @@ async function setup() {
     admin,
     designer,
     order: order!,
+    snapshotDocument,
     close: async () => {
       await app.close();
       await database.close();
@@ -210,17 +227,43 @@ describe("Stage C admin order operations", () => {
       expect(created.statusCode, created.body).toBe(201);
       const copy = created.json<{ productionCopy: { id: string; revision: number } }>()
         .productionCopy;
+      const invalidUpdate = await t.app.inject({
+        method: "PUT",
+        url: `/v1/admin/orders/${t.order.id}/production-copy`,
+        headers: designerHeaders,
+        payload: {
+          document: { revision: 1, pages: [] },
+          revision: 1,
+          note: "Not a valid document",
+        },
+      });
+      expect(invalidUpdate.statusCode, invalidUpdate.body).toBe(400);
       const updated = await t.app.inject({
         method: "PUT",
         url: `/v1/admin/orders/${t.order.id}/production-copy`,
         headers: designerHeaders,
         payload: {
-          document: { revision: 1, pages: [{ note: "production edit" }] },
+          document: { ...t.snapshotDocument, revision: 1 },
           revision: 1,
           note: "Adjusted",
         },
       });
       expect(updated.statusCode, updated.body).toBe(200);
+      const wrongFormat = await t.app.inject({
+        method: "PUT",
+        url: `/v1/admin/orders/${t.order.id}/production-copy`,
+        headers: designerHeaders,
+        payload: {
+          document: {
+            ...t.snapshotDocument,
+            product: { ...t.snapshotDocument.product, coverType: "softcover" },
+          },
+          revision: 2,
+          note: "Try changing ordered format",
+        },
+      });
+      expect(wrongFormat.statusCode, wrongFormat.body).toBe(400);
+      expect(wrongFormat.body).toContain("cannot change the ordered book format");
       const reset = await t.app.inject({
         method: "POST",
         url: `/v1/admin/orders/${t.order.id}/production-copy/reset`,
@@ -240,10 +283,13 @@ describe("Stage C admin order operations", () => {
       });
       expect(
         compare.json<{
-          customerDocument: { pages: unknown[] };
+          customerDocument: { id: string; spreads: unknown[] };
           productionCopy: { revision: number };
-        }>().customerDocument.pages,
-      ).toEqual([]);
+        }>().customerDocument.id,
+      ).toBe(t.snapshotDocument.id);
+      expect(
+        compare.json<{ customerDocument: { spreads: unknown[] } }>().customerDocument.spreads,
+      ).toHaveLength(t.snapshotDocument.spreads.length);
       expect(compare.json<{ productionCopy: { revision: number } }>().productionCopy.revision).toBe(
         1,
       );
@@ -253,14 +299,14 @@ describe("Stage C admin order operations", () => {
         method: "PUT",
         url: `/v1/admin/orders/${t.order.id}/production-copy`,
         headers: designerHeaders,
-        payload: { document: { revision: 2 }, revision: 1 },
+        payload: { document: { ...t.snapshotDocument, revision: 2 }, revision: 1 },
       });
-      expect(conflict.statusCode).toBe(200);
+      expect(conflict.statusCode, conflict.body).toBe(200);
       const stale = await t.app.inject({
         method: "PUT",
         url: `/v1/admin/orders/${t.order.id}/production-copy`,
         headers: designerHeaders,
-        payload: { document: { revision: 3 }, revision: 1 },
+        payload: { document: { ...t.snapshotDocument, revision: 3 }, revision: 1 },
       });
       expect(stale.statusCode).toBe(409);
 

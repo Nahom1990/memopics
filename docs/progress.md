@@ -3111,10 +3111,13 @@ phase-5d/book-viewer main` exits 0, so every accepted phase through 5D is
   premium-board total update, pre-flight warning acknowledgement and place order, confirmation code,
   tracking generic wrong-phone/unknown-code message and correct tracking, signed-in same-email
   “My orders” claim (fixed guest-order email claim in `/v1/orders`), customer detail with no
-  download/export controls, admin list/detail lifecycle timeline, production-copy creation and
-  disabled Phase 7 print PDF, and printable QR order sheet; axe serious/critical checks run on
-  checkout, confirmation, tracking, My orders, order detail, admin list, admin detail and
-  production copy. Screenshots: `docs/screenshots/phase-8b/{checkout,confirmation,tracking,my-orders,order-detail,admin-orders,admin-order-detail,admin-production-copy,admin-order-sheet}-{desktop,tablet,mobile}.png`
+  download/export controls, admin list/detail lifecycle timeline, production-copy creation,
+  opening the full visual canvas editor, real canvas text edits saved through the production API
+  by both admin and designer, customer-version compare, revisions/reset dialog (archive + fresh
+  revision 1), verified immutable customer snapshot and project document, and disabled Phase 7
+  print PDF, and printable QR order sheet; axe serious/critical checks run on checkout,
+  confirmation, tracking, My orders, order detail, admin list, admin detail and the production
+  canvas. Screenshots: `docs/screenshots/phase-8b/{checkout,confirmation,tracking,my-orders,order-detail,admin-orders,admin-order-detail,admin-production-copy,admin-order-sheet}-{desktop,tablet,mobile}.png`
   (mobile browser project files are named `mobile`; widths are 1280/768/390). Playwright Phase 8
   config **7 passed** (`pricing.spec.ts` 4 + `orders.spec.ts` 3). Remaining browser gaps: no
   dedicated UI test for mid-checkout price-list publish acceptance, browser-level cancel-unpaid
@@ -3152,15 +3155,23 @@ phase-5d/book-viewer main` exits 0, so every accepted phase through 5D is
   search/filter/sort/cursor/counts, CSV export with admin-only phone/email and audit,
   dashboard cards/attention lists (unpaid, reported payments, ready-not-collected, photos nearing
   purge), append-only notes, erasure, production-copy lifecycle with independent revisions,
-  conflict check, reset/archive and signed admin-only photo URLs with unavailable markers.
+  conflict check, reset/archive and signed admin-only photo URLs with unavailable markers plus
+  photo metadata for the canvas. Production-copy reads include order/project/title/config for the
+  canvas, and updates validate the full document schema before stamping the next revision while
+  rejecting changes to ordered `size`, `binding` or `coverType`.
 - **Permissions/security:** shared `/v1/admin/orders` routes allow admin or designer; designers get
   API-redacted payloads limited to order number, project title, size/binding/cover, status,
   production stage and production-copy data; contact, delivery, price, payment, bank, consent and
   audit fields are absent from JSON. Designers may move `payment_received`/`in_progress`/`ready`
-  and change production stage (with transition reasons/revision/same-origin) and edit production
-  copies, but cannot record payments, notes, cancel/reopen/complete, export CSV, view dashboard or
-  erase. Admin mutations (payments/voids/refunds/post-payment cancels/reopen/erasure/notes/copy
-  reset) require step-up TOTP and write audit rows with metadata-only PII. Erasure replaces name
+  and change production stage (with transition reasons/revision/same-origin) and create/edit/reset
+  production copies from the canvas, but cannot record payments, notes, cancel/reopen/complete,
+  export CSV, view dashboard or erase. Admin mutations (payments/voids/refunds/post-payment
+  cancels/reopen/erasure/notes/copy reset/edits) require step-up TOTP and write audit rows with
+  metadata-only PII. Production canvas saves use the same revision/same-origin/CSRF checks, keep
+  the immutable snapshot and customer project untouched, use a synthetic `production:${orderId}`
+  project id so accidental customer-project UI calls cannot hit the real project, and skip
+  customer project analytics/mutations (uploads, deletes, smart actions, share links, checkout,
+  preflight, size/template actions). Erasure replaces name
   `[erased]`, phone `+100000000000` (DB E.164-safe placeholder), email `null`, note `[erased]`,
   keeps amounts/statuses and audits without previous PII. Owner notifications are best-effort and
   default off. API logger scan test confirms customer phone/email never appear in logs.
@@ -3172,44 +3183,55 @@ phase-5d/book-viewer main` exits 0, so every accepted phase through 5D is
   warnings, payment summary/record/void/refund, customer-reported payment with “Use these details”
   prefill and Dismiss, one-click “Mark as payment received”, timeline, internal notes, consent,
   audit trail, open customer project, production copy and A4 order sheet links, erasure dialog.
-  `/admin/orders/[id]/production` shows read-only customer snapshot with the required banner and
-  BookViewer, signed photo strip/unavailable retention message, creates an independent production
-  copy (structured JSON working editor with revision note save, revision conflict, before/after
-  modes, BookViewer, reset confirmation that archives old copy read-only and creates a fresh
-  revision-1 copy) and disabled “Generate print PDF (coming in Phase 7)”. `/admin/order-sheet/[id]`
+  `/admin/orders/[id]/production` shows the no-copy state with the required read-only customer
+  snapshot banner and **Create production copy & open canvas editor** button. Once a copy exists it
+  portals a full-screen visual `EditorWorkspace` canvas (layouts, photos, text, backgrounds,
+  stickers, adjustments, undo/redo, history and preview) in production runtime mode with a custom
+  top bar (back to order, order/project/format, undo/redo/history, autosave status + revision,
+  save, customer-version compare, preview, revisions & reset). Mobile uses the shared mobile
+  canvas/tools with a More sheet for customer compare and revisions. Dialogs provide a read-only
+  `BookViewer` compare against the immutable customer snapshot and a revisions list plus confirmed
+  reset that archives the old copy read-only and creates a fresh revision-1 copy. Photo uploads,
+  deletions, smart actions, size changes, preflight, checkout and share links are hidden/disabled;
+  signed snapshot photos and unavailable-retention messaging remain read-only. `/admin/order-sheet/[id]`
   is standalone printable A4 with large order number, QR to admin order, customer contact,
   format/paper/cover/page count/copies/extras/delivery, customer note, production-stage checkboxes
-  and handwritten note space. Admin shell/sidebar nav and print hiding updated; 2 img lint
-  warnings only.
-- **Docs:** ADR 0040 production-copy isolation, ADR 0041 designer redaction, ADR 0042
-  erasure/order retention; `docs/security/permissions.md` matrix updated; `docs/admin-guide.md`
-  “Handling an order” non-developer step-by-step added.
+  and handwritten note space. Admin shell/sidebar nav and print hiding updated; 1 img lint warning
+  remains in the standalone order sheet.
+- **Docs:** ADR 0040 production-copy isolation and 2026-12-25 canvas-runtime update, ADR 0041
+  designer redaction, ADR 0042 erasure/order retention; `docs/security/permissions.md` matrix
+  updated; `docs/admin-guide.md` “Handling an order” non-developer step-by-step updated for the
+  production canvas.
 - **Stage C tests/evidence:** `apps/api/src/stage-c.test.ts` **2 passed** covers designer field
   redaction and forbidden route matrix, designer allowed status/stage-only updates, customer
-  timeline hiding staff-only stages, production-copy create/update/conflict/reset/archive and
-  snapshot independence, admin notes, CSV/audit, dashboard/list parity, erasure placeholder
+  timeline hiding staff-only stages, production-copy create/update/conflict/reset/archive,
+  full-document schema validation (invalid payload rejected), ordered format mutations rejected,
+  and snapshot independence, admin notes, CSV/audit, dashboard/list parity, erasure placeholder
   keeping amounts/status and audit PII absence, and API log-output scan. `orders.spec.ts` passes at
-  desktop/tablet/mobile (3 passed) with axe checks and admin Stage C screenshots copied to
-  `docs/screenshots/phase-8c/`. Native Postgres and worker/db/duplication suites above pass.
+  desktop/tablet/mobile (3 passed): admin creates the copy in the browser, edits text on the real
+  canvas, saves Rev 2, opens the customer compare dialog; a designer reopens the canvas and saves
+  Rev 3; admin revisions/reset dialog archives the old copy and creates fresh Rev 1 while the
+  immutable snapshot and customer project document remain unchanged; axe serious/critical checks
+  pass on the production canvas and updated screenshots live in
+  `docs/screenshots/phase-8b/admin-production-copy-*` and `docs/screenshots/phase-8c/`. Native
+  Postgres integration **3 passed** (2026-12-25) and worker/db/duplication suites above pass.
 - **Known limitations / not claimed complete:**
-  - Production-copy UI is a functional structured-document editor with revisions, reset/archive,
-    before/after, BookViewer and signed photos, but does **not** integrate the full visual canvas
-    editor with autosave, undo/redo stack or named milestones, and does not render a pre-flight
-    panel on the production page. The immutable snapshot is never edited/saved and customer project
-    isolation is tested.
+  - Production canvas intentionally locks ordered size/binding/cover type and disables photo
+    uploads, deletion, smart actions, customer share links, preflight/checkout and customer
+    project mutations; snapshot photos are reused read-only. No print PDF/export (Phase 7 not
+    started).
   - Owner notification emails are implemented as best-effort configurable hooks (seeded default
     off, `ownerEmail` setting) but have no dedicated test or admin settings UI.
-  - Stage C browser coverage exercises admin list/detail/production/order-sheet, but not every
-    listed scenario in a browser: designer production browser view, conflict reload dialog UI,
-    UI reset/reopen/erasure/CSV interactions, and 12-scenario axe matrix are covered partly by
-    API tests and partly at desktop/tablet/mobile rather than as 12 separate browser tests.
+  - Stage C browser coverage exercises admin/designer canvas saves, customer compare,
+    revisions/reset, snapshot/project immutability and axe at desktop/tablet/mobile, but designer
+    creation/reset, conflict reload dialog, erasure/CSV/reopen and the full 12-scenario axe matrix
+    are covered by API tests and shared browser checks rather than as 12 separate browser flows.
   - `owner legal review` remains a launch-gate flag for the owner; `orderRecordYears` is stored
     policy configuration and does not itself auto-delete order records in this implementation
     (photos are purged by retention worker; order records retained).
-  - Full `pnpm test` under high parallel PGlite contention initially timed out API tests; API
-    vitest config now caps `maxWorkers: 3` and timeout 60s, and API rerun passed **18 files / 102
-    passed / 5 skipped**; packages also passed individually (`db` 8/1 skipped, duplication 2,
-    worker 15, web 151, auth 28, AI 4).
+  - Full `pnpm test` after capping API vitest `maxWorkers: 3` and timeout 60s passes all **15/15
+    tasks** (`api` 18 files / **102 passed / 5 skipped**, `web` 33 files / **151 passed**, `db` 8
+    passed / 1 skipped, worker 15, auth 28, AI 4, duplication 2; remaining package suites pass).
 - **Final gate evidence (2026-12-24):** `pnpm build` passed; `pnpm typecheck`, `pnpm lint`
   (0 errors, 2 img warnings), `pnpm format:check` recorded after final formatting; Playwright
   Phase 8 **7 passed**; native Postgres **3 passed**; Lighthouse with production server:
@@ -3217,3 +3239,12 @@ phase-5d/book-viewer main` exits 0, so every accepted phase through 5D is
   CLS ≤0.043, JS 155–161 KiB; **desktop** all four **1.0** performance/a11y/SEO, LCP 0.14–0.30 s,
   TBT 0 ms, CLS 0, JS 155–161 KiB. Accessibility/SEO are 1.0 in both modes and all Lighthouse
   assertions pass after a clean production run (stale servers were killed before the run).
+- **Canvas update gate evidence (2026-12-25):** `pnpm build` passed; `pnpm typecheck` **16/16
+  tasks**; `pnpm lint` **0 errors / 1 warning** (existing order-sheet `<img>`); `pnpm format:check`
+  passed; `pnpm api:check` produced no OpenAPI/client schema diff; `pnpm test` **15/15 tasks**;
+  native Postgres integration **3 passed**; Playwright Phase 8 **7 passed** (orders ×
+  desktop/tablet/mobile + pricing × 4); Lighthouse with clean production server:
+  **mobile** Home 0.93, Template 0.96, FAQ 0.98, About 0.98, LCP 1.68–1.71 s, TBT 106–296 ms,
+  CLS ≤0.043, JS 155–161 KiB (within 170 KiB budget); **desktop** all four **1.0**
+  performance/a11y/SEO, LCP 0.09–0.17 s, TBT 0 ms, CLS 0, JS 155–161 KiB (within 256 KiB budget).
+  All Lighthouse assertions pass after a clean production run.

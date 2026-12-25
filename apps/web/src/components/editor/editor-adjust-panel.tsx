@@ -24,6 +24,7 @@ import {
 import { useCopy } from "@/components/client-copy";
 import { recordEvent, type ProjectDetail } from "@/lib/project-client";
 
+import { useEditorRuntime } from "./editor-runtime";
 import { useEditorStore } from "./editor-store";
 import { useImage } from "./use-image";
 
@@ -149,6 +150,8 @@ function Slider({
 
 export function EditorAdjustPanel({ project }: { project: ProjectDetail }) {
   const t = useCopy("editor");
+  const runtime = useEditorRuntime();
+  const production = runtime.mode === "production";
   const document = useEditorStore((state) => state.document);
   const view = useEditorStore((state) => state.view);
   const selectedIds = useEditorStore((state) => state.selectedIds);
@@ -207,14 +210,14 @@ export function EditorAdjustPanel({ project }: { project: ProjectDetail }) {
       adjustments: next,
     });
   };
+  const analyze = (scope: "photo" | "page" | "all", presetId: string) => {
+    if (!production) recordEvent(project.id, "adjustment_used", { presetId, scope });
+  };
   const commit = (next: Partial<PhotoAdjustments>, presetId?: string) => {
     setAdjustmentPreview(null);
     setPreviewLowQuality(false);
     execute({ type: "set-adjustments", elementIds: [frame.id], adjustments: next });
-    recordEvent(project.id, "adjustment_used", {
-      presetId: presetId ?? "custom",
-      scope: "photo",
-    });
+    analyze("photo", presetId ?? "custom");
   };
   const start = () => setPreviewLowQuality(true);
 
@@ -336,7 +339,7 @@ export function EditorAdjustPanel({ project }: { project: ProjectDetail }) {
             type="button"
             onClick={() => {
               applyAdjustments("page", adjustments);
-              recordEvent(project.id, "adjustment_used", { scope: "page", presetId: "custom" });
+              analyze("page", "custom");
             }}
             className="border-sand-200 rounded-lg border px-2 py-1.5 text-[11px] font-medium text-ink-700"
           >
@@ -346,7 +349,7 @@ export function EditorAdjustPanel({ project }: { project: ProjectDetail }) {
             type="button"
             onClick={() => {
               applyAdjustments("all", adjustments);
-              recordEvent(project.id, "adjustment_used", { scope: "all", presetId: "custom" });
+              analyze("all", "custom");
             }}
             className="border-sand-200 rounded-lg border px-2 py-1.5 text-[11px] font-medium text-ink-700"
           >

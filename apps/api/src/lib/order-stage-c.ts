@@ -16,6 +16,7 @@ import {
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { writeAudit } from "./admin-security";
+import { validateIncomingDocument } from "./document-validation";
 import { HttpError } from "./http";
 import { getOrderAdminDetail, listOrdersAdmin } from "./orders";
 import { requireStorage } from "./storage";
@@ -436,12 +437,35 @@ async function signedSnapshotPhotos(db: Database, photoIds: string[]) {
       return null;
     }
   })();
-  if (!storage) return photoIds.map((id) => ({ id, url: null, unavailable: true }));
-  const result: Array<{ id: string; url: string | null; unavailable: boolean }> = [];
+  const metadata = (id: string) => {
+    const photo = rows.find((p) => p.id === id);
+    return {
+      width: photo?.width ?? null,
+      height: photo?.height ?? null,
+      dpi: photo?.dpi ?? {},
+      capturedAt: photo?.capturedAt?.toISOString() ?? null,
+      blurScore: photo?.blurScore ?? null,
+      warnings: photo?.warnings ?? [],
+    };
+  };
+  if (!storage) {
+    return photoIds.map((id) => ({ id, url: null, unavailable: true, ...metadata(id) }));
+  }
+  const result: Array<{
+    id: string;
+    url: string | null;
+    unavailable: boolean;
+    width: number | null;
+    height: number | null;
+    dpi: Record<string, unknown>;
+    capturedAt: string | null;
+    blurScore: number | null;
+    warnings: Array<{ code: string; message: string }>;
+  }> = [];
   for (const id of photoIds) {
     const photo = rows.find((p) => p.id === id);
     if (!photo) {
-      result.push({ id, url: null, unavailable: true });
+      result.push({ id, url: null, unavailable: true, ...metadata(id) });
       continue;
     }
     const deriv =
@@ -452,9 +476,9 @@ async function signedSnapshotPhotos(db: Database, photoIds: string[]) {
     try {
       await storage.headObject({ bucket, key });
       const url = await storage.signedGetUrl({ bucket, key, expiresInSeconds: 900 });
-      result.push({ id, url, unavailable: false });
+      result.push({ id, url, unavailable: false, ...metadata(id) });
     } catch {
-      result.push({ id, url: null, unavailable: true });
+      result.push({ id, url: null, unavailable: true, ...metadata(id) });
     }
   }
   return result;
@@ -584,6 +608,9 @@ export async function getProductionCopy(db: Database, orderId: string, role: Sta
   return {
     orderId,
     orderCode: order.code,
+    projectId: order.projectId,
+    projectTitle: order.projectTitle,
+    productConfig: snapshot.productConfig,
     customerRevision: snapshot.createdAt.toISOString(),
     customerDocument: snapshot.document,
     customerPhotos: photos,
@@ -688,8 +715,38 @@ export async function updateProductionCopy(
       throw new HttpError(409, "The production copy changed elsewhere. Reload and try again.", {
         code: "revision_conflict",
       });
+    const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+    if (!order) throw new HttpError(404, "Order not found.");
+    const [snap] = await tx
+      .select()
+      .from(orderSnapshots)
+      .where(eq(orderSnapshots.orderId, orderId))
+      .limit(1);
+    if (!snap) throw new HttpError(422, "This order has no snapshot.");
+    const snapshotDoc = snap.document as Record<string, unknown>;
+    const projectId =
+      order.projectId ?? (typeof snapshotDoc.projectId === "string" ? snapshotDoc.projectId : null);
+    if (!projectId) throw new HttpError(422, "This order snapshot has no project reference.");
+    const validated = validateIncomingDocument(input.document, projectId);
+    const snapshotProduct = snapshotDoc.product as
+      { size?: unknown; binding?: unknown; coverType?: unknown } | undefined;
+    if (
+      snapshotProduct &&
+      (validated.product.size !== snapshotProduct.size ||
+        validated.product.binding !== snapshotProduct.binding ||
+        validated.product.coverType !== snapshotProduct.coverType)
+    ) {
+      throw new HttpError(
+        400,
+        "Production copies cannot change the ordered book format (size, binding or cover type).",
+      );
+    }
     const next = copy.revision + 1;
-    const doc = { ...input.document, revision: next, updatedAt: new Date().toISOString() };
+    const doc = {
+      ...(validated as unknown as Record<string, unknown>),
+      revision: next,
+      updatedAt: new Date().toISOString(),
+    };
     const [updated] = await tx
       .update(orderProductionCopies)
       .set({ revision: next, document: doc, updatedBy: actor.userId, updatedAt: new Date() })
