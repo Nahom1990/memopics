@@ -1,3 +1,4 @@
+import type { PriceList } from "@photobook/pricing";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -633,6 +634,17 @@ export const projects = pgTable(
     }),
     staffLockAt: timestamp("staff_lock_at", { withTimezone: true }),
     autoFill: boolean("auto_fill").default(true).notNull(),
+    orderLockId: uuid("order_lock_id"),
+    duplicateState: text("duplicate_state").default("ready").notNull(),
+    duplicateProgress: integer("duplicate_progress").default(0).notNull(),
+    duplicateTotal: integer("duplicate_total").default(0).notNull(),
+    duplicateError: text("duplicate_error"),
+    duplicateSourceProjectId: uuid("duplicate_source_project_id").references(
+      (): AnyPgColumn => projects.id,
+      { onDelete: "set null" },
+    ),
+    duplicateStartedAt: timestamp("duplicate_started_at", { withTimezone: true }),
+    duplicateFinishedAt: timestamp("duplicate_finished_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -925,6 +937,298 @@ export const idempotencyKeys = pgTable(
   ],
 );
 
+export const priceLists = pgTable(
+  "price_lists",
+  {
+    id: id(),
+    key: text("key").notNull(),
+    name: text("name").notNull(),
+    activeVersionId: uuid("active_version_id").references((): AnyPgColumn => priceListVersions.id, {
+      onDelete: "set null",
+    }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [uniqueIndex("price_lists_key_unique").on(table.key)],
+);
+
+export const priceListVersions = pgTable(
+  "price_list_versions",
+  {
+    id: id(),
+    priceListId: uuid("price_list_id")
+      .notNull()
+      .references(() => priceLists.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    status: text("status").default("draft").notNull(),
+    document: jsonb("document").$type<PriceList>().notNull(),
+    changeSummary: text("change_summary"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    publishedBy: uuid("published_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("price_list_versions_list_version_unique").on(table.priceListId, table.version),
+    uniqueIndex("price_list_versions_one_draft")
+      .on(table.priceListId)
+      .where(sql`${table.status} = 'draft'`),
+    index("price_list_versions_list_status_idx").on(table.priceListId, table.status),
+    check("price_list_versions_version_positive", sql`${table.version} > 0`),
+    check("price_list_versions_status_valid", sql`${table.status} IN ('draft', 'published')`),
+  ],
+);
+
+export const pricingBankAccounts = pgTable(
+  "pricing_bank_accounts",
+  {
+    id: id(),
+    bankName: text("bank_name").notNull(),
+    accountName: text("account_name").notNull(),
+    accountNumber: text("account_number").notNull(),
+    branch: text("branch").default("").notNull(),
+    instructions: text("instructions").default("").notNull(),
+    active: boolean("active").default(true).notNull(),
+    sortOrder: integer("sort_order").default(0).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [index("pricing_bank_accounts_sort_idx").on(table.sortOrder, table.createdAt)],
+);
+
+export const pricingDesignerGrants = pgTable(
+  "pricing_designer_grants",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    canViewPrices: boolean("can_view_prices").default(true).notNull(),
+    grantedBy: uuid("granted_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [uniqueIndex("pricing_designer_grants_user_unique").on(table.userId)],
+);
+
+export const orders = pgTable(
+  "orders",
+  {
+    id: id(),
+    code: text("code").notNull(),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    guestSessionId: uuid("guest_session_id").references(() => guestSessions.id, {
+      onDelete: "set null",
+    }),
+    status: text("status").default("awaiting_payment").notNull(),
+    productionStage: text("production_stage"),
+    revision: integer("revision").default(1).notNull(),
+    currency: text("currency").notNull(),
+    priceListVersionId: uuid("price_list_version_id").references(() => priceListVersions.id, {
+      onDelete: "set null",
+    }),
+    priceListVersion: integer("price_list_version").notNull(),
+    selections: jsonb("selections").$type<Record<string, unknown>>().notNull(),
+    quote: jsonb("quote").$type<Record<string, unknown>>().notNull(),
+    copies: integer("copies").default(1).notNull(),
+    subtotalMinor: integer("subtotal_minor").notNull(),
+    roundingMinor: integer("rounding_minor").default(0).notNull(),
+    totalMinor: integer("total_minor").notNull(),
+    depositMinor: integer("deposit_minor").notNull(),
+    balanceMinor: integer("balance_minor").notNull(),
+    depositPercent: integer("deposit_percent").notNull(),
+    balancePercent: integer("balance_percent").notNull(),
+    acknowledgedWarnings: jsonb("acknowledged_warnings")
+      .$type<Array<{ id: string; code: string; message: string }>>()
+      .default([])
+      .notNull(),
+    contactName: text("contact_name").notNull(),
+    contactPhone: text("contact_phone").notNull(),
+    contactEmail: text("contact_email"),
+    contactNote: text("contact_note").default("").notNull(),
+    deliveryPreference: text("delivery_preference").notNull(),
+    projectTitle: text("project_title").notNull(),
+    documentRevision: integer("document_revision").notNull(),
+    idempotencyScope: text("idempotency_scope"),
+    idempotencyKey: text("idempotency_key"),
+    idempotencyHash: text("idempotency_hash"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("orders_code_unique").on(table.code),
+    uniqueIndex("orders_code_lookup").on(sql`lower(${table.code})`),
+    index("orders_user_id_created_idx").on(table.userId, table.createdAt),
+    index("orders_guest_session_id_idx").on(table.guestSessionId),
+    index("orders_project_id_idx").on(table.projectId),
+    index("orders_status_idx").on(table.status),
+    uniqueIndex("orders_one_active_project")
+      .on(table.projectId)
+      .where(sql`${table.projectId} IS NOT NULL AND ${table.status} <> 'cancelled'`),
+    uniqueIndex("orders_idempotency_unique")
+      .on(table.idempotencyScope, table.idempotencyKey)
+      .where(sql`${table.idempotencyKey} IS NOT NULL`),
+    check(
+      "orders_status_valid",
+      sql`${table.status} IN ('awaiting_payment','payment_received','in_progress','ready','completed','cancelled')`,
+    ),
+  ],
+);
+
+export const orderSnapshots = pgTable("order_snapshots", {
+  orderId: uuid("order_id")
+    .primaryKey()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  document: jsonb("document").$type<Record<string, unknown>>().notNull(),
+  productConfig: jsonb("product_config").$type<Record<string, unknown>>().notNull(),
+  sizeSnapshot: jsonb("size_snapshot").$type<Record<string, unknown>>().default({}).notNull(),
+  productionSnapshot: jsonb("production_snapshot")
+    .$type<Record<string, unknown>>()
+    .default({})
+    .notNull(),
+  assets: jsonb("assets").$type<Record<string, unknown>>().default({}).notNull(),
+  photoIds: jsonb("photo_ids").$type<string[]>().default([]).notNull(),
+  quoteLines: jsonb("quote_lines").$type<unknown[]>().default([]).notNull(),
+  acknowledgedWarnings: jsonb("acknowledged_warnings")
+    .$type<Array<{ id: string; code: string; message: string }>>()
+    .default([])
+    .notNull(),
+  createdAt: createdAt(),
+});
+
+export const orderStatusEvents = pgTable(
+  "order_status_events",
+  {
+    id: id(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    fromStatus: text("from_status"),
+    toStatus: text("to_status").notNull(),
+    actorType: text("actor_type").notNull(),
+    actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    note: text("note"),
+    customerMessage: text("customer_message"),
+    productionStage: text("production_stage"),
+    reopened: boolean("reopened").default(false).notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index("order_status_events_order_created_idx").on(table.orderId, table.createdAt)],
+);
+
+export const orderPayments = pgTable(
+  "order_payments",
+  {
+    id: id(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "restrict" }),
+    kind: text("kind").notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    bankName: text("bank_name"),
+    bankAccountId: uuid("bank_account_id").references(() => pricingBankAccounts.id, {
+      onDelete: "set null",
+    }),
+    reference: text("reference"),
+    transactionId: text("transaction_id"),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+    note: text("note").default("").notNull(),
+    recordedBy: uuid("recorded_by").references(() => users.id, { onDelete: "set null" }),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidReason: text("void_reason"),
+    voidedBy: uuid("voided_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (table) => [index("order_payments_order_created_idx").on(table.orderId, table.createdAt)],
+);
+
+export const orderPaymentReports = pgTable(
+  "order_payment_reports",
+  {
+    id: id(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    bankName: text("bank_name").notNull(),
+    reference: text("reference").notNull(),
+    status: text("status").default("pending").notNull(),
+    createdAt: createdAt(),
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+    dismissedBy: uuid("dismissed_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (table) => [
+    uniqueIndex("order_payment_reports_one_pending")
+      .on(table.orderId)
+      .where(sql`${table.status} = 'pending'`),
+    index("order_payment_reports_order_idx").on(table.orderId, table.createdAt),
+  ],
+);
+
+export const orderConsents = pgTable("order_consents", {
+  id: id(),
+  orderId: uuid("order_id")
+    .notNull()
+    .unique()
+    .references(() => orders.id, { onDelete: "restrict" }),
+  textVersion: text("text_version").notNull(),
+  privacyPageVersion: text("privacy_page_version").notNull(),
+  consentText: text("consent_text").notNull(),
+  ipHash: text("ip_hash"),
+  userAgentSummary: text("user_agent_summary").default("").notNull(),
+  shownAt: timestamp("shown_at", { withTimezone: true }).notNull(),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const orderInternalNotes = pgTable("order_internal_notes", {
+  id: id(),
+  orderId: uuid("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "restrict" }),
+  authorUserId: uuid("author_user_id").references(() => users.id, { onDelete: "set null" }),
+  body: text("body").notNull(),
+  createdAt: createdAt(),
+});
+export const orderProductionCopies = pgTable("order_production_copies", {
+  id: id(),
+  orderId: uuid("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "restrict" }),
+  revision: integer("revision").default(1).notNull(),
+  status: text("status").default("active").notNull(),
+  document: jsonb("document").$type<Record<string, unknown>>().notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+});
+export const orderProductionCopyRevisions = pgTable("order_production_copy_revisions", {
+  id: id(),
+  copyId: uuid("copy_id")
+    .notNull()
+    .references(() => orderProductionCopies.id, { onDelete: "restrict" }),
+  revision: integer("revision").notNull(),
+  document: jsonb("document").$type<Record<string, unknown>>().notNull(),
+  actorUserId: uuid("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+  note: text("note").default("").notNull(),
+  createdAt: createdAt(),
+});
+export const orderRenderOutputs = pgTable("order_render_outputs", {
+  id: id(),
+  orderId: uuid("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  format: text("format").default("print_pdf").notNull(),
+  status: text("status").default("pending").notNull(),
+  objectKey: text("object_key"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
 export const auditLog = pgTable(
   "audit_log",
   {
@@ -976,6 +1280,20 @@ export const schema = {
   featureFlags,
   files,
   idempotencyKeys,
+  priceLists,
+  priceListVersions,
+  pricingBankAccounts,
+  pricingDesignerGrants,
+  orders,
+  orderSnapshots,
+  orderStatusEvents,
+  orderPayments,
+  orderPaymentReports,
+  orderConsents,
+  orderInternalNotes,
+  orderProductionCopies,
+  orderProductionCopyRevisions,
+  orderRenderOutputs,
   auditLog,
 };
 
@@ -997,8 +1315,18 @@ export type Photo = typeof photos.$inferSelect;
 export type PhotoDerivative = typeof photoDerivatives.$inferSelect;
 export type Document = typeof documents.$inferSelect;
 export type DocumentVersion = typeof documentVersions.$inferSelect;
+export type Order = typeof orders.$inferSelect;
+export type OrderSnapshot = typeof orderSnapshots.$inferSelect;
+export type OrderStatusEvent = typeof orderStatusEvents.$inferSelect;
+export type OrderPayment = typeof orderPayments.$inferSelect;
+export type OrderPaymentReport = typeof orderPaymentReports.$inferSelect;
+export type OrderConsent = typeof orderConsents.$inferSelect;
 export type ProjectActivity = typeof projectActivity.$inferSelect;
 export type ProjectShareLink = typeof projectShareLinks.$inferSelect;
 export type ProductEvent = typeof productEvents.$inferSelect;
 export type UploadSession = typeof uploadSessions.$inferSelect;
 export type FeatureFlag = typeof featureFlags.$inferSelect;
+export type PriceListRow = typeof priceLists.$inferSelect;
+export type PriceListVersionRow = typeof priceListVersions.$inferSelect;
+export type PricingBankAccountRow = typeof pricingBankAccounts.$inferSelect;
+export type PricingDesignerGrantRow = typeof pricingDesignerGrants.$inferSelect;

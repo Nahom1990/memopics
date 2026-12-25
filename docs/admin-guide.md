@@ -38,22 +38,90 @@ admins, 60 minutes for designers by default) and have an absolute maximum
 (8 hours for admins, 12 hours for designers). These are configurable by the
 operator.
 
+## Handling an order (day-to-day)
+
+1. Open **Orders** in the admin sidebar (or the **Orders** section of the
+   dashboard). The top cards show awaiting-payment, paid/not-started, in-progress,
+   ready, completed-this-month and non-voided revenue received this month.
+2. Use **Needs attention** for orders unpaid past the configured days, customer
+   payment reports awaiting verification, and ready books not collected. Use the
+   search box for a tolerant order number, customer name or phone suffix, then
+   narrow with status/payment/date/binding/size/reported-payment filters. Press
+   **Export CSV** only when you need the audited spreadsheet containing customer
+   contact details.
+3. Open an order. Check the customer contact, book choices and itemised pricing
+   snapshot, pre-flight warnings the customer acknowledged, payment summary,
+   timeline, internal notes and consent record.
+4. When a customer taps **I have paid**, a yellow **Customer reports payment**
+   card appears. Press **Use these details** to copy their bank/reference into the
+   Record payment form (or Dismiss only if it is clearly not a payment). Enter the
+   amount in ETB, the bank, reference and received date, then **Record payment**.
+   If the amount covers the required deposit, **Mark as payment received** becomes
+   available; recording a payment never changes status automatically. If the
+   amount differs from due, review the warning first. To reverse an entry, give a
+   reason and **Void** it — payment rows are never deleted. Cancelled paid orders
+   can record a manual refund.
+5. Move the order through the allowed status buttons (only legal transitions are
+   offered). Cancelling after payment, moving back, or reopening a closed order
+   requires a reason; reopening also requires the admin step-up session. Add an
+   optional staff-only note and/or a customer-visible message (shown on tracking
+   and in the status email), then **Update status**. If someone else changed the
+   order, Luma shows a conflict and offers **Reload order** so you do not overwrite
+   their change.
+6. Inside **In progress**, set the workshop stage: Design check, Printing, Binding
+   or Finishing. Print the A4 **Order sheet** for the bench (large order number,
+   QR link back to the admin order, paper/cover/copies/extras, stage checkboxes
+   and handwritten note space).
+7. To prepare production, open **Production copy**. The customer's final version
+   is read-only; use **Open customer's final version** to inspect it at any time.
+   Press **Create production copy & open canvas editor** to create a separate
+   working document in the full visual book editor. Use the same canvas, layouts,
+   photos, text, backgrounds, stickers, photo adjustments, undo/redo and history
+   as the customer editor; autosave records each saved revision and the top bar
+   shows **Saved · Rev N**. The ordered size, binding and cover type are locked,
+   and photo uploads/deletions are disabled because production reuses the
+   customer's snapshot photos read-only. Use **Customer's final version** to
+   compare against the read-only snapshot and **Revisions & reset** to inspect
+   saved canvas revisions. Resetting asks for confirmation and a reason, archives
+   the old working copy read-only and starts a fresh revision-1 copy from the
+   customer snapshot. Customer projects and snapshots never change. Missing
+   photos show “Photo no longer available” after retention. **Generate print PDF**
+   is intentionally disabled until Phase 7.
+8. If the owner asks to erase a customer's personal data, open the order, press
+   **Erase customer personal data** and confirm. Name, phone, email and note are
+   replaced with anonymised placeholders; amounts, statuses and audit stay.
+   Only admins with a recent authenticator step-up can do this.
+
+Designers see a limited production view (order number, project title, book
+format, status, production stage and production copy) and can move paid orders
+into/through production or edit the production copy. They cannot see customer
+contact, delivery, prices, payments or bank references, export CSV, open the
+dashboard, add internal notes, cancel/reopen/complete orders or erase data.
+
 ## 3. The admin shell
 
-| Section        | What it does                                                                                                                                                                         |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Dashboard      | Template counts by status, recent template edits, recent customer projects and catalog items needing attention.                                                                      |
-| Templates      | Filter/sort by status, series, group or featured; inspect thumbnails, usage and last editor; bulk unpublish/archive/restore; open the editor, metadata form and version history.     |
-| Catalog groups | Rename and reorder storefront groups and series. Admins can hide a group or series without deleting its templates.                                                                   |
-| Assets         | Upload reusable photos, cover images, backgrounds, stickers, logos and fonts with a licence, attribution and public-use flag; search, filter, bulk-tag and delete with usage guards. |
-| Projects       | Search customer projects and open one in the editor as a designer or admin. Every staff open is audited.                                                                             |
-| Users          | Admin-only. Invite staff, change roles, disable/enable accounts, reset 2FA.                                                                                                          |
-| Audit log      | Admin-only. Filter who changed what, when, entity and request id.                                                                                                                    |
+| Section          | What it does                                                                                                                                                                                                                                                                                                                                         |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard        | Order operations cards (awaiting payment, paid/not started, in-progress, ready, completed/revenue this month) and links to needs-attention orders; plus template counts, recent edits/projects and catalog items needing attention.                                                                                                                  |
+| Orders           | Search/filter/export orders and open order detail for status, payments, notes, consent, erasure, production copy and printable order sheet. Designers see the redacted production view.                                                                                                                                                              |     |
+| Templates        | Filter/sort by status, series, group or featured; inspect thumbnails, usage and last editor; bulk unpublish/archive/restore; open the editor, metadata form and version history.                                                                                                                                                                     |
+| Catalog groups   | Rename and reorder storefront groups and series. Admins can hide a group or series without deleting its templates.                                                                                                                                                                                                                                   |
+| Assets           | Upload reusable photos, cover images, backgrounds, stickers, logos and fonts with a licence, attribution and public-use flag; search, filter, bulk-tag and delete with usage guards.                                                                                                                                                                 |
+| Projects         | Search customer projects and open one in the editor as a designer or admin. Every staff open is audited.                                                                                                                                                                                                                                             |
+| Pricing          | Edit the draft price list (papers grid with optional spread overrides, bindings, covers, premium board, extras, settings), validate, publish/restore/diff versions, import/export paper CSV, run test quotes, and admin-only designer grants, bank-account links and pricing audit. Designers see no prices unless an admin grants read-only access. |
+| Print settings   | Admin-only. Cover spine constants, size catalog, printability matrix and equipment registry.                                                                                                                                                                                                                                                         |
+| Payment settings | Admin-only. Add, edit, deactivate or delete manual-payment bank/mobile-money accounts shown to customers while active. Seeded accounts say “EXAMPLE, replace” until the owner replaces them.                                                                                                                                                         |
+| Users            | Admin-only. Invite staff, change roles, disable/enable accounts, reset 2FA.                                                                                                                                                                                                                                                                          |
+| Audit log        | Admin-only. Filter who changed what, when, entity and request id.                                                                                                                                                                                                                                                                                    |
 
 The sidebar hides admin-only sections from designers. Designers can read the
 dashboard, draft templates, submit them for review, manage assets and help with
-customer projects. They cannot manage users, read the assignment log or
-publish/roll back a template.
+customer projects. They cannot manage users, read the assignment log, change
+pricing, payment settings or publish/roll back a template. A designer opening
+**Pricing** without a grant sees only a restricted-access message; an admin can
+grant read-only price access from **Pricing → Access & audit**, and the designer
+still cannot save drafts, publish, restore versions, import CSV or see audit/
+bank/grant lists.
 
 ## 4. Invite a designer or admin
 
@@ -90,11 +158,50 @@ action.
 
 Every team action is recorded: invitation sent/accepted, role change, disable,
 enable, 2FA reset, 2FA enrolment and verification, template create/update/
-submit/publish/rollback, catalog group/series changes, asset changes, and staff
-project access.
+submit/publish/rollback, catalog group/series changes, asset changes, staff
+project access, price-list draft save/import/publish/delete/restore, designer
+price-grant updates and manual bank-account create/update/delete.
 
 Each row shows the actor, action, entity, a before/after summary and the request
 id. Give that request id to a developer when investigating an incident.
+
+## 6a. Pricing, payment accounts and launch review
+
+Open **Pricing** to manage the price list. Prices are stored as whole santim
+(100 santim = 1 ETB) and edited in ETB in the workspace; any fraction of a
+santim is rounded on entry. The seeded list is a placeholder marked **Prices not
+reviewed** and quotes include an unreviewed-price warning.
+
+1. **Draft and publish.** Edits change the single draft only. The editor top bar
+   and size dialog estimate from the _active published_ list, so save and
+   publish before testing new prices. **Save draft** accepts intermediate work,
+   even with validation errors; **Publish draft** refuses errors. Warnings (for
+   example a missing size price or unreviewed prices) are listed but do not
+   block publishing. Published versions are immutable and the latest published
+   version becomes active.
+2. **Tabs.** **Papers** edits sheet prices per size and optional spread
+   overrides (used only by bindings with “Uses spread pricing”). **Bindings**,
+   **Covers**, **Premium board** (per page/spread/book), **Extras** and
+   **Settings** (currency, locale, deposit/balance percentages, rounding, prices
+   reviewed) follow the same draft/publish rules. See
+   [`docs/pricing-spec.md`](pricing-spec.md) for every formula and the worked
+   example.
+3. **Versions & CSV.** Compare any two versions to see added/changed/removed
+   fields, restore a published version into the draft, or export/import the
+   paper grid as CSV (CSV amounts are integer santim). Restoring never rewrites
+   history; publish to activate it.
+4. **Quote calculator.** Test a size, binding, cover, paper, premium board and
+   extras against the active list. The API enforces print-catalog offerability
+   and returns itemised lines, total, deposit and balance.
+5. **Access & audit.** Admin-only. Grant or revoke read-only designer price
+   access and inspect recent pricing/payment audit rows. **Payment settings**
+   manages manual bank/mobile-money accounts; replace the seeded
+   “EXAMPLE, replace” accounts before collecting real payments.
+6. **Reviewed prices and launch gate.** Tick **Prices reviewed by owner** in
+   Settings, save and publish. Production `pnpm release:check` requires both
+   `LEGAL_REVIEW_STATUS=approved` and the active default price list to have
+   `pricesReviewed = true`; the seeded placeholder list blocks release until
+   then.
 
 ## 7. Author and publish a template
 

@@ -50,6 +50,7 @@ import {
   type InteriorPageMode,
 } from "./editor-page-target";
 import { useEditorStore } from "./editor-store";
+import { useEditorRuntime } from "./editor-runtime";
 import { projectPhotoPreviewItem } from "./photo-preview-data";
 import { PhotoPreviewButton, PhotoPreviewProvider } from "./photo-preview";
 import {
@@ -120,6 +121,8 @@ function PanelHeader({
 
 export function ImagesPanel({ project }: { project: ProjectDetail }) {
   const t = useCopy("editor");
+  const runtime = useEditorRuntime();
+  const production = runtime.mode === "production";
   const queryClient = useQueryClient();
   const document = useEditorStore((state) => state.document);
   const addPhoto = useEditorStore((state) => state.addPhoto);
@@ -143,11 +146,15 @@ export function ImagesPanel({ project }: { project: ProjectDetail }) {
   })();
   const refreshPreview = useCallback(
     async (id: string) => {
+      if (production) {
+        const photo = project.photos.find((entry) => entry.id === id);
+        return photo ? { previewUrl: photo.previewUrl, thumbUrl: photo.thumbUrl } : null;
+      }
       const fresh = await fetchProject(project.id);
       const photo = fresh.photos.find((entry) => entry.id === id);
       return photo ? { previewUrl: photo.previewUrl, thumbUrl: photo.thumbUrl } : null;
     },
-    [project.id],
+    [production, project.id, project.photos],
   );
 
   const usage = useMemo(() => {
@@ -212,7 +219,7 @@ export function ImagesPanel({ project }: { project: ProjectDetail }) {
   const deleteUsage = pendingDelete ? (usage.get(pendingDelete.id) ?? 0) : 0;
 
   async function confirmDelete() {
-    if (!pendingDelete) return;
+    if (!pendingDelete || production) return;
     setDeleting(true);
     try {
       await deletePhoto(pendingDelete.id);
@@ -379,14 +386,16 @@ export function ImagesPanel({ project }: { project: ProjectDetail }) {
                       ) : null}
                       <span className="sr-only">{photo.filename}</span>
                     </PhotoPreviewButton>
-                    <button
-                      type="button"
-                      className="absolute left-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-ink-950/75 text-white opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 group-hover:opacity-100"
-                      onClick={() => setPendingDelete(photo)}
-                      aria-label={t("deletePhoto")}
-                    >
-                      <TrashIcon className="h-3.5 w-3.5" />
-                    </button>
+                    {!production ? (
+                      <button
+                        type="button"
+                        className="absolute left-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-ink-950/75 text-white opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 group-hover:opacity-100"
+                        onClick={() => setPendingDelete(photo)}
+                        aria-label={t("deletePhoto")}
+                      >
+                        <TrashIcon className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
                   </li>
                 );
               })}
@@ -395,22 +404,31 @@ export function ImagesPanel({ project }: { project: ProjectDetail }) {
         </div>
 
         <div className="space-y-2 border-t border-line p-3">
-          <Link
-            href={`/projects/${project.id}/upload`}
-            className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border border-line bg-surface-raised px-3 text-sm font-medium text-ink-900 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-          >
-            <PlusIcon className="h-4 w-4" />
-            {t("addPhotos")}
-          </Link>
-          <Button
-            type="button"
-            variant="secondary"
-            className="w-full"
-            disabled
-            title={t("smartSoon")}
-          >
-            {t("smart")} · {t("smartSoon")}
-          </Button>
+          {production ? (
+            <p className="rounded-md border border-line bg-surface-muted p-2 text-[11px] leading-relaxed text-ink-600">
+              Photos come from the customer&apos;s final version. Reuse them freely in this
+              production copy; uploads and photo deletions stay disabled here.
+            </p>
+          ) : (
+            <>
+              <Link
+                href={`/projects/${project.id}/upload`}
+                className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border border-line bg-surface-raised px-3 text-sm font-medium text-ink-900 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+              >
+                <PlusIcon className="h-4 w-4" />
+                {t("addPhotos")}
+              </Link>
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                disabled
+                title={t("smartSoon")}
+              >
+                {t("smart")} · {t("smartSoon")}
+              </Button>
+            </>
+          )}
         </div>
 
         <Dialog
@@ -674,6 +692,8 @@ function LayoutPreview({ layout }: { layout: LayoutDefinition }) {
 
 export function LayoutsPanel({ project }: { project: ProjectDetail }) {
   const t = useCopy("editor");
+  const runtime = useEditorRuntime();
+  const production = runtime.mode === "production";
   const view = useEditorStore((state) => state.view);
   const document = useEditorStore((state) => state.document);
   const pageMode = useEditorStore((state) => state.pageMode);
@@ -786,9 +806,11 @@ export function LayoutsPanel({ project }: { project: ProjectDetail }) {
       // Local feedback is best-effort.
     }
     setRated(entry);
-    recordEvent(project.id, "layout_rating", {
-      rating: value === "up" ? "useful" : "not_useful",
-    });
+    if (!production) {
+      recordEvent(project.id, "layout_rating", {
+        rating: value === "up" ? "useful" : "not_useful",
+      });
+    }
   }
 
   return (

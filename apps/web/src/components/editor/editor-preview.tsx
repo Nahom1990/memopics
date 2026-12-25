@@ -23,6 +23,7 @@ import {
   type ShareLink,
 } from "@/lib/project-client";
 
+import { useEditorRuntime } from "./editor-runtime";
 import { useEditorStore } from "./editor-store";
 
 function PreviewChunkLoading() {
@@ -251,6 +252,8 @@ export function EditorPreview({
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useCopy("editor");
+  const runtime = useEditorRuntime();
+  const production = runtime.mode === "production";
   const document = useEditorStore((state) => state.document);
   const [shareOpen, setShareOpen] = useState(false);
   const photos = useMemo(
@@ -262,11 +265,11 @@ export function EditorPreview({
   );
 
   useEffect(() => {
-    if (!open || !document) return;
+    if (!open || !document || production) return;
     recordEvent(project.id, "preview_opened", {
       pageCount: document.spreads.reduce((sum, spread) => sum + spread.pages.length, 0),
     });
-  }, [open, project.id, document]);
+  }, [open, production, project.id, document]);
 
   if (!open || !document) return null;
   return (
@@ -277,23 +280,31 @@ export function EditorPreview({
         title={project.title}
         onClose={() => onOpenChange(false)}
         refreshPhoto={async (photoId) => {
+          if (production) {
+            const photo = project.photos.find((entry) => entry.id === photoId);
+            return photo?.previewUrl ?? photo?.thumbUrl ?? null;
+          }
           const fresh = await fetchProject(project.id);
           const photo = fresh.photos.find((entry) => entry.id === photoId);
           return photo?.previewUrl ?? photo?.thumbUrl ?? null;
         }}
         actions={
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            className="h-8"
-            onClick={() => setShareOpen(true)}
-          >
-            {t("share")}
-          </Button>
+          production ? undefined : (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="h-8"
+              onClick={() => setShareOpen(true)}
+            >
+              {t("share")}
+            </Button>
+          )
         }
       />
-      <ShareLinks project={project} open={shareOpen} onOpenChange={setShareOpen} />
+      {production ? null : (
+        <ShareLinks project={project} open={shareOpen} onOpenChange={setShareOpen} />
+      )}
     </>
   );
 }

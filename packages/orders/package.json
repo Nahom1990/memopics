@@ -1,0 +1,26 @@
+{
+  "name": "@photobook/orders",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Order codes, phone normalisation, order status machine and manual payment arithmetic (Phase 8).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^4.1.12",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "libphonenumber-js": "^1.12.38",
+    "zod": "^4.6.7",
+    "@photobook/pricing": "workspace:*"
+  }
+}

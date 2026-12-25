@@ -328,7 +328,15 @@ Observability: OpenTelemetry → logs/metrics/traces, Sentry
 
 Indexes on FK and common filters; constraints (CHECKs) for states; enums for statuses.
 
-**Order status machine**: `draft → quoted → deposit_paid → in_design (optional) → proof_sent → changes_requested ⇄ proof_sent → approved → balance_due → balance_paid → printing → binding → shipped → delivered`; plus `cancelled`, `refunded`. Transitions enforced in one domain service with tests; every transition logged.
+**Order status machine (implemented in Phase 8 Stage B; see ADR 0036):**
+`awaiting_payment`, `payment_received`, `in_progress`, `ready`, `completed`, `cancelled`.
+Allowed transitions: `awaiting_payment → payment_received | cancelled`;
+`payment_received → in_progress | cancelled` (reason required for cancel);
+`in_progress → ready | payment_received | cancelled` (reason required for payment_received/cancelled);
+`ready → completed | in_progress` (reason required for in_progress).
+`completed` and `cancelled` are terminal except an explicit admin reopen with a reason.
+Every transition is enforced in the `@photobook/orders` domain service, guarded by admin role + 2FA/step-up + same-origin + optimistic revision, and logged in `order_status_events` and `audit_log`. Optional production stages are `Design check`, `Printing`, `Binding`, `Finishing`.
+Orders use `orders`, `order_snapshots` (immutable trigger), `order_status_events`, `order_payments` (no-delete trigger, void-only), `order_payment_reports`; `projects.order_lock_id` locks the source project while an active order exists. Snapshots hold the full document/product/quote/acknowledgement data; order codes are `PREFIX-XXXX-XXXX-C` (ADR 0034). Payments are manual records in integer santim with derived unpaid/partially_paid/paid states and refund rows (ADR 0036). Public tracking is code + phone with anti-enumeration and rate limits (ADR 0037). PDF/print-file export is not exposed to customers.
 
 ---
 

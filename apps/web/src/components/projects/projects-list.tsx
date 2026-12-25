@@ -5,7 +5,12 @@ import { useEffect, useState } from "react";
 
 import { ButtonLink } from "@/components/button-link";
 import { useCopy } from "@/components/client-copy";
-import { deleteProject, listProjects, type ProjectSummary } from "@/lib/project-client";
+import {
+  deleteProject,
+  listProjects,
+  retryProjectDuplication,
+  type ProjectSummary,
+} from "@/lib/project-client";
 
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat("en-ET", {
@@ -21,6 +26,7 @@ export function ProjectsList({ minimum }: { minimum: number }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,7 +47,39 @@ export function ProjectsList({ minimum }: { minimum: number }) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [refresh]);
+
+  const hasDuplicating = projects.some((project) => project.duplicateState === "duplicating");
+  useEffect(() => {
+    if (!hasDuplicating) return;
+    const timer = window.setTimeout(() => setRefresh((value) => value + 1), 2000);
+    return () => window.clearTimeout(timer);
+  }, [hasDuplicating, refresh]);
+
+  async function retryDuplicate(project: ProjectSummary) {
+    setDeleting(project.id);
+    setError(null);
+    try {
+      await retryProjectDuplication(project.id);
+      setProjects((current) =>
+        current.map((entry) =>
+          entry.id === project.id
+            ? {
+                ...entry,
+                duplicateState: "duplicating",
+                duplicateProgress: 0,
+                duplicateError: null,
+              }
+            : entry,
+        ),
+      );
+      setRefresh((value) => value + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("deleteError"));
+    } finally {
+      setDeleting(null);
+    }
+  }
 
   async function remove(project: ProjectSummary) {
     if (!window.confirm(t("deleteConfirm", { title: project.title }))) return;
@@ -111,6 +149,9 @@ export function ProjectsList({ minimum }: { minimum: number }) {
       ) : null}
       <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {projects.map((project) => {
+          const duplicateState = project.duplicateState ?? "ready";
+          const isDuplicating = duplicateState === "duplicating";
+          const isFailed = duplicateState === "failed";
           const ready = project.readyCount >= minimum;
           const resumeHref = ready
             ? `/projects/${project.id}/mode`
@@ -131,7 +172,13 @@ export function ProjectsList({ minimum }: { minimum: number }) {
                   </div>
                 )}
                 <span className="absolute left-3 top-3 rounded-full bg-surface-raised/95 px-2.5 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-ink-700 shadow-soft">
-                  {t("draft")}
+                  {isDuplicating
+                    ? t("duplicating")
+                    : isFailed
+                      ? t("duplicateFailed")
+                      : project.orderLocked
+                        ? "Ordered"
+                        : t("draft")}
                 </span>
               </div>
               <div className="flex flex-1 flex-col p-5">
@@ -153,20 +200,71 @@ export function ProjectsList({ minimum }: { minimum: number }) {
                     <dd className="font-medium text-ink-800">{formatDate(project.lastEditedAt)}</dd>
                   </div>
                 </dl>
+                {isDuplicating ? (
+                  <div className="mt-3" aria-live="polite">
+                    <div className="h-1.5 overflow-hidden rounded-full bg-surface-muted">
+                      <div
+                        className="h-full rounded-full bg-brand-700 transition-[width]"
+                        style={{
+                          width: `${project.duplicateTotal ? Math.min(100, Math.round(((project.duplicateProgress ?? 0) / project.duplicateTotal) * 100)) : 5}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="mt-2 text-xs font-medium text-ink-800">
+                      {t("duplicatingProgress", {
+                        done: project.duplicateProgress ?? 0,
+                        total: project.duplicateTotal ?? 0,
+                      })}
+                    </p>
+                    <p className="mt-1 text-xs text-ink-600">{t("duplicatingHint")}</p>
+                  </div>
+                ) : isFailed ? (
+                  <p role="alert" className="mt-3 text-xs text-danger">
+                    {t("duplicateFailedHint")}
+                  </p>
+                ) : null}
                 <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
-                  <ButtonLink href={resumeHref} size="sm">
-                    {ready ? t("chooseMode") : t("resume")}
-                  </ButtonLink>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void remove(project)}
-                    disabled={deleting === project.id}
-                    aria-label={t("deleteLabel", { title: project.title })}
-                  >
-                    {deleting === project.id ? t("deleting") : t("delete")}
-                  </Button>
+                  {isDuplicating ? (
+                    <Button type="button" size="sm" disabled>
+                      {t("duplicating")}
+                    </Button>
+                  ) : isFailed ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => void retryDuplicate(project)}
+                      disabled={deleting === project.id}
+                    >
+                      {deleting === project.id ? t("deletingDuplicate") : t("retryDuplicate")}
+                    </Button>
+                  ) : (
+                    <ButtonLink href={resumeHref} size="sm">
+                      {ready ? t("chooseMode") : t("resume")}
+                    </ButtonLink>
+                  )}
+                  {project.orderLocked && !isDuplicating && !isFailed ? (
+                    project.orderCode ? (
+                      <ButtonLink
+                        href={`/orders/${project.orderCode}/confirmation`}
+                        size="sm"
+                        variant="secondary"
+                      >
+                        View order
+                      </ButtonLink>
+                    ) : null
+                  ) : null}
+                  {!isDuplicating ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void remove(project)}
+                      disabled={deleting === project.id}
+                      aria-label={t("deleteLabel", { title: project.title })}
+                    >
+                      {deleting === project.id ? t("deleting") : t("delete")}
+                    </Button>
+                  ) : null}
                 </div>
               </div>
             </li>

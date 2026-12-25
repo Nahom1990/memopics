@@ -38,7 +38,8 @@
     "server-only": "^0.0.1",
     "sharp": "^0.35.6",
     "zod": "^4.6.7",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.0",
+    "@photobook/orders": "workspace:*"
   },
   "devDependencies": {
     "@auth/core": "0.41.3",

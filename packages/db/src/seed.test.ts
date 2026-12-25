@@ -12,6 +12,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { seedDatabase } from "./seed";
 import {
   catalogGroups,
+  priceListVersions,
+  priceLists,
+  pricingBankAccounts,
   series,
   templates,
   templateGroups,
@@ -40,18 +43,38 @@ describe("seedDatabase", () => {
     const first = await seedDatabase(db);
     const second = await seedDatabase(db);
 
-    expect(first).toEqual({ groups: 18, series: 14, templates: 34, settings: 7 });
+    expect(first).toEqual({ groups: 18, series: 14, templates: 34, settings: 10 });
     expect(second).toEqual(first);
 
     expect(await db.select().from(catalogGroups)).toHaveLength(18);
     expect(await db.select().from(series)).toHaveLength(14);
     expect(await db.select().from(templates)).toHaveLength(34);
-    expect(await db.select().from(siteSettings)).toHaveLength(7);
+    expect(await db.select().from(siteSettings)).toHaveLength(11);
     expect(await db.select().from(templateGroups)).not.toHaveLength(0);
     expect(await db.select().from(themes)).toHaveLength(3);
     const templateRows = await db.select().from(templates);
     expect(await db.select().from(templateVersions)).toHaveLength(
       templateRows.filter((entry) => !entry.isCustom).length,
+    );
+
+    const priceListsRows = await db.select().from(priceLists);
+    expect(priceListsRows).toHaveLength(1);
+    expect(priceListsRows[0]?.key).toBe("default");
+    expect(priceListsRows[0]?.activeVersionId).toBeTruthy();
+    const pricingVersions = await db.select().from(priceListVersions);
+    expect(pricingVersions).toHaveLength(1);
+    expect(pricingVersions[0]).toMatchObject({
+      version: 1,
+      status: "published",
+      priceListId: priceListsRows[0]!.id,
+    });
+    expect(pricingVersions[0]?.id).toBe(priceListsRows[0]?.activeVersionId);
+    expect(pricingVersions[0]?.document.settings.pricesReviewed).toBe(false);
+    expect(pricingVersions[0]?.document.papers).toHaveLength(4);
+    const bankAccounts = await db.select().from(pricingBankAccounts);
+    expect(bankAccounts).toHaveLength(2);
+    expect(bankAccounts.every((account) => account.accountName.includes("EXAMPLE, replace"))).toBe(
+      true,
     );
   }, 120_000);
 

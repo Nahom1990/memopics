@@ -4,7 +4,11 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 
 import { deleteProjectEvents } from "../lib/events";
 import { requireDatabase } from "../lib/http";
-import { loadProject, requireProjectAccess } from "../lib/project-service";
+import {
+  assertLoadedProjectEditable,
+  loadProject,
+  requireProjectAccess,
+} from "../lib/project-service";
 import {
   deleteEventsResponseSchema,
   problemResponses,
@@ -60,6 +64,7 @@ export const eventRoutes: FastifyPluginAsyncZod = async (app) => {
       const session = await resolveApiSession(db, request.headers.cookie);
       const project = await loadProject(db, request.params.id);
       requireProjectAccess(project, session);
+      assertLoadedProjectEditable(project);
       const deleted = await deleteProjectEvents(db, request.params.id);
       reply.header("cache-control", "no-store");
       return { deleted };

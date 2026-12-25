@@ -1,0 +1,25 @@
+{
+  "name": "@photobook/project-duplication",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Isolated project duplication job: copies stored originals and derivatives to new keys.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@photobook/db": "workspace:*",
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^4.1.12",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

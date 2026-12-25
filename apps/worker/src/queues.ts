@@ -2,19 +2,24 @@ import { getDatabase } from "@photobook/db";
 import {
   CLEANUP_QUEUE,
   PHOTO_QUEUE,
+  PROJECT_DUPLICATE_QUEUE,
   TEMPLATE_ASSET_QUEUE,
   type CleanupJobData,
   type PhotoJobData,
+  type ProjectDuplicateJobData,
   type TemplateAssetJobData,
 } from "@photobook/projects";
+import { cleanFailedDuplication, processProjectDuplication } from "@photobook/project-duplication";
 import {
+  orders,
   projects,
   photos,
+  siteSettings,
   templateAssetUploads,
   templateAssets,
   uploadSessions,
 } from "@photobook/db/schema";
-import { and, eq, isNotNull, isNull, lt, ne } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, lt, ne } from "drizzle-orm";
 import { Queue, Worker, type ConnectionOptions, type Job } from "bullmq";
 
 import { workerEnv } from "./env";
@@ -50,14 +55,63 @@ function connection(): ConnectionOptions | null {
   };
 }
 
-async function purgeProject(projectId: string): Promise<void> {
-  const storage = requireWorkerStorage();
-  const db = getDatabase().db;
+export async function projectPurgeAllowed(
+  db: ReturnType<typeof getDatabase>["db"],
+  projectId: string,
+  now = new Date(),
+): Promise<boolean> {
+  const [order] = await db
+    .select({
+      id: orders.id,
+      status: orders.status,
+      completedAt: orders.completedAt,
+      cancelledAt: orders.cancelledAt,
+      updatedAt: orders.updatedAt,
+    })
+    .from(orders)
+    .where(eq(orders.projectId, projectId))
+    .orderBy(desc(orders.createdAt), desc(orders.id))
+    .limit(1);
+  if (!order) return true;
+  if (order.status !== "completed" && order.status !== "cancelled") return false;
+  const [setting] = await db
+    .select({ value: siteSettings.value })
+    .from(siteSettings)
+    .where(eq(siteSettings.key, "orders"))
+    .limit(1);
+  const raw = (setting?.value ?? {}) as { orderRetentionDays?: unknown };
+  const retentionDays =
+    typeof raw.orderRetentionDays === "number" &&
+    Number.isInteger(raw.orderRetentionDays) &&
+    raw.orderRetentionDays >= 0
+      ? raw.orderRetentionDays
+      : 30;
+  const closedAt = order.completedAt ?? order.cancelledAt ?? order.updatedAt;
+  return now.getTime() >= closedAt.getTime() + retentionDays * 24 * 60 * 60 * 1000;
+}
+
+export async function purgeProject(
+  projectId: string,
+  options: {
+    db?: ReturnType<typeof getDatabase>["db"];
+    storage?: {
+      deletePrefix(bucket: string, prefix: string): Promise<number>;
+    };
+    derivativesBucketName?: string;
+    originalsBucketName?: string;
+  } = {},
+): Promise<boolean> {
+  const db = options.db ?? getDatabase().db;
+  if (!(await projectPurgeAllowed(db, projectId))) return false;
+  const storage = options.storage ?? requireWorkerStorage();
+  const derivativesName = options.derivativesBucketName ?? derivativesBucket();
+  const originalsName = options.originalsBucketName ?? originalsBucket();
   await Promise.all([
-    storage.deletePrefix(derivativesBucket(), `derivatives/${projectId}/`),
-    storage.deletePrefix(originalsBucket(), `originals/${projectId}/`),
+    storage.deletePrefix(derivativesName, `derivatives/${projectId}/`),
+    storage.deletePrefix(originalsName, `originals/${projectId}/`),
   ]);
   await db.delete(projects).where(eq(projects.id, projectId));
+  return true;
 }
 
 export async function sweep(log: WorkerLog): Promise<void> {
@@ -266,6 +320,65 @@ export function startWorkers(log: WorkerLog): RunningWorkers | null {
     );
   });
 
+  const duplicateWorker = new Worker<ProjectDuplicateJobData>(
+    PROJECT_DUPLICATE_QUEUE,
+    async (job: Job<ProjectDuplicateJobData>) => {
+      const result = await processProjectDuplication({
+        db,
+        storage: requireWorkerStorage(),
+        projectId: job.data.projectId,
+        sourceProjectId: job.data.sourceProjectId,
+        originalsBucket: originalsBucket(),
+        derivativesBucket: derivativesBucket(),
+        onProgress: async (progress, total) => {
+          await db
+            .update(projects)
+            .set({ duplicateProgress: progress, duplicateTotal: total })
+            .where(eq(projects.id, job.data.projectId));
+        },
+      });
+      log.info(
+        {
+          projectId: job.data.projectId,
+          photos: result.photos,
+          copiedObjects: result.copiedObjects,
+          reusedObjects: result.reusedObjects,
+        },
+        "project duplicated",
+      );
+      return result;
+    },
+    {
+      connection: options,
+      concurrency: 1,
+      lockDuration: 10 * 60 * 1000,
+      maxStalledCount: 2,
+    },
+  );
+  duplicateWorker.on("failed", (job, error) => {
+    if (!job) return;
+    const attempts = job.opts.attempts ?? 1;
+    log.error(
+      { projectId: job.data.projectId, attempt: job.attemptsMade, err: error },
+      "project duplication attempt failed",
+    );
+    if (job.attemptsMade >= attempts) {
+      void cleanFailedDuplication({
+        db,
+        storage: requireWorkerStorage(),
+        projectId: job.data.projectId,
+        originalsBucket: originalsBucket(),
+        derivativesBucket: derivativesBucket(),
+        error: error.message,
+      }).catch((cause: unknown) =>
+        log.error(
+          { err: cause, projectId: job.data.projectId },
+          "failed to mark duplication failed",
+        ),
+      );
+    }
+  });
+
   const cleanupWorker = new Worker<CleanupJobData>(
     CLEANUP_QUEUE,
     async (job) => {
@@ -302,6 +415,7 @@ export function startWorkers(log: WorkerLog): RunningWorkers | null {
       await Promise.all([
         photoWorker.close(),
         assetWorker.close(),
+        duplicateWorker.close(),
         cleanupWorker.close(),
         dlq.close(),
         assetDlq.close(),

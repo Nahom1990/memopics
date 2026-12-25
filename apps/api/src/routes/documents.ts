@@ -8,6 +8,7 @@ import { z } from "zod";
 import { validateIncomingDocument as validateIncoming } from "../lib/document-validation";
 import { HttpError, requireDatabase } from "../lib/http";
 import {
+  assertLoadedProjectEditable,
   auditStaffProjectView,
   loadProject,
   recordProjectActivity,
@@ -40,6 +41,7 @@ function assertWritable(
   project: Awaited<ReturnType<typeof loadProject>>,
   session: Awaited<ReturnType<typeof resolveApiSession>>,
 ): void {
+  assertLoadedProjectEditable(project);
   if (project.project.staffLockAt && session.kind === "user") {
     if (session.role === "designer" || session.role === "admin") return;
   }
@@ -454,6 +456,7 @@ export const documentRoutes: FastifyPluginAsyncZod = async (app) => {
         throw new HttpError(403, "Only staff can lock a project.");
       }
       const project = await loadProject(db, request.params.id);
+      assertLoadedProjectEditable(project);
       await db
         .update(projects)
         .set({ staffLockUserId: session.userId, staffLockAt: new Date() })
@@ -523,6 +526,7 @@ export const documentRoutes: FastifyPluginAsyncZod = async (app) => {
         throw new HttpError(403, "Only staff can restore a snapshot.");
       }
       const project = await loadProject(db, request.params.id);
+      assertLoadedProjectEditable(project);
       const [existing] = await db
         .select()
         .from(documents)

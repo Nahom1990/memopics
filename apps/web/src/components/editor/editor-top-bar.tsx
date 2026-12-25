@@ -2,12 +2,12 @@
 
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@photobook/ui";
 import { autofillDocument, type HistoryItem } from "@photobook/document";
-import { editorPricePlaceholder } from "@photobook/pricing";
 import { getBinding, getCover, getSize } from "@photobook/projects";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { useCopy } from "@/components/client-copy";
+import { formatMoney } from "@/lib/price";
 import {
   deleteProjectEvents,
   listDocumentVersions,
@@ -17,6 +17,7 @@ import {
   type ProjectDetail,
   type SavedDocumentVersion,
 } from "@/lib/project-client";
+import { useQuoteEstimate } from "@/lib/use-quote-estimate";
 
 import {
   ArrowLeftIcon,
@@ -63,15 +64,30 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  const price = useMemo(
-    () =>
-      editorPricePlaceholder({
-        pageCount: document?.product.pageCount ?? 0,
-        binding: document?.product.binding ?? "layflat",
-        ...(document ? { size: document.product.sizeLabel ?? document.product.size } : {}),
-      }),
-    [document],
+  const product = document?.product ?? null;
+  const estimate = useQuoteEstimate(
+    product
+      ? {
+          pageCount: product.pageCount,
+          size: product.size,
+          binding: product.binding,
+          cover: product.coverType,
+        }
+      : null,
   );
+  const priceLabel =
+    estimate.status === "ready"
+      ? t("estimateFrom", {
+          price: formatMoney(estimate.quote.totalMinor, {
+            currency: estimate.quote.currency,
+            locale: estimate.quote.locale,
+          }),
+        })
+      : estimate.status === "loading"
+        ? t("estimateLoading")
+        : estimate.status === "unavailable"
+          ? t("estimateUnavailable")
+          : t("quoteAtCheckout");
 
   const saveLabel =
     saveStatus === "saving"
@@ -242,7 +258,7 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
             {t("estimate")}
           </p>
           <p className="font-serif text-sm font-semibold leading-tight text-ink-950">
-            {price.label}
+            {priceLabel}
           </p>
         </div>
       </div>
@@ -251,15 +267,12 @@ export function EditorTopBar({ project }: { project: ProjectDetail }) {
         type="button"
         size="sm"
         className="h-9 px-3"
-        disabled
-        title={t("orderSoon")}
-        aria-describedby="order-soon"
+        disabled={Boolean(project.orderLocked)}
+        onClick={() => setPreflightOpen(true)}
+        title={project.orderLocked ? t("orderReadOnly") : t("preflightTitle")}
       >
         {t("order")}
       </Button>
-      <span id="order-soon" className="sr-only">
-        {t("orderSoon")}
-      </span>
 
       <p className="sr-only" aria-live="polite">
         {saveLabel}

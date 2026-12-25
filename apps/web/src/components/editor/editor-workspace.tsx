@@ -19,9 +19,22 @@ import {
   DialogTitle,
 } from "@photobook/ui";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useCopy } from "@/components/client-copy";
+import {
+  ProductionCompareDialog,
+  ProductionRevisionsDialog,
+} from "@/components/admin/orders/production-editor-dialogs";
+import { ProductionEditorTopBar } from "@/components/admin/orders/production-editor-top-bar";
+import { duplicateProject } from "@/lib/order-client";
+import {
+  loadProductionCopyData,
+  productionDocument,
+  productionProject,
+  ProductionCopyConflictError,
+  saveProductionCopy,
+} from "@/lib/production-copy-client";
 import {
   changeProjectSize,
   DocumentConflictError,
@@ -43,6 +56,7 @@ import { EditorInspector } from "./editor-inspector";
 import { EditorLeftRail } from "./editor-left-rail";
 import { EditorLoading } from "./editor-loading";
 import { EditorMobile } from "./editor-mobile";
+import { EditorRuntimeProvider, type EditorRuntime } from "./editor-runtime";
 import { EditorShortcuts, useShortcutHelp } from "./editor-shortcuts";
 import { useEditorStore } from "./editor-store";
 import { EditorTools } from "./editor-tools";
@@ -155,8 +169,16 @@ function starterDocument(project: ProjectDetail, projectId: string): PhotoBookDo
   }
 }
 
-export function EditorWorkspace({ projectId }: { projectId: string }) {
+export function EditorWorkspace(
+  props:
+    | { projectId: string; productionOrderId?: undefined }
+    | { productionOrderId: string; projectId?: undefined },
+) {
   const t = useCopy("editor");
+  const productionOrderId = props.productionOrderId ?? null;
+  const productionMode = productionOrderId !== null;
+  const projectId = props.projectId ?? "";
+  const workspaceKey = productionMode ? `production-copy:${productionOrderId}` : projectId;
   const tRef = useRef(t);
   const initialized = useRef<string | null>(null);
   const needsSaveRef = useRef(false);
@@ -166,8 +188,11 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
   const serverProductConfigRef = useRef<ProductConfig | null>(null);
   const isPhone = useMediaQuery("(max-width: 767px)");
   const [shortcutsOpen, setShortcutsOpen] = useShortcutHelp();
+  const [customerVersionOpen, setCustomerVersionOpen] = useState(false);
+  const [revisionsOpen, setRevisionsOpen] = useState(false);
   useEditorPanShortcuts();
   const bookDocument = useEditorStore((state) => state.document);
+  const editorMounted = Boolean(bookDocument);
   const saveStatus = useEditorStore((state) => state.saveStatus);
   const notice = useEditorStore((state) => state.notice);
   const setSaveStatus = useEditorStore((state) => state.setSaveStatus);
@@ -185,16 +210,54 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
   }, [t]);
 
   const projectQuery = useQuery({
-    queryKey: ["project", projectId, "editor"],
+    queryKey: ["project", projectId || "none", "editor"],
     queryFn: () => fetchProject(projectId),
+    enabled: !productionMode,
     retry: 1,
     refetchOnWindowFocus: true,
     refetchInterval: 4 * 60 * 1000,
   });
 
+  const productionQuery = useQuery({
+    queryKey: ["production-copy", productionOrderId],
+    queryFn: () => loadProductionCopyData(productionOrderId!),
+    enabled: productionMode,
+    retry: 1,
+    refetchOnWindowFocus: true,
+    refetchInterval: 4 * 60 * 1000,
+  });
+
+  const productionData = productionQuery.data ?? null;
+  const productionProjectData = useMemo(
+    () =>
+      productionMode && productionData?.productionCopy ? productionProject(productionData) : null,
+    [productionData, productionMode],
+  );
+  const project = productionMode ? productionProjectData : (projectQuery.data ?? null);
+
+  const [duplicating, setDuplicating] = useState(false);
+  const [duplicateError, setDuplicateError] = useState<string | null>(null);
+  const orderLocked = !productionMode && Boolean(projectQuery.data?.orderLocked);
+
+  async function duplicate() {
+    if (!projectQuery.data || duplicating) return;
+    setDuplicating(true);
+    setDuplicateError(null);
+    try {
+      const copy = await duplicateProject(projectQuery.data.id);
+      window.location.assign(`/projects/${copy.id}/editor`);
+    } catch (cause) {
+      setDuplicateError(
+        cause instanceof Error ? cause.message : "Could not duplicate this project.",
+      );
+      setDuplicating(false);
+    }
+  }
+
   const documentQuery = useQuery({
     queryKey: ["document", projectId],
     queryFn: () => fetchDocument(projectId),
+    enabled: !productionMode,
     retry: 1,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
@@ -210,10 +273,32 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
 
   useEffect(() => {
     if (printSettingsQuery.isPending) return;
+    if (productionMode) {
+      if (productionQuery.isLoading) return;
+      const production = productionQuery.data;
+      const server = production ? productionDocument(production) : null;
+      if (!production || !server) return;
+      if (initialized.current === workspaceKey) return;
+      initialized.current = workspaceKey;
+      baseRevisionRef.current = server.revision;
+      needsSaveRef.current = false;
+      const product = server.document.product;
+      serverProductConfigRef.current = {
+        size: product.size,
+        binding: product.binding,
+        cover: product.coverType,
+        pageCount: product.pageCount,
+      };
+      useEditorStore
+        .getState()
+        .initialize(workspaceKey, server.document, `Production copy · ${production.orderCode}`);
+      setSaveStatus("saved");
+      return;
+    }
     if (!projectQuery.data || documentQuery.isLoading) return;
-    if (initialized.current === projectId) return;
-    initialized.current = projectId;
-    const project = projectQuery.data;
+    if (initialized.current === workspaceKey) return;
+    initialized.current = workspaceKey;
+    const projectData = projectQuery.data;
     const server = documentQuery.data ?? null;
     const local = readLocalSnapshot(projectId);
     let chosen: PhotoBookDocument;
@@ -229,7 +314,7 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
       pending = Boolean(localWins);
       baseRevision = server.revision;
 
-      const readyPhotos = project.photos
+      const readyPhotos = projectData.photos
         .filter((photo) => photo.state === "ready" || photo.state === "warning")
         .map((photo) => ({
           id: photo.id,
@@ -239,16 +324,21 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
           capturedAt: photo.capturedAt,
           blurScore: photo.blurScore,
           warnings: photo.warnings,
-          ...(photo.dpi[project.productConfig?.size ?? "20x20"]?.dpi
-            ? { dpi: photo.dpi[project.productConfig?.size ?? "20x20"]!.dpi }
+          ...(photo.dpi[projectData.productConfig?.size ?? "20x20"]?.dpi
+            ? { dpi: photo.dpi[projectData.productConfig?.size ?? "20x20"]!.dpi }
             : {}),
         }));
-      if (!local && project.autoFill && templateNeedsAutofill(chosen) && readyPhotos.length > 0) {
+      if (
+        !local &&
+        projectData.autoFill &&
+        templateNeedsAutofill(chosen) &&
+        readyPhotos.length > 0
+      ) {
         try {
           chosen = fillTemplateDocument(chosen, {
             projectId,
-            title: project.title,
-            config: project.productConfig ?? fallbackConfig,
+            title: projectData.title,
+            config: projectData.productConfig ?? fallbackConfig,
             photos: readyPhotos,
             mode: "auto",
             ...(chosen.template?.version ? { templateVersion: chosen.template.version } : {}),
@@ -262,14 +352,14 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
       chosen = local.document;
       pending = true;
     } else {
-      chosen = starterDocument(project, projectId);
+      chosen = starterDocument(projectData, projectId);
       pending = true;
     }
 
     baseRevisionRef.current = baseRevision;
     needsSaveRef.current = pending;
-    serverProductConfigRef.current = project.productConfig ?? fallbackConfig;
-    useEditorStore.getState().initialize(projectId, chosen, projectQuery.data?.title ?? null);
+    serverProductConfigRef.current = projectData.productConfig ?? fallbackConfig;
+    useEditorStore.getState().initialize(workspaceKey, chosen, projectData.title);
     writeLocalSnapshot(projectId, chosen, pending);
     if (!pending) setSaveStatus("saved");
     else setSaveStatus(navigator.onLine ? "unsaved" : "offline");
@@ -277,9 +367,13 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
     documentQuery.data,
     documentQuery.isLoading,
     printSettingsQuery.isPending,
+    productionMode,
+    productionQuery.data,
+    productionQuery.isLoading,
     projectId,
     projectQuery.data,
     setSaveStatus,
+    workspaceKey,
   ]);
 
   const flushSave = useCallback(
@@ -294,11 +388,11 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
           }
         }
         const state = useEditorStore.getState();
-        if (!state.document || state.projectId !== projectId) return true;
+        if (!state.document || state.projectId !== workspaceKey) return true;
         if (!force && !needsSaveRef.current && !state.history?.isDirty) return true;
         if (!navigator.onLine) {
           needsSaveRef.current = true;
-          writeLocalSnapshot(projectId, state.document, true);
+          if (!productionMode) writeLocalSnapshot(projectId, state.document, true);
           setSaveStatus("offline");
           return false;
         }
@@ -313,7 +407,32 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
         );
         try {
           assertDocumentSize(snapshot);
-          if (sizeChangedFromServer && serverConfig) {
+          if (productionMode && productionOrderId) {
+            const saved = await saveProductionCopy({
+              orderId: productionOrderId,
+              document: snapshot,
+              revision: baseRevisionRef.current,
+              note: "Edited in production canvas",
+            });
+            baseRevisionRef.current = saved.revision;
+            needsSaveRef.current = false;
+            const current = useEditorStore.getState();
+            if (current.document === snapshot) {
+              current.markSavedDocument(saved.document);
+              setSaveStatus("saved");
+            } else {
+              // Edits landed while the request was in flight. Keep them, record the
+              // newly saved document as the base, and queue the next save.
+              current.markSavedBase(saved.document);
+              needsSaveRef.current = true;
+              setSaveStatus(navigator.onLine ? "unsaved" : "offline");
+              if (navigator.onLine) current.requestSave();
+            }
+            void queryClient.invalidateQueries({
+              queryKey: ["production-copy", productionOrderId],
+            });
+            savedOk = true;
+          } else if (sizeChangedFromServer && serverConfig) {
             // Undo/redo across a persisted size change must update the server
             // product configuration through the validated size-change endpoint.
             const result = await changeProjectSize(projectId, {
@@ -377,12 +496,18 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
             savedOk = true;
           }
         } catch (cause) {
-          if (cause instanceof DocumentConflictError || cause instanceof SizeChangeConflictError) {
+          if (
+            cause instanceof DocumentConflictError ||
+            cause instanceof SizeChangeConflictError ||
+            cause instanceof ProductionCopyConflictError
+          ) {
             setConflict({ remote: cause.remote, currentRevision: cause.currentRevision });
             setSaveStatus("error", tRef.current("conflictMessage"));
           } else {
             needsSaveRef.current = true;
-            writeLocalSnapshot(projectId, useEditorStore.getState().document ?? snapshot, true);
+            if (!productionMode) {
+              writeLocalSnapshot(projectId, useEditorStore.getState().document ?? snapshot, true);
+            }
             setSaveStatus(
               "error",
               cause instanceof Error ? cause.message : tRef.current("saveError"),
@@ -400,7 +525,7 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
       });
       return promise;
     },
-    [projectId, queryClient, setSaveStatus],
+    [productionMode, productionOrderId, projectId, queryClient, setSaveStatus, workspaceKey],
   );
 
   const handleSizeApplied = useCallback(
@@ -425,12 +550,12 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
     if (!bookDocument) return;
     const state = useEditorStore.getState();
     if (!needsSaveRef.current && !state.history?.isDirty) return;
-    writeLocalSnapshot(projectId, bookDocument, true);
+    if (!productionMode) writeLocalSnapshot(projectId, bookDocument, true);
     setSaveStatus(navigator.onLine ? "unsaved" : "offline");
     if (!navigator.onLine) return;
     const timer = window.setTimeout(() => void flushSave(), 800);
     return () => window.clearTimeout(timer);
-  }, [bookDocument, flushSave, projectId, setSaveStatus]);
+  }, [bookDocument, flushSave, productionMode, projectId, setSaveStatus, workspaceKey]);
 
   useEffect(() => {
     // The request counter is an event from the editor store; flushSave owns save status changes.
@@ -448,7 +573,9 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
     }
     function onBeforeUnload() {
       const state = useEditorStore.getState();
-      if (state.document) writeLocalSnapshot(projectId, state.document, needsSaveRef.current);
+      if (state.document && !productionMode) {
+        writeLocalSnapshot(projectId, state.document, needsSaveRef.current);
+      }
     }
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
@@ -458,24 +585,41 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("beforeunload", onBeforeUnload);
     };
-  }, [flushSave, projectId, setSaveStatus]);
+  }, [flushSave, productionMode, projectId, setSaveStatus]);
 
   useEffect(() => {
     const previousOverflow = window.document.body.style.overflow;
     const inerted: Array<{ element: HTMLElement; had: boolean }> = [];
+    const markInert = (element: HTMLElement) => {
+      if (inerted.some((entry) => entry.element === element)) return;
+      inerted.push({ element, had: element.hasAttribute("inert") });
+      element.setAttribute("inert", "");
+    };
     window.document.body.style.overflow = "hidden";
     window.document.querySelectorAll<HTMLElement>("header, footer").forEach((element) => {
       if (element.closest("[data-editor]")) return;
-      inerted.push({ element, had: element.hasAttribute("inert") });
-      element.setAttribute("inert", "");
+      markInert(element);
     });
+    // The production editor opens inside the admin shell. Inert every sibling branch outside
+    // the editor so keyboard and screen-reader focus cannot reach the obscured admin page.
+    let node: HTMLElement | null = window.document.querySelector<HTMLElement>("[data-editor]");
+    while (node && node !== window.document.body) {
+      const parent = node.parentElement;
+      if (!parent) break;
+      for (const sibling of Array.from(parent.children)) {
+        if (!(sibling instanceof HTMLElement) || sibling === node) continue;
+        if (["SCRIPT", "STYLE", "LINK", "TEMPLATE"].includes(sibling.tagName)) continue;
+        markInert(sibling);
+      }
+      node = parent;
+    }
     return () => {
       window.document.body.style.overflow = previousOverflow;
       for (const entry of inerted) {
         if (!entry.had) entry.element.removeAttribute("inert");
       }
     };
-  }, []);
+  }, [editorMounted]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -578,9 +722,23 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  if (projectQuery.isLoading) return <EditorLoading label={t("preparing")} />;
+  const projectLoading = productionMode ? productionQuery.isLoading : projectQuery.isLoading;
 
-  if (projectQuery.isError || !projectQuery.data) {
+  if (projectLoading) return <EditorLoading label={t("preparing")} />;
+
+  const loadError = productionMode ? productionQuery.error : projectQuery.error;
+
+  if (loadError || !project) {
+    const failureMessage = productionMode
+      ? loadError instanceof Error
+        ? loadError.message
+        : !productionData?.productionCopy
+          ? "No active production copy was found. Return to the order to create one."
+          : t("loadError")
+      : loadError
+        ? problemMessage(loadError, t("loadError"))
+        : t("loadError");
+    const backHref = productionMode ? `/admin/orders/${productionOrderId ?? ""}` : "/projects";
     return (
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-surface-warm px-5">
         <div className="w-full max-w-md rounded-2xl border border-line bg-surface-raised p-7 text-center shadow-book">
@@ -588,24 +746,22 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
           <h1 className="mt-3 font-serif text-2xl font-semibold text-ink-950">
             {t("notFoundTitle")}
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-ink-700">
-            {projectQuery.error
-              ? problemMessage(projectQuery.error, t("loadError"))
-              : t("loadError")}
-          </p>
+          <p className="mt-3 text-sm leading-relaxed text-ink-700">{failureMessage}</p>
           <div className="mt-6 flex flex-col gap-2">
             <button
               type="button"
               className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
-              onClick={() => void projectQuery.refetch()}
+              onClick={() =>
+                void (productionMode ? productionQuery.refetch() : projectQuery.refetch())
+              }
             >
               {t("retry")}
             </button>
             <Link
-              href="/projects"
+              href={backHref}
               className="inline-flex min-h-11 items-center justify-center rounded-md border border-line px-4 text-sm font-medium text-ink-900 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
             >
-              {t("myProjects")}
+              {productionMode ? "Back to order" : t("myProjects")}
             </Link>
           </div>
         </div>
@@ -614,25 +770,109 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
   }
 
   if (!bookDocument) return <EditorLoading label={t("preparing")} />;
+
+  const runtime: EditorRuntime = productionMode
+    ? {
+        mode: "production",
+        backHref: `/admin/orders/${productionOrderId}`,
+        onOpenRevisions: () => setRevisionsOpen(true),
+        onOpenCustomerVersion: () => setCustomerVersionOpen(true),
+      }
+    : { mode: "project" };
+
+  const conflictDialog = (
+    <Dialog open={Boolean(conflict)} onOpenChange={(open) => !open && setConflict(null)}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("conflictTitle")}</DialogTitle>
+          <DialogDescription>{t("conflictBody")}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!conflict?.remote}
+            onClick={() => {
+              if (!conflict?.remote) return;
+              baseRevisionRef.current = conflict.remote.revision;
+              needsSaveRef.current = false;
+              serverProductConfigRef.current = {
+                size: conflict.remote.document.product.size,
+                binding: conflict.remote.document.product.binding,
+                cover: conflict.remote.document.product.coverType,
+                pageCount: conflict.remote.document.product.pageCount,
+              };
+              useEditorStore.getState().replaceDocumentFromServer(conflict.remote.document);
+              if (!productionMode) writeLocalSnapshot(projectId, conflict.remote.document, false);
+              if (productionMode && productionOrderId) {
+                void queryClient.invalidateQueries({
+                  queryKey: ["production-copy", productionOrderId],
+                });
+              }
+              setConflict(null);
+              setSaveStatus("saved");
+            }}
+          >
+            {t("reloadRemote")}
+          </Button>
+          <Button
+            type="button"
+            onClick={() => {
+              if (!conflict) return;
+              baseRevisionRef.current = conflict.currentRevision;
+              needsSaveRef.current = true;
+              setConflict(null);
+              void flushSave(true);
+            }}
+          >
+            {t("keepMine")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+
+  const productionDialogs =
+    productionMode && productionOrderId ? (
+      <>
+        <ProductionCompareDialog
+          orderId={productionOrderId}
+          open={customerVersionOpen}
+          onOpenChange={setCustomerVersionOpen}
+        />
+        <ProductionRevisionsDialog
+          orderId={productionOrderId}
+          open={revisionsOpen}
+          onOpenChange={setRevisionsOpen}
+        />
+      </>
+    ) : null;
+
   if (isPhone) {
     return (
-      <>
-        <EditorMobile project={projectQuery.data} />
-        <EditorSizeChangeDialog
-          project={projectQuery.data}
-          open={sizeDialogOpen}
-          onOpenChange={setSizeDialogOpen}
-          flushSave={flushSave}
-          getBaseRevision={() => baseRevisionRef.current}
-          onApplied={handleSizeApplied}
-        />
-        <EditorSizeChangeNotice />
-      </>
+      <EditorRuntimeProvider value={runtime}>
+        <EditorMobile project={project} />
+        {!productionMode ? (
+          <>
+            <EditorSizeChangeDialog
+              project={project}
+              open={sizeDialogOpen}
+              onOpenChange={setSizeDialogOpen}
+              flushSave={flushSave}
+              getBaseRevision={() => baseRevisionRef.current}
+              onApplied={handleSizeApplied}
+            />
+            <EditorSizeChangeNotice />
+          </>
+        ) : null}
+        {conflictDialog}
+        {productionDialogs}
+      </EditorRuntimeProvider>
     );
   }
 
   return (
-    <>
+    <EditorRuntimeProvider value={runtime}>
       <div
         data-editor
         className="fixed inset-0 z-[100] grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] bg-surface-warm text-ink-950"
@@ -643,32 +883,71 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
         >
           Skip to canvas
         </a>
-        <EditorTopBar project={projectQuery.data} />
-        {projectQuery.data.staffLocked ||
-        projectQuery.data.staffMode ||
-        projectQuery.data.lastStaffEdit ? (
+        {productionMode && productionOrderId && productionData ? (
+          <ProductionEditorTopBar
+            project={project}
+            orderId={productionOrderId}
+            orderCode={productionData.orderCode}
+            projectTitle={productionData.projectTitle}
+            onOpenRevisions={() => setRevisionsOpen(true)}
+            onOpenCustomerVersion={() => setCustomerVersionOpen(true)}
+          />
+        ) : (
+          <EditorTopBar project={project} />
+        )}
+        {!productionMode && orderLocked ? (
+          <div
+            role="status"
+            className="border-amber-300 bg-amber-50 text-amber-950 flex flex-wrap items-center justify-center gap-3 border-b px-4 py-2 text-center text-xs font-medium"
+          >
+            <span>{t("orderedBanner")}</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => void duplicate()}
+              disabled={duplicating}
+            >
+              {duplicating ? t("duplicating") : t("duplicateProject")}
+            </Button>
+            {project.orderCode ? (
+              <Link href={`/orders/${project.orderCode}`} className="underline">
+                {t("viewOrder")}
+              </Link>
+            ) : null}
+            {duplicateError ? (
+              <span role="alert" className="text-danger">
+                {duplicateError}
+              </span>
+            ) : null}
+          </div>
+        ) : !productionMode &&
+          (project.staffLocked || project.staffMode || project.lastStaffEdit) ? (
           <div
             role="status"
             className="border-amber-200 bg-amber-50 text-amber-950 border-b px-4 py-2 text-center text-xs font-medium"
           >
-            {projectQuery.data.staffLocked
+            {project.staffLocked
               ? t("lockedNotice")
-              : projectQuery.data.staffMode
+              : project.staffMode
                 ? t("designerModeNotice")
                 : t("staffEditNotice", {
-                    date: new Date(projectQuery.data.lastStaffEdit?.at ?? "").toLocaleDateString(),
+                    date: new Date(project.lastStaffEdit?.at ?? "").toLocaleDateString(),
                   })}
           </div>
         ) : null}
-        <div className="grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)]">
-          <EditorLeftRail project={projectQuery.data} />
+        <div
+          className={`grid min-h-0 min-w-0 grid-cols-[auto_minmax(0,1fr)] ${orderLocked ? "pointer-events-none opacity-60" : ""}`}
+        >
+          <EditorLeftRail project={project} />
           <main
             id="editor-canvas-host"
+            aria-disabled={orderLocked}
             className="relative min-h-0 min-w-0 overflow-hidden bg-[radial-gradient(circle_at_50%_0%,#fffaf4_0%,#f4ede3_45%,#e9ddce_100%)]"
             tabIndex={-1}
           >
             <EditorTools />
-            <EditorCanvas project={projectQuery.data} />
+            <EditorCanvas project={project} />
             <EditorInspector />
             {notice ? (
               <div
@@ -681,9 +960,11 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
             ) : null}
           </main>
         </div>
-        <EditorBottomBar project={projectQuery.data} />
+        <div className={orderLocked ? "pointer-events-none opacity-60" : ""}>
+          <EditorBottomBar project={project} />
+        </div>
         <EditorShortcuts open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
-        <EditorTour enabled={Boolean(bookDocument)} />
+        <EditorTour enabled={!productionMode && Boolean(bookDocument)} />
         <p className="sr-only" aria-live="polite">
           {saveStatus === "saved"
             ? t("saved")
@@ -691,61 +972,22 @@ export function EditorWorkspace({ projectId }: { projectId: string }) {
               ? t("saving")
               : t("unsaved")}
         </p>
-
-        <Dialog open={Boolean(conflict)} onOpenChange={(open) => !open && setConflict(null)}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{t("conflictTitle")}</DialogTitle>
-              <DialogDescription>{t("conflictBody")}</DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={!conflict?.remote}
-                onClick={() => {
-                  if (!conflict?.remote) return;
-                  baseRevisionRef.current = conflict.remote.revision;
-                  needsSaveRef.current = false;
-                  serverProductConfigRef.current = {
-                    size: conflict.remote.document.product.size,
-                    binding: conflict.remote.document.product.binding,
-                    cover: conflict.remote.document.product.coverType,
-                    pageCount: conflict.remote.document.product.pageCount,
-                  };
-                  useEditorStore.getState().replaceDocumentFromServer(conflict.remote.document);
-                  writeLocalSnapshot(projectId, conflict.remote.document, false);
-                  setConflict(null);
-                  setSaveStatus("saved");
-                }}
-              >
-                {t("reloadRemote")}
-              </Button>
-              <Button
-                type="button"
-                onClick={() => {
-                  if (!conflict) return;
-                  baseRevisionRef.current = conflict.currentRevision;
-                  needsSaveRef.current = true;
-                  setConflict(null);
-                  void flushSave(true);
-                }}
-              >
-                {t("keepMine")}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
       </div>
-      <EditorSizeChangeDialog
-        project={projectQuery.data}
-        open={sizeDialogOpen}
-        onOpenChange={setSizeDialogOpen}
-        flushSave={flushSave}
-        getBaseRevision={() => baseRevisionRef.current}
-        onApplied={handleSizeApplied}
-      />
-      <EditorSizeChangeNotice />
-    </>
+      {conflictDialog}
+      {!productionMode ? (
+        <>
+          <EditorSizeChangeDialog
+            project={project}
+            open={sizeDialogOpen}
+            onOpenChange={setSizeDialogOpen}
+            flushSave={flushSave}
+            getBaseRevision={() => baseRevisionRef.current}
+            onApplied={handleSizeApplied}
+          />
+          <EditorSizeChangeNotice />
+        </>
+      ) : null}
+      {productionDialogs}
+    </EditorRuntimeProvider>
   );
 }

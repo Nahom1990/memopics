@@ -21,6 +21,7 @@ import { adminAssetRoutes } from "./routes/admin-assets";
 import { adminTemplatePackageRoutes } from "./routes/admin-template-packages";
 import { adminTemplateRoutes } from "./routes/admin-templates";
 import { adminPrintRoutes } from "./routes/admin-print";
+import { adminPricingRoutes } from "./routes/admin-pricing";
 import { authRoutes } from "./routes/auth";
 import { catalogRoutes } from "./routes/catalog";
 import { contentRoutes } from "./routes/content";
@@ -28,6 +29,9 @@ import { documentRoutes } from "./routes/documents";
 import { eventRoutes } from "./routes/events";
 import { healthRoutes } from "./routes/health";
 import { preflightRoutes } from "./routes/preflight";
+import { pricingRoutes } from "./routes/pricing";
+import { orderRoutes } from "./routes/orders";
+import { adminOrderRoutes } from "./routes/admin-orders";
 import { projectRoutes } from "./routes/projects";
 import { shareRoutes } from "./routes/share";
 import { twoFactorRoutes } from "./routes/two-factor";
@@ -38,6 +42,7 @@ import { syncPrintSettings } from "./lib/print-settings";
 export interface BuildAppOptions {
   logger?: FastifyServerOptions["logger"];
   db?: Database | null;
+  rateLimitMax?: number;
 }
 
 export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyInstance> {
@@ -102,7 +107,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   await app.register(rateLimit, {
     global: true,
-    max: env.RATE_LIMIT_MAX,
+    max: options.rateLimitMax ?? env.RATE_LIMIT_MAX,
     timeWindow: "1 minute",
     keyGenerator: (request) => request.ip,
   });
@@ -154,6 +159,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(projectRoutes, { prefix: "/v1" });
   await app.register(documentRoutes, { prefix: "/v1" });
   await app.register(preflightRoutes, { prefix: "/v1" });
+  await app.register(pricingRoutes, { prefix: "/v1" });
+  await app.register(orderRoutes, { prefix: "/v1" });
   await app.register(shareRoutes, { prefix: "/v1" });
   await app.register(eventRoutes, { prefix: "/v1" });
   await app.register(uploadRoutes, { prefix: "/v1" });
@@ -162,6 +169,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(adminRoutes, { prefix: "/v1/admin" });
   await app.register(adminTemplateRoutes, { prefix: "/v1/admin" });
   await app.register(adminPrintRoutes, { prefix: "/v1/admin" });
+  await app.register(adminPricingRoutes, { prefix: "/v1/admin" });
+  await app.register(adminOrderRoutes, { prefix: "/v1/admin" });
   await app.register(adminAssetRoutes, { prefix: "/v1/admin" });
   await app.register(adminTemplatePackageRoutes, { prefix: "/v1/admin" });
 

@@ -14,11 +14,11 @@ export default async function AdminShellLayout({ children }: { children: React.R
   const session = await requireStaffShell();
 
   return (
-    <div className="min-h-dvh bg-surface-warm">
+    <div className="min-h-dvh bg-surface-warm print:bg-white">
       <div className="flex min-h-dvh flex-col md:flex-row">
         <AdminSidebar role={session.role} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 border-b border-line bg-surface-warm/95 backdrop-blur">
+          <header className="sticky top-0 z-30 border-b border-line bg-surface-warm/95 backdrop-blur print:hidden">
             <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
               <div className="min-w-0">
                 <AdminBreadcrumbs />

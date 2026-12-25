@@ -84,10 +84,18 @@ try {
   await waitFor("http://localhost:4000/health", "API");
   await waitFor("http://localhost:3000/api/health", "web");
 
-  const result = await new Promise((resolve) => {
-    const child = run("pnpm", ["exec", "lhci", "autorun", "--config=./lighthouserc.cjs"]);
-    child.on("exit", (code) => resolve(code ?? 1));
-  });
+  const configs = ["./lighthouserc.cjs", "./lighthouserc.desktop.cjs"];
+  let result = 0;
+  for (const config of configs) {
+    const code = await new Promise((resolve) => {
+      const child = run("pnpm", ["exec", "lhci", "autorun", `--config=${config}`]);
+      child.on("exit", (exitCode) => resolve(exitCode ?? 1));
+    });
+    if (code !== 0) {
+      result = code;
+      break;
+    }
+  }
 
   stopAll();
   process.exitCode = result;

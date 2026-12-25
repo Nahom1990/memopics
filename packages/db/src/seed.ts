@@ -11,8 +11,9 @@ import {
   markTemplateVariantReviewed,
   type TemplateSizeVariant,
 } from "@photobook/document";
+import { placeholderPriceList } from "@photobook/pricing";
 import { configureProductRules, defaultProductConfig, getProductRules } from "@photobook/projects";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 
 import { loadProductRules, seedPrintCatalog } from "./print-catalog";
 import { z } from "zod";
@@ -21,6 +22,9 @@ import type { Database } from "./client";
 import {
   catalogGroups,
   featureFlags,
+  priceListVersions,
+  priceLists,
+  pricingBankAccounts,
   series,
   siteSettings,
   templates,
@@ -392,6 +396,49 @@ export async function seedDatabase(
     const settings: Array<[string, unknown, string]> = [
       ["brand", siteContent.settings.brand, "Brand name and configurable slogans."],
       ["currency", siteContent.settings.currency, "Currency and locale for Intl formatting."],
+      [
+        "orders",
+        {
+          prefix: "LUMA",
+          defaultPhoneCountry: "ET",
+          maxCopies: 5,
+          statusEmailsEnabled: true,
+          productionRequiresFullPayment: false,
+          orderRetentionDays: 30,
+        },
+        "Order code prefix, phone default country, copy limit, notification and retention settings.",
+      ],
+      [
+        "orderAlerts",
+        {
+          unpaidAttentionDays: 3,
+          readyNotCollectedDays: 7,
+          notifyOwnerOnNewOrder: false,
+          notifyOwnerOnCustomerReport: false,
+          ownerEmail: "",
+        },
+        "Admin dashboard attention thresholds and optional owner notification emails.",
+      ],
+      [
+        "orderRetentionPolicy",
+        {
+          orderRecordYears: 7,
+          photoRetentionDays: 30,
+          legalReviewRequired: true,
+          legalReviewOwner: "studio owner",
+        },
+        "Configurable order/contact record retention (default 7 years) pending owner legal review.",
+      ],
+      [
+        "orderConsent",
+        {
+          textVersion: "order-consent-v1",
+          privacyPageVersion: "privacy-2026-11-30",
+          consentText:
+            "I agree to the privacy policy and to Luma using these details to fulfil this order.",
+        },
+        "Versioned checkout privacy consent wording recorded immutably with each order.",
+      ],
       ["contact", siteContent.settings.contact, "Owner-supplied contact details; may be empty."],
       [
         "socials",
@@ -427,12 +474,87 @@ export async function seedDatabase(
           set: { enabled, description, updatedAt: new Date() },
         });
     }
+
+    const [existingList] = await tx
+      .select({ id: priceLists.id, activeVersionId: priceLists.activeVersionId })
+      .from(priceLists)
+      .where(eq(priceLists.key, "default"))
+      .limit(1);
+    let priceListId = existingList?.id;
+    if (!priceListId) {
+      const [createdList] = await tx
+        .insert(priceLists)
+        .values({ key: "default", name: "Default price list" })
+        .returning({ id: priceLists.id });
+      if (!createdList) throw new Error("Failed to seed the default price list.");
+      priceListId = createdList.id;
+    }
+    const versionRows = await tx
+      .select({ id: priceListVersions.id, status: priceListVersions.status })
+      .from(priceListVersions)
+      .where(eq(priceListVersions.priceListId, priceListId))
+      .orderBy(asc(priceListVersions.version));
+    if (versionRows.length === 0) {
+      const [createdVersion] = await tx
+        .insert(priceListVersions)
+        .values({
+          priceListId,
+          version: 1,
+          status: "published",
+          document: placeholderPriceList(),
+          changeSummary: "Seeded placeholder price list (prices not yet reviewed).",
+          publishedAt: new Date(),
+        })
+        .returning({ id: priceListVersions.id });
+      if (!createdVersion) throw new Error("Failed to seed the default price list version.");
+      await tx
+        .update(priceLists)
+        .set({ activeVersionId: createdVersion.id, updatedAt: new Date() })
+        .where(eq(priceLists.id, priceListId));
+    } else if (!existingList?.activeVersionId) {
+      const published = versionRows.find((entry) => entry.status === "published");
+      if (published) {
+        await tx
+          .update(priceLists)
+          .set({ activeVersionId: published.id, updatedAt: new Date() })
+          .where(eq(priceLists.id, priceListId));
+      }
+    }
+
+    const existingBankAccounts = await tx
+      .select({ id: pricingBankAccounts.id })
+      .from(pricingBankAccounts)
+      .limit(1);
+    if (existingBankAccounts.length === 0) {
+      await tx.insert(pricingBankAccounts).values([
+        {
+          bankName: "Commercial Bank of Ethiopia (EXAMPLE, replace)",
+          accountName: "Luma Photo Books (EXAMPLE, replace)",
+          accountNumber: "0000000000000 (EXAMPLE, replace)",
+          branch: "Bole, Addis Ababa (EXAMPLE, replace)",
+          instructions:
+            "EXAMPLE, replace: add the owner's verified bank details before collecting payments.",
+          active: true,
+          sortOrder: 10,
+        },
+        {
+          bankName: "Telebirr (EXAMPLE, replace)",
+          accountName: "Luma Photo Books (EXAMPLE, replace)",
+          accountNumber: "0900000000 (EXAMPLE, replace)",
+          branch: "Addis Ababa (EXAMPLE, replace)",
+          instructions:
+            "EXAMPLE, replace: add the owner's verified mobile-money details before collecting payments.",
+          active: true,
+          sortOrder: 20,
+        },
+      ]);
+    }
   });
 
   return {
     groups: catalog.groups.length,
     series: catalog.series.length,
     templates: catalog.templates.length,
-    settings: Object.keys(siteContent.settings).length + 2,
+    settings: Object.keys(siteContent.settings).length + 5,
   };
 }

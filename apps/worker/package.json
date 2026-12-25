@@ -16,6 +16,7 @@
     "@photobook/config": "workspace:*",
     "@photobook/db": "workspace:*",
     "@photobook/projects": "workspace:*",
+    "@photobook/project-duplication": "workspace:*",
     "@photobook/storage": "workspace:*",
     "@sentry/node": "^11.20.0",
     "bullmq": "^5.66.0",

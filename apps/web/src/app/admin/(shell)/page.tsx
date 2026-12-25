@@ -53,6 +53,25 @@ export default async function AdminDashboardPage() {
 
   const dashboard = result.data;
   const status = dashboard.templateStatus;
+  const orderResult =
+    session.role === "admin"
+      ? await adminApi<{
+          cards: {
+            awaitingPayment: { count: number; totalMinor: number };
+            paymentReceived: { count: number; totalMinor: number };
+            inProgress: { count: number; totalMinor: number };
+            ready: { count: number; totalMinor: number };
+            completedThisMonth: { count: number; totalMinor: number };
+            revenueThisMonthMinor: number;
+          };
+          needsAttention: {
+            unpaid: Array<{ id: string; code: string; days: number }>;
+            reportedPayments: Array<{ id: string; code: string }>;
+            readyNotCollected: Array<{ id: string; code: string; days: number }>;
+          };
+        }>("/v1/admin/orders/dashboard")
+      : null;
+  const ordersDash = orderResult?.ok ? orderResult.data : null;
 
   return (
     <div className="space-y-8">
@@ -147,6 +166,78 @@ export default async function AdminDashboardPage() {
           )}
         </Card>
       </div>
+
+      {ordersDash ? (
+        <section aria-labelledby="order-dashboard-heading" className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2
+              id="order-dashboard-heading"
+              className="font-serif text-2xl font-semibold text-ink-950"
+            >
+              Orders & production
+            </h2>
+            <Link href="/admin/orders" className="text-sm font-medium underline underline-offset-4">
+              All orders
+            </Link>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <AdminStat
+              label="Awaiting payment"
+              value={ordersDash.cards.awaitingPayment.count}
+              hint={`${(ordersDash.cards.awaitingPayment.totalMinor / 100).toLocaleString("en-ET")} ETB total`}
+            />
+            <AdminStat label="Paid / not started" value={ordersDash.cards.paymentReceived.count} />
+            <AdminStat label="In progress" value={ordersDash.cards.inProgress.count} />
+            <AdminStat label="Ready for pickup / delivery" value={ordersDash.cards.ready.count} />
+            <AdminStat
+              label="Completed this month"
+              value={ordersDash.cards.completedThisMonth.count}
+            />
+            <AdminStat
+              label="Revenue this month"
+              value={`${(ordersDash.cards.revenueThisMonthMinor / 100).toLocaleString("en-ET")} ETB`}
+              hint="Non-voided recorded payments received this month"
+            />
+          </div>
+          <Card className="p-5">
+            <h3 className="font-serif text-xl font-semibold">Order needs attention</h3>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {ordersDash.needsAttention.unpaid.map((o) => (
+                <li key={`u-${o.id}`} className="rounded border border-line p-2 text-sm">
+                  <Link className="font-medium underline" href={`/admin/orders/${o.id}`}>
+                    {o.code}
+                  </Link>{" "}
+                  — unpaid for {o.days} days
+                </li>
+              ))}
+              {ordersDash.needsAttention.reportedPayments.map((o) => (
+                <li
+                  key={`r-${o.id}`}
+                  className="border-amber-300 bg-amber-50 rounded border p-2 text-sm"
+                >
+                  <Link className="font-medium underline" href={`/admin/orders/${o.id}`}>
+                    {o.code}
+                  </Link>{" "}
+                  — customer reports payment
+                </li>
+              ))}
+              {ordersDash.needsAttention.readyNotCollected.map((o) => (
+                <li key={`c-${o.id}`} className="rounded border border-line p-2 text-sm">
+                  <Link className="font-medium underline" href={`/admin/orders/${o.id}`}>
+                    {o.code}
+                  </Link>{" "}
+                  — ready, not collected for {o.days} days
+                </li>
+              ))}
+              {!ordersDash.needsAttention.unpaid.length &&
+              !ordersDash.needsAttention.reportedPayments.length &&
+              !ordersDash.needsAttention.readyNotCollected.length ? (
+                <li className="text-sm text-ink-600">No orders need attention.</li>
+              ) : null}
+            </ul>
+          </Card>
+        </section>
+      ) : null}
 
       <Card className="p-5">
         <h2 className="font-serif text-xl font-semibold text-ink-950">Needs attention</h2>

@@ -232,6 +232,35 @@ function renderDialog(
 }
 
 beforeEach(() => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            currency: "ETB",
+            locale: "en-ET",
+            pageCount: 24,
+            sheets: 12,
+            lines: [],
+            subtotalMinor: 58_000,
+            roundingMinor: 0,
+            totalMinor: 58_000,
+            depositMinor: 43_500,
+            balanceMinor: 14_500,
+            selections: {
+              paperKey: "matte",
+              bindingVariantKey: "classic-hardcover",
+              coverVariantKey: "softcover",
+              premiumBoard: false,
+              extras: [],
+            },
+            warnings: [],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+    ),
+  );
   vi.mocked(fetchProjectSizeOptions).mockReset();
   vi.mocked(fetchProjectSizeChangeContext).mockReset();
   vi.mocked(changeProjectSize).mockReset();
@@ -252,6 +281,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
